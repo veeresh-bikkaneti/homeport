@@ -62,7 +62,7 @@ def make_sdk(fail_open_from=None, demo_error=None):
     types_mod = types.ModuleType("google.antigravity.types")
     types_mod.CapabilitiesConfig = lambda **kw: None
     hooks_mod = types.ModuleType("google.antigravity.hooks")
-    hooks_mod.policy = types.SimpleNamespace(allow_all=lambda: None)
+    hooks_mod.policy = types.SimpleNamespace(allow_all=lambda: None, confirm_run_command=lambda handler=None: ["confirm"])
     modules = {"google": types.ModuleType("google"), "google.antigravity": pkg,
                "google.antigravity.types": types_mod, "google.antigravity.hooks": hooks_mod}
     return modules, state

@@ -94,7 +94,7 @@ def install_fake_sdk(writes_file):
     }
     mods["google.antigravity"].Agent = FakeAgent
     mods["google.antigravity"].LocalOpenAIAgentConfig = Cfg
-    mods["google.antigravity.hooks"].policy = types.SimpleNamespace(allow_all=lambda: None)
+    mods["google.antigravity.hooks"].policy = types.SimpleNamespace(allow_all=lambda: None, confirm_run_command=lambda handler=None: ["confirm"])
     mods["google.antigravity.types"].CapabilitiesConfig = Cfg
     return mods
 

@@ -50,7 +50,7 @@ names = ['google', 'google.antigravity', 'google.antigravity.hooks', 'google.ant
 m = {k: types.ModuleType(k) for k in names}
 m['google.antigravity'].Agent = A
 m['google.antigravity'].LocalOpenAIAgentConfig = lambda **k: None
-m['google.antigravity.hooks'].policy = types.SimpleNamespace(allow_all=lambda: None)
+m['google.antigravity.hooks'].policy = types.SimpleNamespace(allow_all=lambda: None, confirm_run_command=lambda handler=None: ["confirm"])
 m['google.antigravity.types'].CapabilitiesConfig = lambda **k: None
 sys.modules.update(m)
 import code_agent

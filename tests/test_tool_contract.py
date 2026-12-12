@@ -18,6 +18,10 @@ class _Policy:
     def allow_all():
         return "allow"
 
+    @staticmethod
+    def confirm_run_command(handler=None):
+        return ["confirm"]
+
 
 def _shell_tools():
     config = _shell_config("m", "http://localhost:11434/v1", "ws", _Policy(), None, object())

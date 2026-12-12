@@ -8,10 +8,9 @@ on:
     paths: ["site/**", "docs/diagrams/**", "README.md", "ZERO_TO_CODING.md", "docs/*.md", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
+# Read-only by default. pages and id-token are granted only to the deploy job.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages-${{ github.event_name }}
@@ -21,23 +20,23 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
           fetch-depth: 0  # the board's tide table counts merged pull requests from git history
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: site/package-lock.json
       - name: Install
-        run: npm ci
+        run: npm ci --ignore-scripts
         working-directory: site
       - name: Build
         run: npm run build
         working-directory: site
       - name: Upload site
         if: github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa  # v3.0.1
         with:
           path: site/dist
 
@@ -45,9 +44,12 @@ jobs:
     if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e  # v4.0.5

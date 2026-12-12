@@ -5,18 +5,18 @@ on:
     tags: ["v*"]
   pull_request:
 
+# Read-only by default. The publish job below asks for packages: write on its own.
 permissions:
   contents: read
-  packages: write
 
 jobs:
-  e2e-and-publish:
+  test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
           fetch-depth: 0  # the commit-trailer check walks the PR's commits
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with:
           python-version: "3.12"
       - name: No AI co-author trailers in this PR's commits (the local commit-msg hook can be skipped; this cannot)
@@ -44,15 +44,24 @@ jobs:
         run: python -m unittest discover -s tests
       - name: Real E2E (docker path)
         run: python tests/e2e.py docker
+
+  publish:
+    # Runs only after the test job passes, only on push, and is the only job with packages: write.
+    needs: test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
       - name: Log in to GHCR
-        if: github.event_name != 'pull_request'
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9  # v3.7.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Push image (only after tests pass, never on PRs)
-        if: github.event_name != 'pull_request'
         run: |
           IMG=ghcr.io/${GITHUB_REPOSITORY,,}
           docker build -t "$IMG:latest" -t "$IMG:${GITHUB_SHA::7}" .
@@ -66,8 +75,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with:
           python-version: "3.12"
       - name: Runtime deps

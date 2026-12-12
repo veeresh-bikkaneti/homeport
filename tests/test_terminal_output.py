@@ -2,7 +2,7 @@
 cannot set the clipboard (OSC 52) or clear the screen through the text it streams."""
 import unittest
 
-from agl.app import step_shell
+from agl.app import agent_code, step_shell
 
 
 class PlainTextTests(unittest.TestCase):
@@ -21,6 +21,29 @@ class PlainTextTests(unittest.TestCase):
 
     def test_carriage_return_is_dropped(self):
         self.assertEqual(step_shell.plain_text("a\rb", keep_newlines=True), "ab")
+
+
+class CodeAgentStreamTests(unittest.IsolatedAsyncioTestCase):
+    async def test_streamed_chunks_reach_the_view_without_escapes(self):
+        shown = []
+
+        class View:
+            chunk = staticmethod(shown.append)
+            end_answer = staticmethod(lambda: None)
+
+        async def stream():
+            yield "ok\x1b]52;c;QQ==\x07 "
+            yield "\x1b[2Jdone\n"
+
+        class Agent:
+            async def chat(self, prompt):
+                return stream()
+
+        await agent_code.execute_task(Agent(), "hi", "ws", with_memory=False, memory_search=None, view=View)
+        joined = "".join(shown)
+        self.assertNotIn("\x1b", joined)
+        self.assertNotIn("\x07", joined)
+        self.assertIn("done\n", joined)
 
 
 if __name__ == "__main__":

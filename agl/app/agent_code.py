@@ -76,7 +76,7 @@ async def execute_task(agent, prompt, workspace_dir, *, with_memory, memory_sear
     section = _memory_section(prompt, memory_search) if with_memory else ""
     response = await agent.chat(build_prompt(prompt, workspace_dir, section))
     async for chunk in response:
-        view.chunk(chunk)
+        view.chunk(step_shell.plain_text(str(chunk), keep_newlines=True))
     view.end_answer()
 
 

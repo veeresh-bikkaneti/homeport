@@ -48,6 +48,8 @@ class StateFile(unittest.TestCase):
             self.assertIsNone(plat.read_state(path))
 
     def test_a_read_only_state_file_is_still_written_over_and_deleted(self):
+        # Only Windows refuses here, so Linux passes this even without the retry. The faked refusals below
+        # are what check the retry on every system.
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "s.json"
             plat.write_state({"pid": 1}, path)

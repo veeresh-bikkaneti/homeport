@@ -26,6 +26,7 @@ import run  # noqa: E402
 import test_pull_flow  # noqa: E402
 import test_run  # noqa: E402
 from homeport_fakes import fake_homeport  # noqa: E402
+import no_internet  # noqa: E402
 from agl.app import pick  # noqa: E402
 from agl.platform import hardware as platform_hardware  # noqa: E402
 from agl.platform import hub  # noqa: E402
@@ -393,6 +394,9 @@ class AskPull(unittest.TestCase):
 
 
 class GateInRun(unittest.TestCase):
+    def setUp(self):
+        no_internet.fake_catalog(self)
+
     def sel(self, *a, **kw):
         h = test_run.ModelWizardInRun("sel")
         res = h.sel(*a, **kw)
@@ -519,6 +523,9 @@ class GateInRun(unittest.TestCase):
 
 
 class HubStateIsolation(unittest.TestCase):
+    def setUp(self):
+        no_internet.fake_catalog(self)
+
     def test_unreachable_hub_flag_from_an_hf_test_does_not_reach_a_gate_run(self):
         # HfApi's unreachable test sets model_wizard._STATE["offline"]; a later GateInRun case must not see it.
         hf = HfApi("test_unreachable_hf_gives_empty_list")
@@ -534,6 +541,7 @@ class HubStateIsolation(unittest.TestCase):
 class MainNeverCrashes(unittest.TestCase):
     def setUp(self):
         fake_homeport(self)  # no real homeport.py, no browser tab
+        no_internet.fake_catalog(self)
 
     def run_main(self, argv, stdin, **kw):
         h = test_pull_flow.NeverDownloads("main_with")

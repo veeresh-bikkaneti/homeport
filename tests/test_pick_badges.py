@@ -18,6 +18,7 @@ import model_wizard  # noqa: E402
 import ollama_library  # noqa: E402
 import probe  # noqa: E402
 import test_run  # noqa: E402  (a module import, so its own tests are not collected here)
+import no_internet  # noqa: E402
 import agl.app.bootstrap  # noqa: E402
 import agl.app.probe  # noqa: E402
 import agl.app.server  # noqa: E402
@@ -48,6 +49,7 @@ class PickBase(unittest.TestCase):
 
     def setUp(self):
         pick_menu._WARNED.clear()
+        no_internet.fake_catalog(self)
 
 
 class EmbeddingOnly(PickBase):

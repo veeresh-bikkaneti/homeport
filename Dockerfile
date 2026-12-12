@@ -1,15 +1,20 @@
-FROM python:3.12-slim
+# Pinned by digest so a moved tag cannot change the base image. The digest was read from the
+# Docker Hub registry's Docker-Content-Digest header (manifest list) on 2026-12-12 [tested].
+# Docker documents digest pinning in the FROM instruction: https://docs.docker.com/reference/dockerfile/#from [Moderate 1/1 primary]
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 HOST=0.0.0.0 PORT=8000
 
-# /app/.memory holds the search index. World-writable so a forced user id (--user 12345) can create it too.
-RUN useradd --create-home app && mkdir -p /app/.memory && chown app /app && chmod 777 /app/.memory
+# The app code stays owned by root, so the app user cannot rewrite it. /app/.memory (the search
+# index) stays world-writable on purpose: a platform that forces a user id (--user 12345, which
+# tests/e2e.py checks) must still be able to create it. Tightening it to 700 would break that.
+RUN useradd --create-home app && mkdir -p /app/.memory && chmod 777 /app/.memory
 WORKDIR /app
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY --chown=app:app . .
+COPY . .
 USER app
 
 EXPOSE 8000

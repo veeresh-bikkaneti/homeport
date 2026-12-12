@@ -2,7 +2,25 @@
 
 All the notable changes to Homeport live here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [1.3.0] - unreleased
+## [1.3.1] - 2026-12-12
+
+### Security
+- The coding agent asks before it runs a shell command. It shows the exact command and waits for `y`; no answer, Enter or a closed terminal means no. To skip the question, set `AGL_AUTONOMOUS=1` (or pass `--autonomous` to `agent_with_workspace.py`); it prints one warning line. Before, every demo script approved every tool call without asking.
+- Uninstall deletes only what Homeport made. A data folder outside the project is kept: only Homeport's own files inside it go, and the folder is listed as a manual step. A home folder, a drive or filesystem root, or a folder that contains your home is refused outright, even with `--yes`. Installs from before this change have no marker, so nothing about the folder is assumed.
+- Text the model streams is cleaned before it reaches the terminal, in the shell, the coding agent and the workspace demo, so it can no longer clear the screen or set the clipboard with escape codes.
+- The Homeport page server drops a client that sits silent for 30 seconds, and a route that crashes answers a short 500 instead of a stack trace.
+- Starting a program through Homeport's process helper refuses `shell=`, so the no-shell rule is enforced and not only written down.
+- GitHub Actions run with read-only tokens. Publishing the image and deploying the site each hold their own write permission, every action is pinned to a full commit, and Dependabot keeps the pins fresh. The site build installs with `--ignore-scripts`.
+- The Docker image is pinned by digest (read on 2026-12-12) and its code is owned by root. `/app/.memory` stays world-writable for now, so a platform that forces a user id still works.
+- New `SECURITY.md`: how to report a problem privately and what Homeport does and does not protect against.
+
+### Fixed
+- `setup.bat` and `setup.sh` end by pointing at `.\run.bat` and `./run.sh`.
+- Tests no longer call huggingface.co or registry.ollama.ai. A shared guard fails any test that opens a connection to a non-loopback address.
+- Personal Windows paths are out of `CONTEXT_MEMORY.md` and the archive, and the generated `graphify-out/` folder is no longer tracked.
+
+### Earlier changes now filed under 1.3.1
+Everything below was written under an unreleased 1.3.0 heading. The `v1.3.0` tag points at an older commit, so these changes ship with this release.
 
 ### Fixed
 - Pressing Enter on the model menu says it is keeping your pick. A run with no menu (piped input, CI, or `--yes`) still names the most capable installed model.

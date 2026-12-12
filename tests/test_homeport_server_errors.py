@@ -1,6 +1,7 @@
 """The Homeport page server survives a stalled client and a crashing route (audit S7)."""
 
 import email.message
+import contextlib
 import io
 import unittest
 from unittest import mock
@@ -32,9 +33,12 @@ class TestStalledClient(unittest.TestCase):
 class TestRouteCrash(unittest.TestCase):
     def test_a_crashing_route_answers_500_with_no_detail(self):
         _, h = _handler()
+        console = io.StringIO()
         with mock.patch.object(hs, "route", side_effect=RuntimeError("secret detail in C:/stack")):
-            h._dispatch()
+            with contextlib.redirect_stderr(console):
+                h._dispatch()
         raw = h.wfile.getvalue()
+        self.assertIn("secret detail", console.getvalue())  # the operator sees the cause; the client does not
         self.assertIn(b" 500 ", raw.split(b"\r\n")[0])
         self.assertNotIn(b"secret detail", raw)
         self.assertNotIn(b"Traceback", raw)

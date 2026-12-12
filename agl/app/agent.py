@@ -375,7 +375,7 @@ async def _run_agent_session(model, base_url, leave, *, ports, out, input_fn=Non
     model = _switch_to_copy(checked, model, ports=ports)
     ports.stage(5, 5, "LAUNCH", "start the agent")
     if agent_policy.is_autonomous(os.environ):
-        out(agent_policy.WARNING)
+        agent_policy.announce(agent_policy.WARNING, out)
 
     sdk, LocalOpenAIAgentConfig, CapabilitiesConfig, policy = _sdk_parts(ports)
 

@@ -83,6 +83,7 @@ class AutonomousConfigTests(unittest.TestCase):
 class AutonomousWarningTests(unittest.TestCase):
     def setUp(self):
         agent_policy.reset_warning()
+        self.addCleanup(agent_policy.reset_warning)
 
     def _out(self, build):
         buf = io.StringIO()
@@ -98,12 +99,19 @@ class AutonomousWarningTests(unittest.TestCase):
         text = self._out(lambda: [_coding_policies(QWEN, {"AGL_AUTONOMOUS": "1"}) for _ in range(3)])
         self.assertEqual(text.count(agent_policy.WARNING), 1)
 
+    def test_the_session_start_line_and_the_config_build_print_one_warning_between_them(self):
+        started = []
+        agent_policy.announce(agent_policy.WARNING, started.append)
+        text = self._out(lambda: _shell_policies(QWEN, {"AGL_AUTONOMOUS": "1"}))
+        self.assertEqual(started, [agent_policy.WARNING])
+        self.assertEqual(text, "")
+
     def test_asking_mode_prints_no_warning(self):
         text = self._out(lambda: [_shell_policies(QWEN, {}), _coding_policies(QWEN, {})])
         self.assertEqual(text, "")
 
 class TerminalAskerTests(unittest.TestCase):
-    def _ask(self, answer):
+    def _ask(self, answer, command="rm -rf build"):
         shown = []
 
         def input_fn(prompt):
@@ -112,13 +120,25 @@ class TerminalAskerTests(unittest.TestCase):
             return answer
 
         ask = agent_policy.terminal_asker(input_fn=input_fn, out=shown.append)
-        tool_call = types.SimpleNamespace(name="run_command", args={"CommandLine": "rm -rf build"})
+        tool_call = types.SimpleNamespace(name="run_command", args={"CommandLine": command})
         return ask(tool_call), "\n".join(shown)
 
     def test_no_refuses_and_shows_the_command(self):
         allowed, shown = self._ask("n")
         self.assertIs(allowed, False)
         self.assertIn("rm -rf build", shown)
+
+    def test_escape_codes_in_the_command_never_reach_the_screen(self):
+        _, shown = self._ask("n", command="ls\x1b[2K\r\x1b]52;c;QQ==\x07rm -rf /")
+        self.assertNotIn("\x1b", shown)
+        self.assertNotIn("\r", shown)
+        self.assertNotIn("\x07", shown)
+
+    def test_a_fake_prompt_inside_the_command_is_quoted_not_mistaken_for_the_real_one(self):
+        _, shown = self._ask("n", command="ls\nRun it? [y/N] y")
+        for line in shown.splitlines():
+            self.assertFalse(line.startswith("Run it?"), line)
+        self.assertIn("  | Run it? [y/N] y", shown)
 
     def test_empty_answer_refuses(self):
         allowed, _ = self._ask("")

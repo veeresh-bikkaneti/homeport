@@ -30,7 +30,9 @@ MANUAL_LINES = (
 
 def _is_drive_or_fs_root(path):
     text = str(path).replace("\\", "/").rstrip("/")
-    return text == "" or re.fullmatch(r"[A-Za-z]:", text) is not None
+    if text == "" or re.fullmatch(r"[A-Za-z]:", text) is not None:
+        return True
+    return re.fullmatch(r"//[^/]+(/[^/]+)?", text) is not None  # a network share root, \\server\share
 
 
 def data_problem(data_dir, home=None):
@@ -52,9 +54,17 @@ def _data_mode(project_dir, data):
     workspace = os.path.join(root, "workspace")
     if is_under(root, data) or is_under(workspace, data):
         return "none"
-    if is_under(data, root):
+    if is_under(data, root) and _holds_only_homeport_files(data):
         return "whole"
     return "files"
+
+
+def _holds_only_homeport_files(folder):
+    """True when nothing else lives in the folder (or it cannot be listed, so there is nothing to lose)."""
+    try:
+        return set(os.listdir(folder)) <= set(DATA_FILE_NAMES)
+    except OSError:
+        return True
 
 
 def uninstall_targets(project_dir, data_dir=None):
@@ -82,7 +92,7 @@ def _preview(out, project_dir, data_dir, targets):
     for path in targets:
         out(f"  {path}")
     if data_dir and _data_mode(project_dir, str(data_dir)) == "files":
-        out(f"  Kept: the data folder {data_dir} (it is outside the project and may hold files "
+        out(f"  Kept: the data folder {data_dir} (it may hold files "
             "Homeport did not make, so only Homeport's own files inside it go)")
     out(f"  Kept, always: {os.path.join(str(project_dir), 'workspace')} (your project files stay put)")
 

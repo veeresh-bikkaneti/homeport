@@ -4,6 +4,8 @@ By default every shell command waits for a [y/N] answer. Only --autonomous
 or AGL_AUTONOMOUS=1 lets the agent run every tool without asking.
 """
 
+from agl.app import step_shell
+
 AUTONOMOUS_ENV = "AGL_AUTONOMOUS"
 WARNING = "Autonomous mode: the agent runs shell commands without asking."
 _shown = False
@@ -31,7 +33,12 @@ def terminal_asker(input_fn=input, out=print):
 
     def ask(tool_call, reason=""):
         command = (tool_call.args or {}).get("CommandLine", "")
-        out(f"\nThe agent wants to run a shell command:\n  {command}")
+        # The model wrote this text. Strip control codes so it cannot repaint what you are approving,
+        # and quote every line so a fake "Run it? [y/N]" inside the command cannot pass for the real one.
+        shown = step_shell.plain_text(str(command), keep_newlines=True)
+        out("\nThe agent wants to run a shell command:")
+        for line in shown.split("\n"):
+            out(f"  | {line}")
         try:
             answer = input_fn("Run it? [y/N] ")
         except (EOFError, KeyboardInterrupt):

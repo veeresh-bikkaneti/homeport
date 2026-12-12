@@ -2,6 +2,7 @@
 an ancestor of home, and never a whole folder outside the project. Paths are plain strings, so
 the same checks run on Windows and POSIX without touching the real disk."""
 import os
+import tempfile
 import unittest
 from unittest import mock
 
@@ -25,6 +26,11 @@ class RefusalTests(unittest.TestCase):
     def test_home_folder_is_refused(self):
         self.assertRefused(WIN_HOME, WIN_HOME)
         self.assertRefused(POSIX_HOME, POSIX_HOME)
+
+    def test_a_network_share_root_is_refused(self):
+        for data in ("//server/share", "\\\\server\\share\\", "//server"):
+            self.assertRefused(data, WIN_HOME)
+        self.assertAllowed("//server/share/homeport", WIN_HOME)
 
     def test_drive_root_is_refused(self):
         for data in ("C:/", "C:\\", "C:"):
@@ -68,6 +74,28 @@ class KnownFilesOnlyTests(unittest.TestCase):
         data = os.path.join(PROJECT, "data")
         self.assertIn(data, uninstall.uninstall_targets(PROJECT, data_dir=data))
 
+
+class InRepoFolderTests(unittest.TestCase):
+    """A data folder inside the repo goes whole only when it holds nothing but Homeport's own files."""
+
+    def _targets(self, names):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = os.path.join(tmp, "repo")
+            data = os.path.join(root, "agl")
+            os.makedirs(data)
+            for name in names:
+                with open(os.path.join(data, name), "w", encoding="utf-8") as handle:
+                    handle.write("x")
+            return data, uninstall.uninstall_targets(root, data_dir=data)
+
+    def test_a_folder_holding_other_files_is_kept_and_only_known_files_go(self):
+        data, targets = self._targets(["ledger.jsonl", "run.py"])
+        self.assertNotIn(data, targets)
+        self.assertIn(os.path.join(data, "ledger.jsonl"), targets)
+
+    def test_a_folder_holding_only_homeport_files_goes_whole(self):
+        data, targets = self._targets(["ledger.jsonl", "homeport.json"])
+        self.assertIn(data, targets)
 
 class DataFileNamesTests(unittest.TestCase):
     def test_names_match_the_platform_writers(self):

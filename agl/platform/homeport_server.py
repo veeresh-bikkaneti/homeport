@@ -9,6 +9,7 @@ import html
 import json
 import os
 import secrets
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -199,7 +200,8 @@ def make_handler(*, handlers, assets, token, loopback_host):
                 status, reply_headers, payload = route(
                     self.command, self.path, self.headers.get("Host"), dict(self.headers.items()), body,
                     handlers=handlers, assets=assets, token=token, loopback_host=loopback_host)
-            except Exception:  # a handler bug must not drop the connection or show a stack to the client
+            except Exception as exc:  # a handler bug must not drop the connection or show a stack to the client
+                sys.stderr.write(f"homeport: {self.command} {self.path} failed: {exc!r}\n")
                 status, reply_headers, payload = _reply(500, TEXT_TYPE, b"Something went wrong.")
             self.send_response(status)
             for key, value in reply_headers.items():

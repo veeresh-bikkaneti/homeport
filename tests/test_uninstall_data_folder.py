@@ -72,8 +72,9 @@ class KnownFilesOnlyTests(unittest.TestCase):
         self.assertIn(os.path.join(data, LEDGER_NAME), targets)
 
     def test_folder_inside_project_is_still_removed_whole(self):
-        data = os.path.join(PROJECT, "data")
-        self.assertIn(data, uninstall.uninstall_targets(PROJECT, data_dir=data))
+        root = os.path.abspath(PROJECT)  # uninstall resolves the project dir; on POSIX "D:/..." is a relative name
+        data = os.path.join(root, "data")
+        self.assertIn(data, uninstall.uninstall_targets(root, data_dir=data))
 
 
 class InRepoFolderTests(unittest.TestCase):

@@ -19,4 +19,4 @@ Homeport runs on your own PC for one person. Here is what it does and doesn't gu
 - The relay and the page only listen on 127.0.0.1, which means this PC and nothing else.
 - Web pages can't use them. In the December 12, 2026 audit, 35 hostile requests (18 against the relay, 17 against the page) carried foreign Host or Origin headers, and every one was refused.
 - Any program running on this PC can read the page token. The page hands the token to anyone who asks on localhost. That's fine on a laptop that's yours alone. Don't run Homeport on a shared machine.
-- The agent asks before it runs a shell command. It runs commands without asking only when you start it with `--autonomous`. Use that flag when you're ready to hand over the wheel.
+- The agent asks before it runs a shell command. It runs commands without asking only when you set `AGL_AUTONOMOUS=1` (or pass `--autonomous` to `agent_with_workspace.py`). Flip that switch when you're ready to hand over the wheel.

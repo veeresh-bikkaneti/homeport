@@ -8,6 +8,7 @@ import json
 import os
 import shutil
 import signal
+import stat
 import sys
 import webbrowser
 from pathlib import Path
@@ -46,6 +47,16 @@ def read_state(path=None):
     return data if isinstance(data, dict) else None
 
 
+def _past_read_only(target, action):
+    """Run `action`. If the system refuses it, clear the read-only flag on `target` and try once more."""
+    try:
+        action()
+    except PermissionError:
+        with contextlib.suppress(OSError):
+            os.chmod(target, os.stat(target).st_mode | stat.S_IWRITE)  # add write, keep the other bits
+        action()
+
+
 def write_state(values, path=None):
     """Write the whole file atomically: a temp file beside it, then os.replace."""
     target = os.fspath(path or state_path())
@@ -53,7 +64,11 @@ def write_state(values, path=None):
     tmp = target + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(values, fh)
-    os.replace(tmp, target)
+    try:
+        _past_read_only(target, lambda: os.replace(tmp, target))
+    except PermissionError as err:
+        raise PermissionError(f"Cannot write {target}. Close the old Homeport with `python homeport.py stop`, "
+                              "or delete that file.") from err
 
 
 def merge_state(updates, path=None):
@@ -62,8 +77,15 @@ def merge_state(updates, path=None):
 
 
 def delete_state(path=None):
-    with contextlib.suppress(FileNotFoundError):
-        os.remove(path or state_path())
+    """Remove the state file. True when it is gone, False when the system will not let it go."""
+    target = path or state_path()
+    try:
+        _past_read_only(target, lambda: os.remove(target))
+    except FileNotFoundError:
+        return True
+    except PermissionError:
+        return False
+    return True
 
 
 def _win_alive(pid):

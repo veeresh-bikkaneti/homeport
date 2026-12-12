@@ -134,7 +134,7 @@ class OneShotWiring(unittest.TestCase):
 class AgentWithWorkspaceWiring(unittest.TestCase):
     """agent_with_workspace.py (README test 2) must not claim success when index.html was not written."""
 
-    def run_script(self, writes_file):
+    def run_script(self, writes_file, chunk=None):
         mods = install_fake_sdk(writes_file=False)
         # This script's agent writes index.html instead of hello.py.
         orig_chat = mods["google.antigravity"].Agent.chat
@@ -142,6 +142,10 @@ class AgentWithWorkspaceWiring(unittest.TestCase):
         async def chat(self, prompt):
             if writes_file:
                 Path(self.workspace, "index.html").write_text("<html><body>dark-mode toggle</body></html>", encoding="utf-8")
+            if chunk is not None:
+                async def gen():
+                    yield chunk
+                return gen()
             return await orig_chat(self, prompt)
         mods["google.antigravity"].Agent.chat = chat
         saved = {k: sys.modules.get(k) for k in list(mods) + ["agent_with_workspace"]}
@@ -178,6 +182,12 @@ class AgentWithWorkspaceWiring(unittest.TestCase):
         out = self.run_script(writes_file=False)
         self.assertNotIn("completed successfully", out)
         self.assertIn("did not write a dark-mode page to index.html", out)
+
+    def test_streamed_text_loses_terminal_escapes(self):
+        out = self.run_script(writes_file=False, chunk="hi\x1b]52;c;QQ==\x07 \x1b[2Jthere")
+        self.assertNotIn("\x1b", out)
+        self.assertNotIn("\x07", out)
+        self.assertIn("hi", out)
 
 
 if __name__ == "__main__":

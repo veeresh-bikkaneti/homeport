@@ -47,7 +47,7 @@ except ImportError:
     sys.exit(1)
 
 async def main():
-    from agl.app import agent_policy
+    from agl.app import agent_policy, step_shell
     from agl.platform import config  # the one default lives in agl.platform.config
     model, base_url = resolve_model(ARGS.model, environ=os.environ, default_base_url=config.LLM_BASE_URL)
     workspace_dir = os.environ.get(
@@ -88,7 +88,7 @@ async def main():
         async with Agent(config) as agent:
             response = await agent.chat(prompt)
             async for chunk in response:
-                print(chunk, end="", flush=True)
+                print(step_shell.plain_text(str(chunk), keep_newlines=True), end="", flush=True)
             created, changed = task_report.summarize(before, task_report.snapshot(workspace_dir))
             if "index.html" in created + changed and task_report.demo_page_ok(target_file):
                 print("\n\n✅ Agent task completed successfully.")

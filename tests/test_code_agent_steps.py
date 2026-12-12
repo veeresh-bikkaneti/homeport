@@ -95,7 +95,7 @@ def answers(*values, asked=None):
 def fake_sdk():
     """An SDK stand-in whose config is the kwargs dict, so a test can read what the shell configured."""
     return types.SimpleNamespace(Agent=FakeAgent, LocalOpenAIAgentConfig=lambda **kw: kw,
-                                 policy=types.SimpleNamespace(allow_all=lambda: "allow"),
+                                 policy=types.SimpleNamespace(allow_all=lambda: "allow", confirm_run_command=lambda handler=None: ["confirm"]),
                                  CapabilitiesConfig=lambda **kw: None)
 
 
@@ -212,7 +212,7 @@ names = ['google', 'google.antigravity', 'google.antigravity.hooks', 'google.ant
 m = {k: types.ModuleType(k) for k in names}
 m['google.antigravity'].Agent = A
 m['google.antigravity'].LocalOpenAIAgentConfig = lambda **k: None
-m['google.antigravity.hooks'].policy = types.SimpleNamespace(allow_all=lambda: None)
+m['google.antigravity.hooks'].policy = types.SimpleNamespace(allow_all=lambda: None, confirm_run_command=lambda handler=None: ["confirm"])
 m['google.antigravity.types'].CapabilitiesConfig = lambda **k: None
 sys.modules.update(m)
 import code_agent

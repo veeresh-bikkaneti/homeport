@@ -29,6 +29,8 @@ except ImportError:  # a bare copy of this script (no agl/ next to it, as tests 
 
 _parser = argparse.ArgumentParser(description="Local agent demo: creates index.html in the workspace.")
 _parser.add_argument("model", nargs="?", default=None, help="Model name (default: $LOCAL_LLM_MODEL, saved by run.py).")
+_parser.add_argument("--autonomous", action="store_true",
+                     help="Run shell commands without asking. Same as AGL_AUTONOMOUS=1.")
 ARGS = _parser.parse_args()  # before the SDK import so --help works without it
 model, _ = resolve_model(ARGS.model, environ=os.environ, default_base_url=None)
 if not model:
@@ -45,6 +47,7 @@ except ImportError:
     sys.exit(1)
 
 async def main():
+    from agl.app import agent_policy, step_shell
     from agl.platform import config  # the one default lives in agl.platform.config
     model, base_url = resolve_model(ARGS.model, environ=os.environ, default_base_url=config.LLM_BASE_URL)
     workspace_dir = os.environ.get(
@@ -52,21 +55,25 @@ async def main():
         os.path.join(os.path.dirname(os.path.abspath(__file__)), "workspace"),
     )
     os.makedirs(workspace_dir, exist_ok=True)
-    
+
+    autonomous = agent_policy.is_autonomous(os.environ, flag=ARGS.autonomous)
     config = LocalOpenAIAgentConfig(
         model=model,
         base_url=base_url,
         workspaces=[workspace_dir],
-        policies=[policy.allow_all()],
+        policies=agent_policy.policies_for(policy, os.environ, flag=ARGS.autonomous, warn=print),
     )
-    
+
     print("==================================================")
     print(" Homeport - Local Autonomous Agent")
     print("==================================================")
     print(f"Server Endpoint : {base_url}")
     print(f"Inference Model : {model}")
     print(f"Agent Workspace : {workspace_dir}")
-    print("Security Policy : policy.allow_all() (Autonomous Mode)")
+    if autonomous:
+        print("Security Policy : autonomous (shell commands run without asking)")
+    else:
+        print("Security Policy : asks [y/N] before each shell command")
     print("Task            : Create index.html with a modern dark-mode toggle.\n")
     
     target_file = os.path.join(workspace_dir, "index.html")
@@ -81,7 +88,7 @@ async def main():
         async with Agent(config) as agent:
             response = await agent.chat(prompt)
             async for chunk in response:
-                print(chunk, end="", flush=True)
+                print(step_shell.plain_text(str(chunk), keep_newlines=True), end="", flush=True)
             created, changed = task_report.summarize(before, task_report.snapshot(workspace_dir))
             if "index.html" in created + changed and task_report.demo_page_ok(target_file):
                 print("\n\n✅ Agent task completed successfully.")

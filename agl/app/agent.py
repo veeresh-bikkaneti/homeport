@@ -8,9 +8,10 @@ import asyncio
 import contextlib
 import json
 import logging
+import os
 import re
 
-from agl.app import big_prompt, step_shell
+from agl.app import agent_policy, big_prompt, step_shell
 from agl.app.verifier import bind_verify_claims
 from agl.core import prompt_fit, shell_detect
 from agl.core.agent_config import receives_window
@@ -127,7 +128,7 @@ async def _run_demo(agent, workspace_dir, *, ports, out, model):
     chunks = []
     async for chunk in response:
         chunks.append(chunk)
-        out(chunk, end="", flush=True)
+        out(step_shell.plain_text(str(chunk), keep_newlines=True), end="", flush=True)
     created, changed = ports.task_report.summarize(before, ports.task_report.snapshot(workspace_dir))
     if "index.html" in created + changed and ports.task_report.demo_page_ok(target_demo):
         out("\n\n✅ Demonstration complete! File generated at: workspace/index.html\n")
@@ -203,7 +204,7 @@ async def _stream_reply(agent, user_input, model, *, out):
     response = await agent.chat(user_input)
     async for chunk in response:
         chunks.append(chunk)
-        out(chunk, end="", flush=True)
+        out(step_shell.plain_text(str(chunk), keep_newlines=True), end="", flush=True)
     out("\n")
     raw_name = raw_tool_call_name("".join(str(c) for c in chunks))
     if raw_name:
@@ -247,7 +248,7 @@ def _shell_config(model, base_url, workspace_dir, policy, capabilities, ports, c
         "model": model,
         "base_url": base_url,
         "workspaces": [workspace_dir],
-        "policies": [policy.allow_all()],
+        "policies": agent_policy.policies_for(policy, os.environ, warn=agent_policy.announce),
         "capabilities": capabilities,
         "system_instructions": MAIN_SYSTEM_PROMPT,
     }
@@ -373,6 +374,8 @@ async def _run_agent_session(model, base_url, leave, *, ports, out, input_fn=Non
     checked = ports.context_check(interactive=True, model=model, base_url=base_url)
     model = _switch_to_copy(checked, model, ports=ports)
     ports.stage(5, 5, "LAUNCH", "start the agent")
+    if agent_policy.is_autonomous(os.environ):
+        agent_policy.announce(agent_policy.WARNING, out)
 
     sdk, LocalOpenAIAgentConfig, CapabilitiesConfig, policy = _sdk_parts(ports)
 

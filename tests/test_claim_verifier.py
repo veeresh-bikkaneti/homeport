@@ -348,6 +348,10 @@ class ModelAndWiring(unittest.TestCase):
             def allow_all():
                 return "allow"
 
+            @staticmethod
+            def confirm_run_command(handler=None):
+                return ["confirm"]
+
         bare = _shell_config("m", "http://localhost:11434/v1", "ws", Policy(), None, object())
         self.assertEqual(bare["system_instructions"], MAIN_SYSTEM_PROMPT)
         self.assertEqual([tool.__name__ for tool in bare["tools"]], ["verify_claims"])

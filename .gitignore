@@ -49,6 +49,9 @@ venv.bak/
 .idea/
 *.sublime-workspace
 
+# Generated graph output (graphify update .): local only, not tracked
+graphify-out/
+
 # Graphify Ephemeral Caches
 graphify-out/cache/
 *.sublime-project

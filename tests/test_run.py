@@ -33,6 +33,7 @@ from agl.ui import banner, pick_menu  # noqa: E402
 from homeport_fakes import fake_homeport  # noqa: E402
 from env_fakes import color_env, no_hardware_probes  # noqa: E402
 from real_tool import real_tool  # noqa: E402
+import no_internet  # noqa: E402
 
 
 os.environ["ANTIGRAVITY_NO_RUN_LOG"] = "1"  # tests must not write into the real logs/ folder
@@ -120,6 +121,8 @@ class ModelMatching(unittest.TestCase):
 
 
 class Hardware(unittest.TestCase):
+    def setUp(self):
+        no_internet.fake_catalog(self)
     def test_ram_detection_failure_is_not_invented(self):
         with mock.patch.object(process.subprocess, "check_output", side_effect=OSError), \
                 mock.patch("builtins.open", side_effect=OSError):
@@ -152,6 +155,7 @@ class ModelWizardInRun(unittest.TestCase):
     """The menu only appears on a real terminal; every other path must behave exactly as before."""
     def setUp(self):
         fake_homeport(self)  # no real homeport.py, no browser tab
+        no_internet.fake_catalog(self)
 
     HW = {"ram_gb": 128.0, "vram_gb": 16.0, "gpu_name": "RTX"}
 
@@ -709,6 +713,7 @@ class AnyBackend(unittest.TestCase):
 class PullFailure(unittest.TestCase):
     def setUp(self):
         fake_homeport(self)  # no real homeport.py, no browser tab
+        no_internet.fake_catalog(self)
 
     def test_failed_pull_returns_none_and_main_exits_nonzero(self):
         with mock.patch("agl.platform.hardware.get_hardware_profile", return_value={"ram_gb": 32.0, "vram_gb": 0.0, "gpu_name": "x"}), \
@@ -766,7 +771,7 @@ def fake_sdk(writes_file, chat_raises=False, content=DARK_PAGE):
             ["google", "google.antigravity", "google.antigravity.hooks", "google.antigravity.types"]}
     mods["google.antigravity"].Agent = FakeAgent
     mods["google.antigravity"].LocalOpenAIAgentConfig = Cfg
-    mods["google.antigravity.hooks"].policy = types.SimpleNamespace(allow_all=lambda: None)
+    mods["google.antigravity.hooks"].policy = types.SimpleNamespace(allow_all=lambda: None, confirm_run_command=lambda handler=None: ["confirm"])
     mods["google.antigravity.types"].CapabilitiesConfig = Cfg
     return mods, FakeAgent
 
@@ -774,6 +779,7 @@ def fake_sdk(writes_file, chat_raises=False, content=DARK_PAGE):
 @no_hardware_probes()
 class RunAgent(unittest.TestCase):
     def setUp(self):
+        no_internet.fake_catalog(self)
         # main() sets run._SETUP_ONLY for no-terminal runs and never resets it; keep other tests on the shell path.
         saved = run._SETUP_ONLY
         run._SETUP_ONLY = False
@@ -892,6 +898,7 @@ class CheckUpgradesCommand(unittest.TestCase):
 
 class InteractiveOffer(unittest.TestCase):
     def setUp(self):
+        no_internet.fake_catalog(self)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.state = os.path.join(self.tmp.name, "state.json")

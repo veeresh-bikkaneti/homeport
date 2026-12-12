@@ -24,6 +24,7 @@ import agl.app.server  # noqa: E402
 from agl.platform import process  # noqa: E402
 from agl.ui import banner  # noqa: E402
 from homeport_fakes import fake_homeport  # noqa: E402
+import no_internet  # noqa: E402
 from test_run import OLLAMA_TAGS, _Server, _Tty, free_of  # noqa: E402
 
 HW = {"ram_gb": 128.0, "vram_gb": 16.0, "gpu_name": "RTX"}
@@ -32,6 +33,7 @@ HW = {"ram_gb": 128.0, "vram_gb": 16.0, "gpu_name": "RTX"}
 class NeverDownloads(unittest.TestCase):
     def setUp(self):
         fake_homeport(self)  # no real homeport.py, no browser tab
+        no_internet.fake_catalog(self)
 
     def main_with(self, argv, stdin, installed=(), env=None, tty_out=False):
         """run.main with a pretend Ollama and no models. Returns (exit code, printed text, pull calls, project dir files)."""

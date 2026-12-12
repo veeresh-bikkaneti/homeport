@@ -522,7 +522,7 @@ Normally, developer tools configure Antigravity to call cloud Gemini APIs. This 
 
 - Private inference: Your code, files, and prompts go to a model on your own hardware. Setup still downloads Python packages, Ollama, and the model.
 - Zero Cost: No OpenAI or Google Cloud API subscriptions required.
-- Autonomous Tool Calling: The agent can inspect folders, read code, write files, and execute commands locally, under the safety policy you set (the demo scripts use `policy.allow_all()`).
+- Autonomous Tool Calling: The agent can inspect folders, read code, write files, and execute commands locally, under the safety policy you set. The agent asks `[y/N]` before each shell command; Set `AGL_AUTONOMOUS=1` (or pass `--autonomous` to `agent_with_workspace.py`) to run them without asking.
 
 ---
 

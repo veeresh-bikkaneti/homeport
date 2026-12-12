@@ -9,6 +9,7 @@ import html
 import json
 import os
 import secrets
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -29,6 +30,7 @@ API_PATHS = {"/api/view": "view", "/api/snapshot": "snapshot"}
 ALLOW = "GET, HEAD, POST"
 JSON_TYPE = "application/json"
 TEXT_TYPE = "text/plain; charset=utf-8"
+REQUEST_TIMEOUT = 30  # seconds a connection may sit silent (the relay allows 600 for slow model replies)
 METHODS = ("GET", "HEAD", "POST", "PUT", "DELETE", "PATCH", "OPTIONS")
 PLACEHOLDER = (b"<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Homeport</title></head>"
                b"<body><p>Homeport is starting.</p></body></html>")
@@ -183,6 +185,8 @@ def make_handler(*, handlers, assets, token, loopback_host):
     """A BaseHTTPRequestHandler subclass that sends every request through route()."""
 
     class Handler(BaseHTTPRequestHandler):
+        timeout = REQUEST_TIMEOUT  # a client that stalls frees its thread instead of holding it
+
         def log_message(self, *args):  # quiet: nothing is logged per request
             pass
 
@@ -192,9 +196,13 @@ def make_handler(*, handlers, assets, token, loopback_host):
             except ValueError:
                 length = 0
             body = self.rfile.read(length) if length > 0 else None
-            status, reply_headers, payload = route(
-                self.command, self.path, self.headers.get("Host"), dict(self.headers.items()), body,
-                handlers=handlers, assets=assets, token=token, loopback_host=loopback_host)
+            try:
+                status, reply_headers, payload = route(
+                    self.command, self.path, self.headers.get("Host"), dict(self.headers.items()), body,
+                    handlers=handlers, assets=assets, token=token, loopback_host=loopback_host)
+            except Exception as exc:  # a handler bug must not drop the connection or show a stack to the client
+                sys.stderr.write(f"homeport: {self.command!a} {self.path!a} failed: {exc!a}\n")
+                status, reply_headers, payload = _reply(500, TEXT_TYPE, b"Something went wrong.")
             self.send_response(status)
             for key, value in reply_headers.items():
                 self.send_header(key, value)

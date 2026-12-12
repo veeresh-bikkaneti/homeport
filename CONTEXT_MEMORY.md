@@ -20,7 +20,7 @@
   - Dedicated VRAM: 16,376 MiB (~16 GB)
   - Driver Version: 596.72 | CUDA: 13.2
 - **Disk**: Free 3,259 GB (3.2 TB) NVMe on `C:`
-- **Python**: Python 3.14.0 (Global), Python 3.12 (`C:\Users\veere\.local\bin\python3.12.exe` via `uv`)
+- **Python**: Python 3.14.0 (Global), Python 3.12 (`C:\Users\<you>\.local\bin\python3.12.exe` via `uv`)
 - **Ollama**: Active as background process (`ollama.exe` PID 15332). Default API host: `http://localhost:11434`.
   - Available Models:
     - `gemma2:27b` (15 GB) - Used for pure streaming text generation/reasoning (79% GPU / 21% CPU offload).
@@ -29,11 +29,11 @@
 ---
 
 ## 3. Project Directories & Paths
-- **Workspace Directory**: `C:\Users\veere\source\repos\homeport` (renamed from `local-antigravity`, Dec 7 2026)
-- **Agent Project Folder**: `C:\Users\veere\homeport` (renamed from `antigravity-local`, Dec 7 2026)
-- **Virtual Environment Path**: `C:\Users\veere\homeport\venv` (the old venv died with the rename; `run.bat` rebuilds it)
-- **Agent Workspace Directory**: `C:\Users\veere\homeport\workspace`
-- **Context Memory File**: `C:\Users\veere\source\repos\homeport\CONTEXT_MEMORY.md` and mirrored at `C:\Users\veere\homeport\CONTEXT_MEMORY.md`
+- **Workspace Directory**: `C:\Users\<you>\source\repos\homeport` (renamed from `local-antigravity`, Dec 7 2026)
+- **Agent Project Folder**: `C:\Users\<you>\homeport` (renamed from `antigravity-local`, Dec 7 2026)
+- **Virtual Environment Path**: `C:\Users\<you>\homeport\venv` (the old venv died with the rename; `run.bat` rebuilds it)
+- **Agent Workspace Directory**: `C:\Users\<you>\homeport\workspace`
+- **Context Memory File**: `C:\Users\<you>\source\repos\homeport\CONTEXT_MEMORY.md` and mirrored at `C:\Users\<you>\homeport\CONTEXT_MEMORY.md`
 
 ---
 
@@ -76,15 +76,15 @@
 3. **Windows Encoding**:
    - Python on Windows defaults to `cp1252` encoding in PowerShell sessions. Scripts must configure `sys.stdout.reconfigure(encoding='utf-8')` to prevent UnicodeEncodeError during token streaming.
 4. **Windows `os.execv` Space-in-Path Quirk**:
-   - When the repository path contains spaces (e.g. `c:\Users\veere\source\repos\local antigravity`), Python's `os.execv` on Windows delegates to MSVC CRT `_wexecv`, which does not quote argument tokens when constructing the command line for `CreateProcess`.
-   - As a result, `local antigravity\venv\Scripts\python.exe` gets split at the space, causing Python to see `C:\Users\veere\source\repos\local` as the executable and relative path `antigravity\venv\Scripts\python.exe` as the script argument (`[Errno 2] No such file or directory`).
+   - When the repository path contains spaces (e.g. `C:\Users\<you>\source\repos\local antigravity`), Python's `os.execv` on Windows delegates to MSVC CRT `_wexecv`, which does not quote argument tokens when constructing the command line for `CreateProcess`.
+   - As a result, `local antigravity\venv\Scripts\python.exe` gets split at the space, causing Python to see `C:\Users\<you>\source\repos\local` as the executable and relative path `antigravity\venv\Scripts\python.exe` as the script argument (`[Errno 2] No such file or directory`).
    - Fix: On Windows, use `subprocess.call([VENV_PYTHON, script_path] + sys.argv[1:])` (which leverages Windows-standard `list2cmdline` argument quoting) and directly target `venv\Scripts\python.exe` in `run.bat` and `run.ps1`.
 
 ---
 
 ## 6. How Next Model Can Resume Immediately
 1. Read this file (`CONTEXT_MEMORY.md`).
-2. Activate venv: `C:\Users\veere\homeport\venv\Scripts\Activate.ps1` (after run.bat rebuilt it post-rename).
+2. Activate venv: `C:\Users\<you>\homeport\venv\Scripts\Activate.ps1` (after run.bat rebuilt it post-rename).
 3. Run the picker and setup:
    ```powershell
    python run.py
@@ -93,7 +93,7 @@
    ```powershell
    python run.py --agent
    ```
-5. Inspect generated workspace artifacts in `C:\Users\veere\homeport\workspace`.
+5. Inspect generated workspace artifacts in `C:\Users\<you>\homeport\workspace`.
 
 - [ ] **Hologram hero** (Dec 3, 2026, branch `feat/hologram-hero`): Box 1 done, owner approved the look as-is. `assets/hero/build_hero.py` (Blender 5.3 headless) builds, rigs, animates 7 clips, renders stills (gitignored) and writes `site/public/hero/hero.glb` (Draco 605,028 bytes vs meshopt 1,283,132, tested; 100,372 triangles; 32 bones). Quirk: glTF drops Blender's procedural paint, so flatten_paint() unlinks Base Color and Roughness before export. Later polish (chest emblem, side helmet seam) is in docs/TECH_DEBT.md. Box 2 part 1: the scene is split into `site/src/scene/` (pure `timeline.js`, `node --test`), `steps.js` has ten `STEPS` (hologram) and eight `GUIDE` steps, logos plus NOTICE in `site/public/brand/logos/`. Open: game HOPS and written guide stay at eight (tests pin them; owner decides), council and /dyl-review not run, browser gate fails on guide-coding-apps@phone "On this page" (same with the old stylesheet). Vortex new-UI (2026-12-03): Box 0 flavors in `.worktrees/` await the pick; quirk: new `@fontsource` packages are imported without the `.css` suffix. Dec 3, new-UI follow-up (branch `feat/vortex-new-ui`, uncommitted): owner picked flavor C (motion) and it now lives in `.worktrees/vortex-new-ui`; flavors A and B were removed to a quarantine folder outside the repo; the game walks the ten stops (browser run: 10/10 tools, console clean, `check-steps` ok). `tests/test_site.py`: 4 red, 2 from the flavor scene rewrite and 2 that need the ten-stop home page (Box 2). Box 2 (home page) paused by the owner after analysis, no site file changed; plan kept only on the owner's machine (untracked .ai-context folder, file box2-plan.md).
 - [ ] **Vortex new UI** (Dec 4, 2026, branch `feat/vortex-new-ui`): Part 1 committed (ten-stop home page and game, guide facts, six review fixes: paused or reduced motion lands logos at once). Gates [tested]: 1623 unittest OK, pytest 1619 passed, 13 timeline tests, site build, browser gate; Sonnet seat ACCEPT/ACCEPT on round 2. Step 2 in ZERO_TO_CODING stays before clone (renaming headings fails check_docs). Open: Part 2 (box3-code-cleanup) and Part 3 (box2-addon-hologram-motion) per box2-run-order in the main checkout docs folder; /review, interface-review, web-design-guidelines, /dyl-review; one draft PR [from owner]. Quirk: after a site build restore the share image with `git show HEAD:site/public/og.png`. Part 2 so far (Dec 4, commits 5467f21 and the C2 test after it) [tested, Windows]: `tests/real_tool.py` refuses unmarked process starts (37 tests marked `@real_tool`; `AGL_SKIP_REAL_TOOLS=1` skips them, 0 real starts); starts 156 before, 122 after; NO_COLOR failures fixed; C2 cut reply not reproduced (`tests/test_relay_cut.py`). C5 linked .agl fixed (`agent_files.leaves_folder`: a link leaving the project is read, never written; `tests/test_linked_agl.py`); docs/TECH_DEBT.md rows added. Left: `.env.example` LOCAL_LLM_BASE_URL comment (read-blocked, needs a person), Linux run (CI). Part 2 review seat ACCEPT/ACCEPT; its one finding (guard missed os.exec/spawn) fixed. Part 3 done [tested]: lasso, desk sources, flat resting logos, motes, hero hover/hop, coding finale (`site/src/scene/effects.js`); logos now really fly to the hero's hand (`handPosition` was never called); 14 timeline tests, 1626 pytest, browser gate, home_check, finale shots OK. Left: /review, interface-review, web-design-guidelines, /dyl-review, Part 3 review seat.

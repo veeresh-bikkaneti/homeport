@@ -1,6 +1,7 @@
 """Uninstall deletes only what Homeport made: never a home folder, a drive or filesystem root,
 an ancestor of home, and never a whole folder outside the project. Paths are plain strings, so
-the same checks run on Windows and POSIX without touching the real disk."""
+the same checks run on Windows and POSIX without touching the real disk, except InRepoFolderTests,
+which lists a real temporary folder."""
 import os
 import tempfile
 import unittest
@@ -89,12 +90,12 @@ class InRepoFolderTests(unittest.TestCase):
             return data, uninstall.uninstall_targets(root, data_dir=data)
 
     def test_a_folder_holding_other_files_is_kept_and_only_known_files_go(self):
-        data, targets = self._targets(["ledger.jsonl", "run.py"])
+        data, targets = self._targets([LEDGER_NAME, "run.py"])
         self.assertNotIn(data, targets)
-        self.assertIn(os.path.join(data, "ledger.jsonl"), targets)
+        self.assertIn(os.path.join(data, LEDGER_NAME), targets)
 
     def test_a_folder_holding_only_homeport_files_goes_whole(self):
-        data, targets = self._targets(["ledger.jsonl", "homeport.json"])
+        data, targets = self._targets([LEDGER_NAME, STORE_NAME])
         self.assertIn(data, targets)
 
 class DataFileNamesTests(unittest.TestCase):

@@ -134,6 +134,15 @@ class TerminalAskerTests(unittest.TestCase):
         self.assertNotIn("\r", shown)
         self.assertNotIn("\x07", shown)
 
+    def test_a_hidden_control_character_is_called_out_with_the_command_as_written(self):
+        _, shown = self._ask("n", command="ls\x1b[2Kx")
+        self.assertIn("control characters", shown)
+        self.assertIn("\\x1b", shown)
+
+    def test_a_plain_command_gets_no_control_character_notice(self):
+        _, shown = self._ask("n", command="rm -rf build")
+        self.assertNotIn("control characters", shown)
+
     def test_a_fake_prompt_inside_the_command_is_quoted_not_mistaken_for_the_real_one(self):
         _, shown = self._ask("n", command="ls\nRun it? [y/N] y")
         for line in shown.splitlines():

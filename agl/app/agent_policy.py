@@ -39,6 +39,8 @@ def terminal_asker(input_fn=input, out=print):
         out("\nThe agent wants to run a shell command:")
         for line in shown.split("\n"):
             out(f"  | {line}")
+        if shown != str(command):
+            out(f"  ! The command also holds control characters, hidden above. As written: {ascii(str(command))}")
         try:
             answer = input_fn("Run it? [y/N] ")
         except (EOFError, KeyboardInterrupt):

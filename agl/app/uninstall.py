@@ -60,11 +60,14 @@ def _data_mode(project_dir, data):
 
 
 def _holds_only_homeport_files(folder):
-    """True when nothing else lives in the folder (or it cannot be listed, so there is nothing to lose)."""
+    """True when nothing else lives in the folder. A folder that does not exist has nothing to lose; one
+    that exists but cannot be listed is treated as holding other files."""
     try:
         return set(os.listdir(folder)) <= set(DATA_FILE_NAMES)
-    except OSError:
+    except (FileNotFoundError, NotADirectoryError):
         return True
+    except OSError:
+        return False
 
 
 def uninstall_targets(project_dir, data_dir=None):

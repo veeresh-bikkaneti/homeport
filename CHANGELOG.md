@@ -6,7 +6,7 @@ All the notable changes to Homeport live here, newest first. The format follows 
 
 ### Security
 - The coding agent asks before it runs a shell command. It shows the exact command and waits for `y`; no answer, Enter or a closed terminal means no. To skip the question, set `AGL_AUTONOMOUS=1` (or pass `--autonomous` to `agent_with_workspace.py`); it prints one warning line. Before, every demo script approved every tool call without asking.
-- Uninstall deletes only what Homeport made. A data folder outside the project is kept: only Homeport's own files inside it go, and the folder is listed as a manual step. A home folder, a drive or filesystem root, or a folder that contains your home is refused outright, even with `--yes`. Installs from before this change have no marker, so nothing about the folder is assumed.
+- Uninstall deletes only what Homeport made. A data folder outside the project is kept: only Homeport's own files inside it go, and the folder is listed as a manual step. A home folder, a drive or filesystem root, or a folder that contains your home is refused outright, even with `--yes`. The output says what was kept and why.
 - Text the model streams is cleaned before it reaches the terminal, in the shell, the coding agent and the workspace demo, so it can no longer clear the screen or set the clipboard with escape codes.
 - The Homeport page server drops a client that sits silent for 30 seconds, and a route that crashes answers a short 500 instead of a stack trace.
 - Starting a program through Homeport's process helper refuses `shell=`, so the no-shell rule is enforced and not only written down.

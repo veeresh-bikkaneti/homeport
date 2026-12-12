@@ -1,4 +1,6 @@
 """The coding agent asks before each shell command unless --autonomous or AGL_AUTONOMOUS=1 is set."""
+import contextlib
+import io
 import os
 import types
 import unittest
@@ -77,6 +79,28 @@ class AutonomousConfigTests(unittest.TestCase):
         policies = agent_policy.policies_for(FakePolicy(), {}, flag=True)
         self.assertEqual(policies, ["allow_all"])
 
+
+class AutonomousWarningTests(unittest.TestCase):
+    def setUp(self):
+        agent_policy.reset_warning()
+
+    def _out(self, build):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            build()
+        return buf.getvalue()
+
+    def test_shell_prints_the_warning_once_however_often_the_config_is_built(self):
+        text = self._out(lambda: [_shell_policies(QWEN, {"AGL_AUTONOMOUS": "1"}) for _ in range(3)])
+        self.assertEqual(text.count(agent_policy.WARNING), 1)
+
+    def test_coding_agent_prints_the_warning_once(self):
+        text = self._out(lambda: [_coding_policies(QWEN, {"AGL_AUTONOMOUS": "1"}) for _ in range(3)])
+        self.assertEqual(text.count(agent_policy.WARNING), 1)
+
+    def test_asking_mode_prints_no_warning(self):
+        text = self._out(lambda: [_shell_policies(QWEN, {}), _coding_policies(QWEN, {})])
+        self.assertEqual(text, "")
 
 class TerminalAskerTests(unittest.TestCase):
     def _ask(self, answer):

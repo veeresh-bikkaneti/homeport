@@ -248,7 +248,7 @@ def _shell_config(model, base_url, workspace_dir, policy, capabilities, ports, c
         "model": model,
         "base_url": base_url,
         "workspaces": [workspace_dir],
-        "policies": agent_policy.policies_for(policy, os.environ),
+        "policies": agent_policy.policies_for(policy, os.environ, warn=agent_policy.announce),
         "capabilities": capabilities,
         "system_instructions": MAIN_SYSTEM_PROMPT,
     }

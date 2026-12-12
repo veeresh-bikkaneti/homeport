@@ -6,10 +6,24 @@ or AGL_AUTONOMOUS=1 lets the agent run every tool without asking.
 
 AUTONOMOUS_ENV = "AGL_AUTONOMOUS"
 WARNING = "Autonomous mode: the agent runs shell commands without asking."
+_shown = False
 
 
 def is_autonomous(environ, flag=False):
     return bool(flag) or environ.get(AUTONOMOUS_ENV, "") == "1"
+
+
+def announce(text, out=print):
+    """Print the autonomous warning the first time in this run; a config is built more than once."""
+    global _shown
+    if not _shown:
+        _shown = True
+        out(text)
+
+
+def reset_warning():
+    global _shown
+    _shown = False
 
 
 def terminal_asker(input_fn=input, out=print):

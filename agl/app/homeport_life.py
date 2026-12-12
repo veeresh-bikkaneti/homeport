@@ -9,16 +9,17 @@ WAIT_STEP = 0.4  # ... and how long it sleeps between looks: ten seconds in all
 STOP_WAIT_S = 30  # answers in flight get this long to finish before the pass-through closes
 ADDRESS_LINE = "Homeport is running at {url}. Type stop there, or run python homeport.py stop, to end it."
 LATE_LINE = "Homeport didn't come up in time. Run python homeport.py to see why."
+LOCKED_LINE = "Homeport's old state file is locked; starting a new one over it."
 
 
 def _usable(life, state):
     return life.pid_alive(state.get("pid")) and life.healthy(state.get("page_port"))
 
 
-def _wait_for_state(life, sleep):
+def _wait_for_state(life, sleep, stale):
     for _ in range(WAIT_TRIES):
         state = life.read_state()
-        if state and state.get("page_port"):
+        if state and state.get("page_port") and state != stale:  # a locked old file is not an answer
             return state
         sleep(WAIT_STEP)
     return None
@@ -27,14 +28,16 @@ def _wait_for_state(life, sleep):
 def ensure(life, *, owned_pid=None, project=None, open_browser, sleep, out):
     """Reuse a healthy Homeport or start one. Prints one line, opens the browser once, returns the page URL
     (None when a new Homeport never came up). `owned_pid` is the `ollama serve` pid run.py started, if any."""
-    state = life.read_state()
+    state, stale = life.read_state(), None
     if state is not None and not _usable(life, state):
-        life.delete_state()
+        if not life.delete_state():
+            out(LOCKED_LINE)
+            stale = state
         state = None
     if state is None:
         life.spawn(["--background"] + (["--ollama-pid", str(owned_pid)] if owned_pid else [])
                    + (["--project", project] if project else []))
-        state = _wait_for_state(life, sleep)
+        state = _wait_for_state(life, sleep, stale)
         if state is None:
             out(LATE_LINE)
             return None

@@ -2,6 +2,12 @@
 
 All the notable changes to Homeport live here, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+
+- A read-only or locked `homeport-state.json` no longer crashes setup or stop.
+
 ## [1.3.1] - 2026-12-12
 
 ### Security

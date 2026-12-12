@@ -44,6 +44,7 @@ class FakeLife:
     def delete_state(self):
         self.calls.append(("delete_state",))
         self.state = None
+        return True
 
     def spawn(self, args):
         self.calls.append(("spawn", tuple(args)))

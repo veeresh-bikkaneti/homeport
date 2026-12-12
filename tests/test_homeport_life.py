@@ -5,6 +5,7 @@ Every effect goes through fakes: no sockets, no real process, no real Startup fo
 import json
 import os
 import re
+import stat
 import sys
 import tempfile
 import types
@@ -45,6 +46,46 @@ class StateFile(unittest.TestCase):
             plat.delete_state(path)
             plat.delete_state(path)  # a second delete is not an error
             self.assertIsNone(plat.read_state(path))
+
+    def test_a_read_only_state_file_is_still_written_over_and_deleted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "s.json"
+            plat.write_state({"pid": 1}, path)
+            os.chmod(path, stat.S_IREAD)
+            plat.write_state({"pid": 2}, path)
+            self.assertEqual(plat.read_state(path), {"pid": 2})
+            os.chmod(path, stat.S_IREAD)
+            self.assertTrue(plat.delete_state(path))
+            self.assertFalse(path.exists())
+            self.assertTrue(plat.delete_state(path))
+
+    def test_a_refused_delete_or_replace_clears_the_flag_and_tries_once_more(self):
+        calls = {"remove": lambda p: plat.delete_state(p), "replace": lambda p: plat.write_state({}, p)}
+        for name, call in calls.items():
+            with self.subTest(name), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "s.json"
+                path.write_text("{}", encoding="utf-8")
+                with mock.patch.object(plat.os, name, side_effect=[PermissionError, None]) as op, \
+                        mock.patch.object(plat.os, "chmod") as chmod:
+                    call(path)
+                self.assertEqual(op.call_count, 2)
+                self.assertTrue(chmod.call_args.args[1] & stat.S_IWRITE)
+
+    def test_a_delete_refused_twice_returns_false_and_does_not_raise(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(plat.os, "remove", side_effect=PermissionError) as remove:
+                self.assertFalse(plat.delete_state(Path(tmp) / "s.json"))
+            self.assertEqual(remove.call_count, 2)
+
+    def test_a_replace_refused_twice_names_the_file_and_the_fix(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "s.json"
+            with mock.patch.object(plat.os, "replace", side_effect=PermissionError) as replace:
+                with self.assertRaises(PermissionError) as caught:
+                    plat.write_state({}, path)
+            self.assertEqual(replace.call_count, 2)
+            self.assertIn(str(path), str(caught.exception))
+            self.assertIn("python homeport.py stop", str(caught.exception))
 
     def test_a_broken_or_foreign_file_reads_as_no_state(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -213,6 +254,30 @@ class Ensure(unittest.TestCase):
         life = FakeLife(state={"pid": 1, "page_port": 11436}, healthy=False)
         _ensure(life)
         self.assertEqual([c[0] for c in life.calls[:2]], ["delete_state", "spawn"])
+
+    def test_a_locked_stale_file_gets_one_plain_line_and_the_new_homeports_url(self):
+        life = FakeLife(state={"pid": 1, "page_port": 11440}, alive=False)
+        life.delete_state = lambda: False
+        life.spawn = lambda args: life.calls.append(("spawn",))  # the old file is still there
+        lines = []
+
+        def child_writes(_seconds):
+            life.state = dict(life.written)
+
+        url = app_life.ensure(life, open_browser=life.opened.append, sleep=child_writes, out=lines.append)
+        self.assertEqual(url, "http://127.0.0.1:11436")
+        self.assertEqual(life.opened, [url])
+        self.assertEqual(lines[0], "Homeport's old state file is locked; starting a new one over it.")
+        self.assertEqual(life.calls[0], ("spawn",))
+
+    def test_a_locked_stale_file_nobody_writes_over_is_never_reported_as_running(self):
+        life = FakeLife(state={"pid": 1, "page_port": 11440}, alive=False)
+        life.delete_state = lambda: False
+        life.spawn = lambda args: None
+        url, lines, opened = _ensure(life)
+        self.assertIsNone(url)
+        self.assertEqual(opened, [])
+        self.assertEqual(lines[-1], app_life.LATE_LINE)
 
     def test_the_browser_opens_once_even_when_homeport_started_at_login(self):
         life = FakeLife(state={"pid": 1, "page_port": 11440, "token": "t"})

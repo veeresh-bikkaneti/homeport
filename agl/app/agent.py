@@ -128,7 +128,7 @@ async def _run_demo(agent, workspace_dir, *, ports, out, model):
     chunks = []
     async for chunk in response:
         chunks.append(chunk)
-        out(chunk, end="", flush=True)
+        out(step_shell.plain_text(str(chunk), keep_newlines=True), end="", flush=True)
     created, changed = ports.task_report.summarize(before, ports.task_report.snapshot(workspace_dir))
     if "index.html" in created + changed and ports.task_report.demo_page_ok(target_demo):
         out("\n\n✅ Demonstration complete! File generated at: workspace/index.html\n")
@@ -204,7 +204,7 @@ async def _stream_reply(agent, user_input, model, *, out):
     response = await agent.chat(user_input)
     async for chunk in response:
         chunks.append(chunk)
-        out(chunk, end="", flush=True)
+        out(step_shell.plain_text(str(chunk), keep_newlines=True), end="", flush=True)
     out("\n")
     raw_name = raw_tool_call_name("".join(str(c) for c in chunks))
     if raw_name:

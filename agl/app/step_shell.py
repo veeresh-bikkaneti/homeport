@@ -43,9 +43,10 @@ def _now() -> str:
     return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
 
 
-def _plain(text: str) -> str:
-    """The text with control characters (ANSI escapes, bells, carriage returns) dropped. Tab and space stay."""
-    return "".join(ch for ch in text if ch == chr(9) or ch.isprintable())
+def plain_text(text: str, *, keep_newlines: bool = False) -> str:
+    """The text with control characters (ANSI escapes, bells, carriage returns) dropped. Tab and space stay; newlines stay when asked."""
+    keep = {"\t", "\n"} if keep_newlines else {"\t"}
+    return "".join(ch for ch in text if ch in keep or ch.isprintable())
 
 
 def _io(ports: Any, workspace: Any) -> Any:
@@ -117,7 +118,7 @@ async def offer_resume(*, new_agent: Any, workspace: Any, window: int, ports: An
     if pos is None:
         return "none"
     for number, step in enumerate(steps.open_steps(text), start=pos[0]):
-        out(f"  Step {number} of {pos[1]}: {_plain(step)}")
+        out(f"  Step {number} of {pos[1]}: {plain_text(step)}")
     try:
         answer = input_fn(f"Resume at step {pos[0]} of {pos[1]}? [y/N] ")
     except (EOFError, KeyboardInterrupt):

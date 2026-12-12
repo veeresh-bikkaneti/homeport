@@ -8,9 +8,10 @@ import asyncio
 import contextlib
 import json
 import logging
+import os
 import re
 
-from agl.app import big_prompt, step_shell
+from agl.app import agent_policy, big_prompt, step_shell
 from agl.app.verifier import bind_verify_claims
 from agl.core import prompt_fit, shell_detect
 from agl.core.agent_config import receives_window
@@ -247,7 +248,7 @@ def _shell_config(model, base_url, workspace_dir, policy, capabilities, ports, c
         "model": model,
         "base_url": base_url,
         "workspaces": [workspace_dir],
-        "policies": [policy.allow_all()],
+        "policies": agent_policy.policies_for(policy, os.environ),
         "capabilities": capabilities,
         "system_instructions": MAIN_SYSTEM_PROMPT,
     }
@@ -373,6 +374,8 @@ async def _run_agent_session(model, base_url, leave, *, ports, out, input_fn=Non
     checked = ports.context_check(interactive=True, model=model, base_url=base_url)
     model = _switch_to_copy(checked, model, ports=ports)
     ports.stage(5, 5, "LAUNCH", "start the agent")
+    if agent_policy.is_autonomous(os.environ):
+        out(agent_policy.WARNING)
 
     sdk, LocalOpenAIAgentConfig, CapabilitiesConfig, policy = _sdk_parts(ports)
 

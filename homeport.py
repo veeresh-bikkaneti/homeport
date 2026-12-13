@@ -83,12 +83,14 @@ def _parser():
     ap.add_argument("--background", action="store_true", help="print nothing (run.py and start at login use this)")
     ap.add_argument("--ollama-pid", type=int, default=None, help="the pid of the Ollama run.py started, so Homeport may restart it")
     ap.add_argument("--project", default=None, help="a project folder: its memory index is saved when Homeport stops")
-    ap.add_argument("--home-chat", action="store_true", help="turn on Home Chat (family web chat with personas); off by default")
+    ap.add_argument("--home-chat", action="store_true", help="turn on Home Chat (family web chat with personas) even if AGL_HOME_CHAT=0; on by default")
     return ap
 
 
-def main(argv=None, out=print, wait=None, sleep=None, commands=None, ask=None):
+def main(argv=None, out=print, wait=None, sleep=None, commands=None, ask=None, env_file=None):
     args = _parser().parse_args(argv)
+    if env_file:  # only the command line passes it, so tests never read a real .env
+        ledger.load_env(env_file)
     typed = commands or (_stdin_lines() if args.deck and sys.stdin.isatty() else None)
     return homeport_cli.run(args, _ports(), _host(), out=out, wait=wait, sleep=sleep, typed=typed, ask=ask,
                             render=homeport_deck.render)
@@ -112,4 +114,5 @@ _rewire = lambda write, name, model, port: homeport_ops.write_pass_through(  # n
 
 
 if __name__ == "__main__":
-    sys.exit(main(ask=input if sys.stdin and sys.stdin.isatty() else None))
+    sys.exit(main(ask=input if sys.stdin and sys.stdin.isatty() else None,
+                  env_file=os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")))

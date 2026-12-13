@@ -35,7 +35,7 @@ OS and version; terminals used (cmd, PowerShell, Git Bash); Python version(s) on
 
 - The Windows system-folder guard refuses AFTER "Python found" for run.bat/run.ps1/setup.bat (a user with no Python in a system folder sees the install-Python message first). Nothing is created in between.
 - The raw tool-call hint is deliberately conservative: it fires only when the WHOLE reply is exactly one tool call (bare JSON, one fenced block, or one `<tool_call>` tag). Prose plus JSON, JSON plus a trailing sentence, two calls, unknown tool names and malformed JSON stay silent.
-- Home Chat is OFF by default; turning it on needs `python homeport.py --home-chat` (or `AGL_HOME_CHAT=1`).
+- Home Chat is ON by default; `AGL_HOME_CHAT=0` turns it off after `python homeport.py stop`.
 - Uninstall always keeps `workspace/`.
 - Small local models are nondeterministic. For model-dependent cases, make up to 3 attempts, record each, and judge on the best-evidenced result; label the case MODEL-DEPENDENT.
 
@@ -93,7 +93,7 @@ Use a scratch install with `HOMEPORT_HOME=<scratch>\userdata` and a file `worksp
 
 ### F. Web page and Home Chat
 Use a real browser (Playwright or a manual browser). Test at 1280 wide and at a narrow mobile width.
-- F1 Home Chat OFF (default start): the Home Chat panel is visibly disabled (inputs disabled, create hidden) and shows the exact restart steps (`python homeport.py stop`, then `python homeport.py --home-chat`, or `AGL_HOME_CHAT=1`). It must not look like an active chat box.
+- F1 Home Chat OFF (start with `AGL_HOME_CHAT=0`): the Home Chat panel is visibly disabled (inputs disabled, create hidden) and shows the exact restart steps (`python homeport.py stop`, then `python homeport.py --home-chat`, or `AGL_HOME_CHAT=1`). It must not look like an active chat box.
 - F2 Home Chat ON: create a persona (needs a model name filled in), send a message, get a reply labelled with the persona name; remember a fact (appears on the board), forget it (gone). A persona with no model gives a clear message, not a silent 502.
 - F3 Transient fault: with the page loaded and chat on, block the personas request (browser devtools offline or request abort). Expect "could not be reached just now" (retryable), inputs stay ENABLED; when the fault clears and you reload, everything recovers. Only a real 404 (chat off) collapses the form.
 - F4 Stop and restart the server while the page is open; reload; page recovers.

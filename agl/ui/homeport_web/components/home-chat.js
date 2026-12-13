@@ -187,7 +187,7 @@ async function forgetFact(index, text) {
 // Home Chat is off: the form would only fail, so every input is disabled and the panel
 // collapses to the one useful thing, the exact restart that turns Home Chat on.
 function showChatOff() {
-  note("Home Chat is off. Restart with: python homeport.py stop, then python homeport.py --home-chat (or set AGL_HOME_CHAT=1).");
+  note("Home Chat is off. Run python homeport.py stop, then python homeport.py --home-chat. Or set AGL_HOME_CHAT=1 in .env, run the stop command, then .\\run.bat.");
   refs.msg.disabled = true;
   refs.send.disabled = true;
   refs.fact.disabled = true;
@@ -225,7 +225,12 @@ async function create() {
     await refresh();  // refresh first, so it cannot move the pick away from the new persona afterwards
     select(data.persona.id);
     note("Persona created: " + data.persona.name);
-  } catch { note("Could not create that persona. Give it a name and try again."); }
+  } catch (err) {
+    const why = err && err.message ? err.message : "Could not create that persona. Give it a name and try again.";
+    note(why === "chat storage failed"
+      ? why + ". Homeport can't save to its data folder; the Homeport window or start log says why."
+      : why);
+  }
 }
 
 async function send() {

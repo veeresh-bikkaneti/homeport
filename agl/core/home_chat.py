@@ -147,8 +147,12 @@ def build_chat_request(persona, history, message, facts=()):
     return {"model": persona.get("model") or "", "messages": messages, "max_tokens": MAX_REPLY_TOKENS}
 
 
+HOME_CHAT_DEFAULT = True  # one rule for run.bat, a start by hand and start at login
+
+
 def chat_enabled(flag=False, env=None):
-    """Home Chat is off by default: only an explicit flag or AGL_HOME_CHAT=1/true turns it on."""
+    """The flag wins. A set AGL_HOME_CHAT is on only for 1/true/yes. Unset or blank means the default."""
     if flag:
         return True
-    return (env or {}).get("AGL_HOME_CHAT", "").strip().lower() in ("1", "true", "yes")
+    value = (env or {}).get("AGL_HOME_CHAT", "").strip().lower()
+    return value in ("1", "true", "yes") if value else HOME_CHAT_DEFAULT

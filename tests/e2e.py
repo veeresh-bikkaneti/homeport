@@ -13,9 +13,11 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -85,9 +87,7 @@ def echo(text):
     print(text.encode(enc, "replace").decode(enc, "replace"))
 
 
-def local():
-    work = Path(tempfile.mkdtemp(prefix="ag-e2e-"))
-    dest = work / "repo"
+def copy_repo(dest):
     # Copy the working tree (no venv/db) so first-run bootstrap is exercised for real.
     shutil.copytree(ROOT, dest, ignore=shutil.ignore_patterns(
         "venv", ".venv", ".git", ".memory", ".agents", ".claude*", "node_modules", "__pycache__", ".ai-context"))
@@ -98,6 +98,102 @@ def local():
             shutil.rmtree(path, ignore_errors=True)
         elif path.exists():
             path.unlink(missing_ok=True)
+
+
+def home_chat(repo, work):
+    """Home Chat as a new user meets it: homeport.py, a .env beside it, and a stand-in model on a free port."""
+    class Model(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def _send(self, data):
+            body = json.dumps(data).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            self._send({"models": [{"name": "fake:1b", "model": "fake:1b"}]})
+
+        def do_POST(self):
+            self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            reply = {"choices": [{"message": {"role": "assistant", "content": "FAKE-REPLY"}}]}
+            self._send(reply if self.path.endswith("/chat/completions") else {})
+
+    model = ThreadingHTTPServer(("127.0.0.1", 0), Model)
+    threading.Thread(target=model.serve_forever, daemon=True).start()
+    (repo / ".env").write_text("LOCAL_LLM_MODEL=fake:1b\n", encoding="utf-8")
+
+    def session(name, steps, **extra):
+        env = {k: v for k, v in os.environ.items() if k not in ("AGL_HOME_CHAT", "LOCAL_LLM_MODEL")}
+        env.update(OLLAMA_API_BASE=f"http://127.0.0.1:{model.server_port}", HOMEPORT_HOME=str(work / name),
+                   PYTHONUTF8="1", PYTHONUNBUFFERED="1", **extra)
+        p = subprocess.Popen([sys.executable, "homeport.py"], cwd=repo, env=env, text=True, encoding="utf-8",
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        try:
+            base = wait_url(p, r"(http://127\.0\.0\.1:\d+)", 120)
+            token = re.search(r'name="homeport-token" content="([^"]+)"', get(base)[1].decode()).group(1)
+
+            def api(method, path, body=None):
+                req = urllib.request.Request(
+                    base + path, method=method, data=None if body is None else json.dumps(body).encode(),
+                    headers={"Content-Type": "application/json", "Origin": base, "X-Homeport-Token": token})
+                try:
+                    with urllib.request.urlopen(req, timeout=30) as r:
+                        return r.status, r.read().decode()
+                except urllib.error.HTTPError as e:
+                    return e.code, e.read().decode()
+
+            steps(api)
+        finally:
+            stop(p)
+
+    def expect(got, status, text=""):
+        assert got[0] == status and text in got[1], got
+        return got[1]
+
+    def on(api):
+        made = expect(api("POST", "/api/chat/personas", {"name": "Harbor", "system_prompt": "", "model": ""}), 201)
+        pid = json.loads(made)["persona"]["id"]
+        expect(api("POST", "/api/chat", {"persona_id": pid, "message": "hello"}), 200, "FAKE-REPLY")
+        one = f"/api/chat/personas/{pid}"
+        expect(api("POST", one, {"action": "remember", "fact": "likes tea"}), 200, "likes tea")
+        gone = expect(api("POST", one, {"action": "forget", "index": 0, "fact": "likes tea"}), 200)
+        assert "likes tea" not in gone, gone
+        expect(api("POST", "/api/chat/reset", {"persona_id": pid, "confirm": True}), 200)
+
+    def off(api):
+        expect(api("GET", "/api/chat/personas"), 404)
+
+    def unwritable(api):
+        expect(api("POST", "/api/chat/personas", {"name": "Harbor"}), 500, "chat storage failed")
+
+    try:
+        session("hc-on", on)
+        session("hc-off", off, AGL_HOME_CHAT="0")
+        (work / "hc-bad").mkdir()
+        (work / "hc-bad" / "personas").write_text("a file where the folder should be", encoding="utf-8")
+        session("hc-bad", unwritable)
+    finally:
+        model.shutdown()
+    print("[local] Home Chat: on by default, .env model used, off with 0, storage failure is a 500")
+
+
+def homechat():
+    work = Path(tempfile.mkdtemp(prefix="ag-e2e-"))
+    try:
+        copy_repo(work / "repo")
+        home_chat(work / "repo", work)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def local():
+    work = Path(tempfile.mkdtemp(prefix="ag-e2e-"))
+    dest = work / "repo"
+    copy_repo(dest)
     print(f"[local] bootstrapping fresh copy at {dest}")
     procs, bases = [], []
     try:
@@ -169,5 +265,5 @@ def docker():
 
 if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) > 1 else ""
-    {"local": local, "docker": docker}.get(mode, lambda: sys.exit(__doc__))()
+    {"local": lambda: (local(), homechat()), "docker": docker, "homechat": homechat}.get(mode, lambda: sys.exit(__doc__))()
     print(f"E2E {mode}: PASS")

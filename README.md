@@ -159,7 +159,7 @@ Once Ollama answers, `run.py` also starts [Homeport](docs/HOMEPORT.md), a live p
 Homeport is running at http://127.0.0.1:11436. Type stop there, or run python homeport.py stop, to end it.
 ```
 
-The browser opens once per Homeport start, and a second run reuses the same Homeport. `--no-monitor` skips it for one run, and a server that is not Ollama (an OpenAI-compatible one) skips it too. `--monitor` draws the terminal deck in this window until Ctrl+C instead, and skips the model picker. The port is whichever was free, so trust the line over the example.
+The page includes **Home Chat**, a family chat with personas, on by default (`AGL_HOME_CHAT=0` in `.env` turns it off after `python homeport.py stop`). The browser opens once per Homeport start, and a second run reuses the same Homeport. `--no-monitor` skips it for one run, and a server that is not Ollama (an OpenAI-compatible one) skips it too. `--monitor` draws the terminal deck in this window until Ctrl+C instead, and skips the model picker. The port is whichever was free, so trust the line over the example.
 
 The model step opens with `Pick the model your coding agent will use`, then the list above. Pick a download and you get the size, how much disk is free, a quant line, and a license line. Then it asks. The question ends in `[y/N]`.
 

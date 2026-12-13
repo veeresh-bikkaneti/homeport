@@ -72,10 +72,10 @@ def print_home_chat_hint(*, out):
     """Where Home Chat actually lives, and the exact restart that turns it on."""
     out("Home Chat lives on the Homeport page, not in this terminal chat.")
     out("  Open the Homeport page printed at startup (http://127.0.0.1:11436 is the usual address).")
-    out("  Home Chat is off by default. To turn it on, restart Homeport:")
+    out("  Home Chat is on by default. If the page says it is off, restart Homeport:")
     out("    python homeport.py stop")
     out("    python homeport.py --home-chat")
-    out("  Or set AGL_HOME_CHAT=1 before starting. Nothing was sent to the model.")
+    out("  Or set AGL_HOME_CHAT=1 in .env. Nothing was sent to the model.")
 
 
 def _is_harness_error(exc):

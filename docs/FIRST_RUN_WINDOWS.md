@@ -86,7 +86,7 @@ PowerShell:
 
 1. Step 1, Environment: makes a private Python folder called `venv` and installs the packages.
 2. Step 2, Server: `Ollama is answering on this PC`. Homeport also starts in the background. It may print an address like `http://127.0.0.1:11436`, or it may still be waking up (see below).
-3. Step 3, Model: a numbered list. Press Enter to keep the highlighted one. The next line says it is keeping that pick. Nothing downloads unless you type `y` when asked.
+3. Step 3, Model: a numbered list. Press Enter to keep the current one. In a real terminal you can also move with ↑↓ or j/k and press Enter, or click a row twice. The next line says it is keeping that pick. Nothing downloads unless you type `y` when asked.
 4. Step 4, Context: it tells you how big a window your model runs with. If the window is small, it says so in plain words.
 5. Step 5, Launch: a `LEVEL CLEAR` box, then `System Online`.
 

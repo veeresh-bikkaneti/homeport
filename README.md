@@ -77,6 +77,7 @@ chmod +x run.sh && ./run.sh
 **Pick your model (takes one keypress):**
 
 - models move fast, so on a normal terminal the bootstrap shows a short menu before it settles. You see what is already installed (no download), plus a few newer candidates with their download size and whether they fit your GPU.
+- In a real terminal you can also move with ↑↓ or j/k and press Enter, or click a row twice.
 - Press Enter to keep the current pick, type a number to switch, or type any Ollama tag you like. On a machine with no models at all, Enter offers the pick for your hardware, shown at the top as "recommended for this PC" with its size marked unknown, because we only list sizes we checked. A typed tag is checked against the public Ollama registry first, so a typo cannot start a 20 GB download of nothing.
 - The candidate list in `model_wizard.py` carries its check date and says plainly that nobody has run those models through this project's agent loop yet. Treat it as a menu, not a leaderboard.
 - Want the hands-off behavior (CI, scripts, piped input)? Add `--yes`. Piped runs skip the menu on their own, and neither ever downloads. Ctrl+C at the menu cancels and downloads nothing, and a model you download becomes the saved pick for the next run.
@@ -132,7 +133,7 @@ If a better model fits your PC, that row says **best fit**. Your current model h
     m  More downloads (2)    i  Image and video    h  Search Hugging Face
 
   Sizes and fit are estimates. List checked 2026-11-15; run --probe to test.
-  Enter keeps qwen2.5:14b  ·  or type 1-4, m, i, h, or any Ollama tag
+  ↑↓ or j/k and Enter, click or tap a row twice, or type 1-4, m, i, h, or any Ollama tag
 ```
 
 `fits GPU`, `part on CPU`, and `mostly CPU` are estimates from the model's size and your free memory, not a stopwatch. `edits files` means the model can change files. `chat only` means it can talk, but it cannot touch your files. A row can end with `current`, `best fit`, or `slow here`. If we can't read a model's size, the row skips the fit word instead of guessing. Same model under two names, including a Hugging Face one? One row when Ollama says it is the same file. Two rows, with a note, when it does not.

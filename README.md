@@ -107,7 +107,7 @@ chmod +x run.sh && ./run.sh
 2. Ollama auto-start: Pings `http://127.0.0.1:11434`. If down, launches `ollama serve` in the background. Then Homeport starts, the live page about your model (not with `--monitor`, `--no-monitor` or an OpenAI-compatible server).
 3. Model: Hardware & Inventory Inspection: Probes dedicated GPU VRAM (via `nvidia-smi` / Apple Silicon) and System RAM. Checks local Ollama inventory first to reuse existing weights with **zero downloads**. It then shows a short menu of installed and newer candidate models (see "Pick your model" above), or with `--yes` (which never downloads) ranks your installed models (Qwen3, Devstral, gpt-oss, Nanbeige, DeepSeek, Qwen 2.5 Coder, Command-R, Codestral, GLM-4 and friends) and picks the most capable one your hardware can run.
 4. Context Window: Reads the window your model really runs with and, on a real terminal, may offer a copy with a larger one. The copy reuses your weights.
-5. Autonomous Verification (real terminal only): Asks the local agent to create `workspace/index.html` with its built-in tool calling.
+5. Autonomous Verification (real terminal only): Asks the local agent to create `workspace/index.html` with its built-in tool calling, then opens the page in your browser.
 6. Interactive Shell (real terminal only): Drops you into a `You >` chat where you can ask your local agent to write code or inspect files.
 
 With `--yes`, piped input or CI, setup stops after the five stages and prints a `Ready:` line inside the LEVEL CLEAR box. It never runs the demo or the chat.
@@ -1113,7 +1113,7 @@ These projects and workflows shaped this one:
 
 - [GStack by Garry Tan](https://github.com/garrytan/gstack): Inspired the multi-perspective review habit (`/plan-eng-review`, `plan-design-review`, `design-consultation`) we use to pressure-test blast radius, reduce developer cognitive load, and keep terminal and visual hierarchy strict.
 - P-Stack: Provided the methods we used for architecture (`/architect`), 5-run benchmarking (`/benchmark-checklist`), and adversarial stress-testing (`/interrogate`).
-- [Google Antigravity SDK](https://github.com/google/antigravity): The SDK this repo builds on. It provides the agent loop, the local harness connection over WebSockets, and the safety policies.
+- [Google Antigravity SDK](https://antigravity.google/docs/sdk/overview): The SDK this repo builds on. It provides the agent loop, the local harness connection over WebSockets, and the safety policies.
 - [Ollama](https://ollama.com): Runs the local open-weights models and offloads layers between GPU VRAM and host RAM.
 - Graphify: Builds the AST code knowledge graph and call graph deterministically, without spending tokens.
 - [Archify](https://github.com/tt-a1i/archify): Generates the standalone HTML architecture and lifecycle diagrams with live signal tracing.

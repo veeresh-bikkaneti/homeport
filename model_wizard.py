@@ -43,7 +43,8 @@ from agl.core.menu import (  # noqa: F401
     parse_hf_tag,
     speed_label,
 )
-from agl.platform import http, hub, registry
+from agl.platform import http, hub, keys, registry
+from agl.ui import model_menu
 # The terminal menu (render group and answer loop) lives in agl/ui/model_menu.py; these re-exports keep old imports working.
 from agl.ui.model_menu import (  # noqa: F401
     FIT_TEXT,
@@ -63,9 +64,13 @@ from agl.ui.model_menu import (  # noqa: F401
     _search_size_text,
     _sub_list,
     _tag_answer,
-    choose,
     render,
 )
+
+
+def choose(*args, **kwargs):
+    """The menu's choose, with this machine's keyboard and mouse wired in."""
+    return model_menu.choose(*args, keys=keys, **kwargs)
 
 
 def _hf_api_model(user, repo, timeout=4):

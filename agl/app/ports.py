@@ -33,14 +33,14 @@ class AppPorts:
     The constructor receives ONLY what import-linter forbids agl.app from importing - the ui
     modules (banner, pick_menu) and the platform modules (config, hardware, ollama, process,
     state, http), the root files (`roots`) - plus the shell state: project_dir, env_file, upgrade_state_file, setup_only, out,
-    index_memory, claim_store, open_claim_store, web_search, step_io, homeport and open_browser. run.py wires
+    index_memory, claim_store, open_claim_store, web_search, step_io, homeport, open_browser and open_page. run.py wires
     the real modules in.
     """
 
     def __init__(self, banner, pick_menu, config, hardware, ollama, process, state, http, *,
                  roots, project_dir, env_file, upgrade_state_file, setup_only=False, out=None,
                  index_memory=None, claim_store=None, open_claim_store=None, web_search=None,
-                 step_io=None, homeport=None, open_browser=None):
+                 step_io=None, homeport=None, open_browser=None, open_page=None):
         self._banner = banner
         self.pick_menu = pick_menu
         self.config = config
@@ -64,6 +64,7 @@ class AppPorts:
         self.step_io = step_io  # agl/platform/step_io.py: checkpoint, git guard, test command (C4)
         self.homeport = homeport  # agl/platform/homeport_life.py: state file, start, stop (None: no Homeport)
         self.open_browser = open_browser if open_browser is not None else _noop
+        self.open_page = open_page if open_page is not None else _noop  # opens the demo page in the browser
         self.owned_ollama_pid = None  # set by step 2 when it starts `ollama serve` itself
         self.os = os
         self.sys = sys

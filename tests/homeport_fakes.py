@@ -68,6 +68,9 @@ class FakeLife:
     def open_browser(self, url):
         self.opened.append(url)
 
+    def open_file(self, path):  # the demo page opener; tests never open a real file
+        pass
+
 
 def fake_homeport(test):
     """For one test: run.build_ports() wires a FakeLife in place of the real Homeport port. Returns the fake."""

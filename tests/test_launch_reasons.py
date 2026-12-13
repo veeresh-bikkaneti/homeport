@@ -57,11 +57,28 @@ class Platform(unittest.TestCase):
         self.assertIsNone(plat.cannot_start(self.tmp / "logs" / "homeport-start.log", low=lambda: True))
 
     def test_low_integrity_prints_the_label_fix(self):
-        line = self._blocked(True)
-        self.assertIn("Low integrity", line)
-        self.assertIn(f'icacls {plat._ps(sys.prefix)} /setintegritylevel "(OI)(CI)M" /T', line)
-        self.assertIn(str(self.tmp / "file"), line)
-        self.assertNotIn("\n", line)
+        with mock.patch.object(plat.sys, "prefix", "D:/elsewhere/venv"):
+            line = self._blocked(True)
+            self.assertIn("Low integrity", line)
+            self.assertIn(f'icacls {plat._ps(sys.prefix)} /setintegritylevel "(OI)(CI)M" /T', line)
+            self.assertIn(str(self.tmp / "file"), line)
+            self.assertNotIn("\n", line)
+
+    def _label_fix(self, prefix):
+        with mock.patch.object(plat.sys, "prefix", str(prefix)):
+            line = self._blocked(True)
+        self.assertIn("fresh clone", line)
+        return line.split("Fix it in PowerShell: ")[1]
+
+    def _relabel(self, folder):
+        return f'icacls {plat._ps(folder)} /setintegritylevel "(OI)(CI)M" /T'
+
+    def test_a_venv_inside_the_repo_relabels_the_repo(self):
+        self.assertEqual(self._label_fix(plat.ROOT / "venv"), self._relabel(plat.ROOT))
+
+    def test_a_venv_outside_the_repo_is_relabelled_too(self):
+        venv = self.tmp / "venv"
+        self.assertEqual(self._label_fix(venv), f"{self._relabel(plat.ROOT)}; {self._relabel(venv)}")
 
     def test_a_path_cannot_run_code_when_pasted(self):
         self.assertEqual(plat._ps("C:/a$(x)'b"), "'C:/a$(x)''b'")

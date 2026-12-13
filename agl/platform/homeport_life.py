@@ -14,6 +14,7 @@ import sys
 import webbrowser
 from pathlib import Path
 
+from agl.core.paths import is_under
 from agl.platform import config, http, process, state
 
 HOST = "127.0.0.1"
@@ -94,8 +95,11 @@ def cannot_start(path=None, low=None):
         if (low or low_integrity)():
             # A file labelled Low starts as a Low process:
             # https://learn.microsoft.com/en-us/windows/win32/secauthz/mandatory-integrity-control
-            cause = " This Python runs at Low integrity. The fix gives its code your normal rights."
-            fix = f'icacls {_ps(sys.prefix)} /setintegritylevel "(OI)(CI)M" /T'
+            cause = (" This Python runs at Low integrity. Cleanest: a fresh clone elsewhere from a normal "
+                     "PowerShell, nothing to relabel. Relabelling instead trusts what is already in the folder.")
+            # The repo goes Medium too, or Medium Python would run code a Low process can still edit.
+            folders = [ROOT] if is_under(sys.prefix, ROOT) else [ROOT, sys.prefix]
+            fix = "; ".join(f'icacls {_ps(folder)} /setintegritylevel "(OI)(CI)M" /T' for folder in folders)
         else:
             cause, fix = "", f'icacls {_ps(target.parent.parent)} /grant "${{env:USERNAME}}:(OI)(CI)F" /T'
         return CANNOT_WRITE.format(path=target, error=exc.strerror or exc, cause=cause, fix=fix)

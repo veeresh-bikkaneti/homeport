@@ -96,7 +96,7 @@ If the extra fact-check tool cannot load, you will see one line saying the sessi
 
 **If you see `Homeport didn't come up in time`.** Nothing is broken, and chat still works: keep going, and the `You >` prompt arrives as usual. The line only means the Homeport page was slow to start and the setup stopped waiting for it. Want the page now? Run `python homeport.py` in a second window and open the address it prints, usually `http://127.0.0.1:11436`. The same line ends with the path of a start log; its last line says what went wrong.
 
-**If you see `Homeport can't write ... Low integrity`.** Windows has tagged your project folder as low trust (some code sandboxes do this), so the Python inside it may not write to your user folder. It's a quick fix: paste the `icacls` line from the message into PowerShell, then run `.\run.bat` again. Know the trade first: code in that folder then runs with your normal rights, even code a sandbox edited.
+**If you see `Homeport can't write ... Low integrity`.** Windows has tagged your project folder as low trust (some code sandboxes do this), so the Python inside it may not write to your user folder. The cleanest fix is a fresh clone somewhere else, made from a normal PowerShell, so there is nothing to relabel. Rather keep this copy? Paste the `icacls` line from the message into PowerShell, then run `.\run.bat` again. It relabels the whole project folder (and the venv, if yours lives outside it), so a sandbox can no longer edit it. Know the trade first: whatever is already in there, sandbox edits included, then runs with your normal rights.
 
 ## Step 4: chat
 

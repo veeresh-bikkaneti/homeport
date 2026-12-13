@@ -2,7 +2,10 @@
 an ancestor of home, and never a whole folder outside the project. Paths are plain strings, so
 the same checks run on Windows and POSIX without touching the real disk, except InRepoFolderTests,
 which lists a real temporary folder."""
+import ast
 import os
+import pathlib
+import re
 import tempfile
 import unittest
 from unittest import mock
@@ -15,6 +18,25 @@ from agl.platform.state import LEDGER_NAME
 PROJECT = "D:/code/homeport"
 WIN_HOME = "C:/Users/alice"
 POSIX_HOME = "/home/alice"
+
+
+DATA_FOLDER = re.compile(
+    r"(Path\()?(\w+\.)?data_dir\([^/]*\)\)?|(\w+\.)?(ledger_path|state_path)\([^/]*\)\.parent")
+
+
+def _data_folder_entries():
+    found = set()
+    for path in (pathlib.Path(__file__).resolve().parents[1] / "agl").rglob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        names = {t.id: n.value.value for n in tree.body if isinstance(n, ast.Assign)
+                 and isinstance(n.value, ast.Constant) for t in n.targets if isinstance(t, ast.Name)}
+        for node in ast.walk(tree):
+            if not (isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div)
+                    and DATA_FOLDER.fullmatch(ast.unparse(node.left))):
+                continue
+            right = node.right
+            found.add(right.value if isinstance(right, ast.Constant) else names[right.id])
+    return found
 
 
 class RefusalTests(unittest.TestCase):
@@ -102,6 +124,27 @@ class InRepoFolderTests(unittest.TestCase):
 class DataFileNamesTests(unittest.TestCase):
     def test_names_match_the_platform_writers(self):
         self.assertEqual(uninstall.DATA_FILE_NAMES, (LEDGER_NAME, LOG_NAME, STORE_NAME))
+
+
+class DataFolderWritersTests(unittest.TestCase):
+    """DATA_FILE_NAMES is hand-kept, and newer writers never reached it. This reads agl/ for
+    `<data folder> / name` and fails when a name is neither removed nor recorded below.
+    It cannot see a writer that is handed the folder as a parameter."""
+
+    # Homeport writes these and uninstall leaves them. The set only shrinks; adding one needs the
+    # owner's yes in review. Recorded 2026-12-13, review by 2027-01-15 (docs/TECH_DEBT.md).
+    LEFT_BEHIND = {
+        "personas",  # chats and facts: delete or keep is an open decision (ADR-001)
+        "cache",  # Hugging Face search answers
+        "logs",  # the background Homeport's start log
+        "homeport-state.json",  # `stop` removes it; a crash leaves it
+    }
+
+    def test_every_data_folder_entry_is_removed_or_recorded(self):
+        written = _data_folder_entries()
+        unknown = written - set(uninstall.DATA_FILE_NAMES) - self.LEFT_BEHIND
+        self.assertEqual(unknown, set(), "add it to DATA_FILE_NAMES in agl/app/uninstall.py")
+        self.assertEqual(self.LEFT_BEHIND - written, set(), "no longer written: drop it here")
 
 
 class RunRefusalTests(unittest.TestCase):

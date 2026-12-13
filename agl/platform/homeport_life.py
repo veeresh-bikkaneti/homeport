@@ -4,6 +4,7 @@ Everything that touches the disk, a process or the Startup folder lives here. Th
 through a port (`AppPorts.homeport`) and the root launcher wires it, so tests pass fakes. Loopback only.
 """
 import contextlib
+import functools
 import json
 import os
 import shutil
@@ -13,10 +14,14 @@ import sys
 import webbrowser
 from pathlib import Path
 
+from agl.core.paths import is_under
 from agl.platform import config, http, process, state
 
 HOST = "127.0.0.1"
 STATE_NAME = "homeport-state.json"
+LOG_NAME = "homeport-start.log"  # a background Homeport's errors, rewritten on each start
+LOW_SID = "S-1-16-4096"  # the Low mandatory level, as `whoami /groups` prints it
+CANNOT_WRITE = "Homeport can't write {path} ({error}).{cause} Fix it in PowerShell: {fix}"
 ROOT = Path(__file__).resolve().parents[2]
 STILL_ACTIVE = 259  # GetExitCodeProcess answers this while a process runs
 QUERY_LIMITED = 0x1000  # PROCESS_QUERY_LIMITED_INFORMATION
@@ -57,9 +62,69 @@ def _past_read_only(target, action):
         action()
 
 
+def start_log_path(env=None, home=None):
+    return state_path(env, home).parent / "logs" / LOG_NAME
+
+
+def low_integrity(run=None, is_windows=None):
+    """True when this process runs at Windows' Low level, which can't write to the user's own folders."""
+    if not (os.name == "nt" if is_windows is None else is_windows):
+        return False
+    try:
+        got = (run or process.run)(["whoami", "/groups"], capture_output=True, text=True, timeout=10,
+                                   creationflags=process.CREATE_NO_WINDOW)
+    except Exception:  # no answer means we can't claim it
+        return False
+    return LOW_SID in (got.stdout or "")
+
+
+def _ps(path):
+    """A path as PowerShell takes it literally: nothing inside single quotes is run."""
+    return "'" + str(path).replace("'", "''") + "'"
+
+
+def cannot_start(path=None, low=None):
+    """None when the data folder takes writes. Else one line: the path, the error and the PowerShell fix.
+    run.py and the Homeport it starts use the same Python, so what fails here would fail there."""
+    target = Path(path or start_log_path())
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with open(target, "a", encoding="utf-8"):
+            pass
+    except OSError as exc:
+        if (low or low_integrity)():
+            # A file labelled Low starts as a Low process:
+            # https://learn.microsoft.com/en-us/windows/win32/secauthz/mandatory-integrity-control
+            cause = (" This Python runs at Low integrity. Cleanest: a fresh clone elsewhere from a normal "
+                     "PowerShell, nothing to relabel. Relabelling instead trusts what is already in the folder.")
+            # The repo goes Medium too, or Medium Python would run code a Low process can still edit.
+            folders = [ROOT] if is_under(sys.prefix, ROOT) else [ROOT, sys.prefix]
+            fix = "; ".join(f'icacls {_ps(folder)} /setintegritylevel "(OI)(CI)M" /T' for folder in folders)
+        else:
+            cause, fix = "", f'icacls {_ps(target.parent.parent)} /grant "${{env:USERNAME}}:(OI)(CI)F" /T'
+        return CANNOT_WRITE.format(path=target, error=exc.strerror or exc, cause=cause, fix=fix)
+    return None
+
+
+def last_reason(path):
+    """The last line the background Homeport wrote to its log, or "" when it wrote none."""
+    lines = [line.strip() for line in (read_text(path) or "").splitlines() if line.strip()]
+    return lines[-1] if lines else ""
+
+
 def write_state(values, path=None):
-    """Write the whole file atomically: a temp file beside it, then os.replace."""
+    """Write the whole file atomically. A refusal also goes to stderr, which a background start logs."""
     target = os.fspath(path or state_path())
+    try:
+        _replace_state(values, target)
+    except OSError as err:
+        if sys.stderr:
+            sys.stderr.write(f"Homeport can't write its state file {target}: {err}\n")
+        raise
+
+
+def _replace_state(values, target):
+    """A temp file beside the target, then os.replace."""
     os.makedirs(os.path.dirname(target), exist_ok=True)
     tmp = target + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
@@ -133,9 +198,10 @@ def _windowless(exe):
     return str(quiet) if quiet.is_file() else str(exe)
 
 
-def _detached(popen, cmd, env=None, is_windows=None):
+def _detached(popen, cmd, env=None, is_windows=None, stderr=None):
     """Start cmd with no console and no tie to ours: Windows creation flags, or a new POSIX session."""
-    kw = {"stdout": process.DEVNULL, "stderr": process.DEVNULL, "stdin": process.DEVNULL}
+    kw = {"stdout": process.DEVNULL, "stderr": process.DEVNULL if stderr is None else stderr,
+          "stdin": process.DEVNULL}
     if env is not None:
         kw["env"] = env
     if os.name == "nt" if is_windows is None else is_windows:
@@ -147,12 +213,18 @@ def _detached(popen, cmd, env=None, is_windows=None):
     return popen(cmd, **kw)
 
 
-def spawn(args, popen=None, python=None, is_windows=None):
+def spawn(args, popen=None, python=None, is_windows=None, log=None):
     """Start `homeport.py <args>` detached and return its pid. On Windows it runs under pythonw.exe if there is one."""
     is_windows = os.name == "nt" if is_windows is None else is_windows
     exe = python or sys.executable
     cmd = [_windowless(exe) if is_windows else exe, str(ROOT / "homeport.py"), *args]
-    return _detached(popen or process.popen, cmd, is_windows=is_windows).pid
+    start = functools.partial(_detached, popen or process.popen, cmd, is_windows=is_windows)
+    try:
+        handle = open(log, "w", encoding="utf-8") if log else None
+    except OSError:  # no log is better than no Homeport
+        handle = None
+    with handle or contextlib.nullcontext():
+        return start(stderr=handle).pid
 
 
 def start_ollama(context=None, popen=None, environ=None):

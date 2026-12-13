@@ -4,6 +4,7 @@ Nothing here writes directly to stdout: output goes through `out`.
 Collaborators are injected through `ports`. The probe's HTTP call, its files and its clock come in as arguments
 (the shell wires agl/platform), so this module imports only the stdlib and agl/core.
 """
+import os
 import secrets
 
 from agl.core.probe_rules import PROMPT, ProbeState, make_result, parse_reply, request_body, run_calls, verdict_of
@@ -92,6 +93,19 @@ def run_probe(base_url, model, *, chat, files, clock, timeout=120, max_calls=8):
     return _Run(base_url, model, chat=chat, files=files, clock=clock, timeout=timeout, max_calls=max_calls).run()
 
 
+INDEX_NEXT = "Check that you can write to that folder, then run again."
+
+
+def _skipped(exc, ports):
+    """The skipped line, always naming the index file and what to do next."""
+    line = f"Memory index skipped: {exc}"
+    root = getattr(ports, "PROJECT_DIR", None)
+    if not root:
+        return line
+    path = os.path.join(root, ".memory", "index.sqlite")
+    return line if path in line else f"{line} (index: {path}). {INDEX_NEXT}"
+
+
 def check_or_update_memory(*, ports, out):
     """Ensure the 3-Tier Memory Fabric (.memory/index.sqlite) is indexed and up to date."""
     try:
@@ -99,7 +113,7 @@ def check_or_update_memory(*, ports, out):
         if stats and stats.get("indexed", 0) > 0:
             out(f"[*] Memory Fabric auto-indexed {stats['indexed']} updated files ({stats['chunks']} chunks).")
     except Exception as exc:
-        out(f"Memory index skipped: {exc}")  # the run goes on without the index
+        out(_skipped(exc, ports))  # the run goes on without the index
 
 
 def run_probe_command(args, *, ports, out):

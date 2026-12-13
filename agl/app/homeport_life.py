@@ -9,6 +9,7 @@ WAIT_STEP = 0.4  # ... and how long it sleeps between looks: ten seconds in all
 STOP_WAIT_S = 30  # answers in flight get this long to finish before the pass-through closes
 ADDRESS_LINE = "Homeport is running at {url}. Type stop there, or run python homeport.py stop, to end it."
 LATE_LINE = "Homeport didn't come up in time. Run python homeport.py to see why."
+NO_SHOW_LINE = "Homeport didn't come up in time{why}. Its start log is {log}"
 LOCKED_LINE = "Homeport's old state file is locked; starting a new one over it."
 
 
@@ -25,6 +26,15 @@ def _wait_for_state(life, sleep, stale):
     return None
 
 
+def _late_line(life):
+    """Why the new Homeport never showed: its last logged line, and where the log is."""
+    log = life.start_log_path()
+    if not log:
+        return LATE_LINE
+    reason = life.last_reason(log).rstrip(".")
+    return NO_SHOW_LINE.format(why=f": {reason}" if reason else "", log=log)
+
+
 def ensure(life, *, owned_pid=None, project=None, open_browser, sleep, out):
     """Reuse a healthy Homeport or start one. Prints one line, opens the browser once, returns the page URL
     (None when a new Homeport never came up). `owned_pid` is the `ollama serve` pid run.py started, if any."""
@@ -35,11 +45,16 @@ def ensure(life, *, owned_pid=None, project=None, open_browser, sleep, out):
             stale = state
         state = None
     if state is None:
+        why = life.cannot_start()
+        if why:  # a child could not record itself either, and would linger with no way to stop it
+            out(why)
+            return None
+        log = life.start_log_path()
         life.spawn(["--background"] + (["--ollama-pid", str(owned_pid)] if owned_pid else [])
-                   + (["--project", project] if project else []))
+                   + (["--project", project] if project else []), **({"log": log} if log else {}))
         state = _wait_for_state(life, sleep, stale)
         if state is None:
-            out(LATE_LINE)
+            out(_late_line(life))
             return None
     elif owned_pid:
         life.merge_state({"owns_ollama": True, "ollama_pid": owned_pid})

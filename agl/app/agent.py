@@ -358,8 +358,10 @@ def _sdk_parts(ports):
 
 def _print_ready(model, base_url, workspace_dir, *, out):
     out("=============================================================================")
-    out(" ✨ System Online: Autonomous Agent Ready!")
-    out(f"    - Endpoint  : {base_url}")
+    ready = ("Autonomous Agent Ready!" if agent_policy.is_autonomous(os.environ)
+             else "Agent ready, it asks before running commands.")
+    out(f" ✨ System Online: {ready}")
+    out(f"    - Endpoint  : {base_url.replace('//localhost:', '//127.0.0.1:')}")
     out(f"    - Model     : {model}")
     out(f"    - Workspace : {workspace_dir}")
     out("=============================================================================\n")

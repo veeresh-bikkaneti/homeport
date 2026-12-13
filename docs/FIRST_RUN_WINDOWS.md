@@ -116,6 +116,7 @@ Two pages that are **not** the chat:
 ## Step 5: stop
 
 - Leave the chat: type `exit` and press Enter (or press Ctrl+C).
+- Home Chat is on the Homeport page. To turn it off, add `AGL_HOME_CHAT=0` to `.env`, then stop Homeport and run `.\run.bat` again.
 - Stop Homeport: type `python homeport.py stop` in a PowerShell or Command Prompt window opened in the `homeport` folder. The command is the same in both.
 
 Next time, `run.bat` (Command Prompt) or `.\run.bat` (PowerShell) is quicker. It skips what is already set up.

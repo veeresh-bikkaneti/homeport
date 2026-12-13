@@ -1,4 +1,6 @@
-"""Track C Home Chat: personas, siloed memory, hard reset, no-tools chat, network gate, default-off."""
+"""Track C Home Chat: personas, siloed memory, hard reset, no-tools chat, network gate, default-on."""
+import importlib.util
+from unittest import mock
 import http.client
 import inspect
 import json
@@ -466,7 +468,8 @@ class TestDefaultOff(unittest.TestCase):
         self.assertEqual(status, 404)
 
     def test_chat_enabled_flag(self):
-        self.assertFalse(core.chat_enabled(flag=False, env={}))
+        self.assertTrue(core.chat_enabled(flag=False, env={}))  # on by default
+        self.assertFalse(core.chat_enabled(flag=False, env={"AGL_HOME_CHAT": "0"}))
         self.assertTrue(core.chat_enabled(flag=True, env={}))
         self.assertTrue(core.chat_enabled(flag=False, env={"AGL_HOME_CHAT": "1"}))
 
@@ -502,7 +505,7 @@ class TestServerWiring(unittest.TestCase):
 class TestHomeportServeWiring(unittest.TestCase):
     """`homeport.py --home-chat` (or AGL_HOME_CHAT=1) wires the chat handler into the page server. Without it, none."""
 
-    def _serve(self, argv, env, personas_dir):
+    def _serve(self, argv, env, personas_dir, env_file=None, seen=None):
         import homeport
         from unittest import mock
         from agl.platform import home_chat_store
@@ -523,7 +526,7 @@ class TestHomeportServeWiring(unittest.TestCase):
                 mock.patch.object(homeport.homeport_server, "make_handler", spy), \
                 mock.patch.object(homeport.homeport_server, "serve", return_value=(FakeServer("page", log), 11436)), \
                 mock.patch.object(home_chat_store, "default_dir", return_value=Path(personas_dir)):
-            code = homeport.main(argv, out=lines.append, wait=lambda: None)
+            code = homeport.main(argv, out=lines.append, wait=lambda: seen.update(os.environ) if seen is not None else None, env_file=env_file)
         return code, handlers, lines
 
     def test_the_flag_wires_chat_to_the_personas_folder(self):
@@ -541,9 +544,48 @@ class TestHomeportServeWiring(unittest.TestCase):
             _, handlers, _ = self._serve([], {"AGL_HOME_CHAT": "1"}, d)
             self.assertIn("chat", handlers)
 
+    def test_chat_is_on_when_nothing_says_otherwise(self):
+        with tempfile.TemporaryDirectory() as d:
+            _, handlers, _ = self._serve([], {"AGL_HOME_CHAT": ""}, d)
+            self.assertIn("chat", handlers)
+
+    @unittest.skipUnless(importlib.util.find_spec("dotenv"), "python-dotenv not installed")
+    def test_env_file_is_read_and_never_overrides_the_environment(self):
+        with tempfile.TemporaryDirectory() as d:
+            env_file = Path(d) / ".env"
+            env_file.write_text("AGL_HOME_CHAT=0\nLOCAL_LLM_MODEL=from-file\n", encoding="utf-8")
+            seen = {}
+            with mock.patch.dict("os.environ", {}):
+                os.environ.pop("AGL_HOME_CHAT", None)
+                os.environ.pop("LOCAL_LLM_MODEL", None)
+                _, handlers, _ = self._serve([], {}, d, env_file=str(env_file), seen=seen)
+            self.assertNotIn("chat", handlers)
+            self.assertEqual(seen.get("LOCAL_LLM_MODEL"), "from-file")
+            with mock.patch.dict("os.environ", {}):
+                _, handlers, _ = self._serve([], {"AGL_HOME_CHAT": "1"}, d, env_file=str(env_file))
+            self.assertIn("chat", handlers)
+
+    def test_the_off_switch_is_read_without_python_dotenv(self):
+        from agl.platform import state
+        with tempfile.TemporaryDirectory() as d:
+            env_file = Path(d) / ".env"
+            env_file.write_text('AGL_HOME_CHAT=1\nexport AGL_HOME_CHAT="0"  # off\n', encoding="utf-8-sig")
+            with mock.patch.dict("sys.modules", {"dotenv": None}), mock.patch.dict("os.environ", {}):
+                os.environ.pop("AGL_HOME_CHAT", None)
+                state.load_env(str(env_file))
+                self.assertEqual(os.environ.get("AGL_HOME_CHAT"), "0")
+                os.environ["AGL_HOME_CHAT"] = "1"
+                state.load_env(str(env_file))
+                self.assertEqual(os.environ.get("AGL_HOME_CHAT"), "1")
+
+    def test_a_failed_create_shows_the_server_message(self):
+        js = Path("agl/ui/homeport_web/components/home-chat.js").read_text(encoding="utf-8")
+        self.assertIn('why === "chat storage failed"', js)
+        self.assertIn("Homeport can't save to its data folder", js)
+
     def test_without_the_flag_or_env_there_is_no_chat_handler(self):
         with tempfile.TemporaryDirectory() as d:
-            _, handlers, lines = self._serve([], {"AGL_HOME_CHAT": ""}, d)
+            _, handlers, lines = self._serve([], {"AGL_HOME_CHAT": "0"}, d)
             self.assertNotIn("chat", handlers)
             self.assertFalse(any("Home Chat is on" in line for line in lines))
 

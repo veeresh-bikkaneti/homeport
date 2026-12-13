@@ -147,7 +147,8 @@ def _reply(status, ctype, payload, extra=None, head=False):
 
 
 def _chat(method, path, host, headers, body, handlers, token):
-    """Home Chat routes, only when a "chat" handler is wired (the feature is off by default).
+    """Home Chat routes, only when a "chat" handler is wired (the feature is on unless
+    AGL_HOME_CHAT=0).
 
     Every call carries the per-run token. A POST must also be JSON from the page's own origin, and a
     big body is 413, like /api/run. route() has already refused any Host that is not this PC."""

@@ -95,12 +95,27 @@ def read(home=None, env=None):
 
 
 def load_env(env_file=None):
-    """Load `env_file` into os.environ when python-dotenv is installed. Without it, .env is simply skipped."""
+    """Load `env_file` into os.environ with python-dotenv. Without it, only the Home Chat switch is read:
+    chat is on by default, so a skipped `AGL_HOME_CHAT=0` would leave it on."""
     try:
         from dotenv import load_dotenv
     except ImportError:
+        _load_home_chat_switch(env_file)
         return
     load_dotenv(env_file)
+
+
+def _load_home_chat_switch(env_file):
+    if not env_file or not os.path.isfile(env_file):
+        return
+    value = None
+    with open(env_file, encoding="utf-8-sig", errors="replace") as f:
+        for line in f:
+            key, eq, rest = line.strip().removeprefix("export ").partition("=")
+            if eq and key.strip() == "AGL_HOME_CHAT":
+                value = rest.split("#")[0].strip().strip("'\"")  # the last line wins, as in python-dotenv
+    if value is not None:
+        os.environ.setdefault("AGL_HOME_CHAT", value)
 
 
 def update_env_model(model_name, env_file=None):

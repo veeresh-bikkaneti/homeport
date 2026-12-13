@@ -1,4 +1,4 @@
-"""Track C Home Chat: personas, siloed memory, hard reset, no-tools chat, network gate, default-off."""
+"""Track C Home Chat: personas, siloed memory, hard reset, no-tools chat, network gate, default-on."""
 import importlib.util
 from unittest import mock
 import http.client
@@ -564,6 +564,19 @@ class TestHomeportServeWiring(unittest.TestCase):
             with mock.patch.dict("os.environ", {}):
                 _, handlers, _ = self._serve([], {"AGL_HOME_CHAT": "1"}, d, env_file=str(env_file))
             self.assertIn("chat", handlers)
+
+    def test_the_off_switch_is_read_without_python_dotenv(self):
+        from agl.platform import state
+        with tempfile.TemporaryDirectory() as d:
+            env_file = Path(d) / ".env"
+            env_file.write_text('AGL_HOME_CHAT=1\nexport AGL_HOME_CHAT="0"  # off\n', encoding="utf-8-sig")
+            with mock.patch.dict("sys.modules", {"dotenv": None}), mock.patch.dict("os.environ", {}):
+                os.environ.pop("AGL_HOME_CHAT", None)
+                state.load_env(str(env_file))
+                self.assertEqual(os.environ.get("AGL_HOME_CHAT"), "0")
+                os.environ["AGL_HOME_CHAT"] = "1"
+                state.load_env(str(env_file))
+                self.assertEqual(os.environ.get("AGL_HOME_CHAT"), "1")
 
     def test_a_failed_create_shows_the_server_message(self):
         js = Path("agl/ui/homeport_web/components/home-chat.js").read_text(encoding="utf-8")

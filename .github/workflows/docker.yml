@@ -85,6 +85,6 @@ jobs:
         shell: bash
         run: |
           python -m unittest discover -s tests -p "test_*guards.py"
-          for t in test_paths.py test_agent_setup.py test_project_memory.py test_v122_shell.py; do
+          for t in test_paths.py test_agent_setup.py test_project_memory.py test_v122_shell.py test_launchers.py; do
             python -m unittest discover -s tests -p "$t"
           done

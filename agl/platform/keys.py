@@ -125,7 +125,8 @@ class PosixConsole:
         import tty
 
         self.saved = termios.tcgetattr(self.fd)
-        tty.setcbreak(self.fd)  # one key at a time, and Ctrl+C still interrupts
+        # one key at a time, Ctrl+C still interrupts, and TCSADRAIN keeps keys typed ahead
+        tty.setcbreak(self.fd, termios.TCSADRAIN)
         return True
 
     def stop(self):
@@ -157,8 +158,12 @@ class Session:
 
     def __enter__(self):
         self.mouse = self.console.start()
-        if self.mouse:
-            self.write(MOUSE_ON)
+        try:
+            if self.mouse:
+                self.write(MOUSE_ON)
+        except BaseException:  # Ctrl+C here would skip the `with` exit
+            self.__exit__()
+            raise
         return self
 
     def __exit__(self, *exc):

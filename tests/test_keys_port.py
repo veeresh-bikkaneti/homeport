@@ -1,5 +1,6 @@
 import io
 import unittest
+from unittest import mock
 
 from agl.platform import keys
 
@@ -71,6 +72,24 @@ class Cleanup(unittest.TestCase):
             screen = self.run_session(console, lambda s: s.read())
             self.assertTrue(screen.endswith(keys.MOUSE_OFF), repr(text))
             self.assertEqual(console.log, ["start", "stop"])
+
+    def test_interrupt_while_turning_the_mouse_on_still_restores(self):
+        class Interrupted(io.StringIO):
+            def write(self, text):
+                if text == keys.MOUSE_ON:
+                    raise KeyboardInterrupt
+                return super().write(text)
+
+        console, screen = FakeConsole(), Interrupted()
+        with self.assertRaises(KeyboardInterrupt):
+            keys.Session(console, screen).__enter__()
+        self.assertEqual((console.log, screen.getvalue()), (["start", "stop"], keys.MOUSE_OFF))
+
+    def test_posix_start_keeps_typed_ahead_keys(self):
+        termios, tty = mock.Mock(), mock.Mock()
+        with mock.patch.dict("sys.modules", {"termios": termios, "tty": tty}):
+            keys.PosixConsole(5).start()
+        tty.setcbreak.assert_called_once_with(5, termios.TCSADRAIN)  # the default would flush them
 
     def test_no_mouse_writes_no_mouse_codes(self):
         self.assertEqual(self.run_session(FakeConsole("\r", mouse=False), lambda s: s.read()), "")

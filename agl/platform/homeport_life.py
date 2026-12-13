@@ -333,6 +333,14 @@ def open_browser(url, opener=None):
     (opener or webbrowser.open)(url)
 
 
+def open_file(path, is_windows=None):
+    """Open a local page in the default browser: the shell on Windows, a file:// address elsewhere."""
+    if (os.name == "nt") if is_windows is None else is_windows:
+        os.startfile(path)  # the shell picks the default app for .html
+    else:
+        webbrowser.open(Path(path).as_uri())
+
+
 def _startup_dir(env, is_windows):
     if not is_windows:
         return None, NOT_WINDOWS

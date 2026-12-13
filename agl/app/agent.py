@@ -113,13 +113,25 @@ def _setup_only_path(model, base_url, *, ports, out):
     ports.level_clear(model, "built-in shell", ready=f"Ready: {model} at {base_url}. Run python run.py in a terminal to chat.", window=checked)
 
 
+def _open_demo_page(path, *, ports, out):
+    """Open the demo page in the default browser. If that fails, give the full path so the user can open it by hand."""
+    try:
+        ports.open_page(path)
+    except Exception:
+        out(f"Could not open it for you. Path: {path}")
+        out("Double-click it in File Explorer.\n")
+        return
+    out(f"Opened workspace/index.html in your browser. Path: {path}\n")
+
+
 async def _run_demo(agent, workspace_dir, *, ports, out, model):
     """Autonomous Demonstration creating workspace/index.html, in the session that just opened."""
     target_demo = ports.path_join(workspace_dir, "index.html")
     out("▶ Running quick autonomous demonstration (Agent creating 'workspace/index.html')...")
     demo_prompt = (
         f"Create an index.html file with a modern dark-mode toggle at path {target_demo}. "
-        "Call the write_to_file tool with TargetFile, CodeContent, and Overwrite=true."
+        "Call the write_to_file tool with TargetFile, CodeContent, and Overwrite=true, then stop. "
+        "Do not suggest commands to open it."
     )
 
     ports.task_report.set_aside(target_demo)
@@ -132,6 +144,7 @@ async def _run_demo(agent, workspace_dir, *, ports, out, model):
     created, changed = ports.task_report.summarize(before, ports.task_report.snapshot(workspace_dir))
     if "index.html" in created + changed and ports.task_report.demo_page_ok(target_demo):
         out("\n\n✅ Demonstration complete! File generated at: workspace/index.html\n")
+        _open_demo_page(target_demo, ports=ports, out=out)
     else:
         out("\n\n⚠️ The agent finished, but it did not write a dark-mode page to workspace/index.html.")
         out("Small local models sometimes answer without writing anything. Try the same prompt below.\n")

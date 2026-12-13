@@ -742,6 +742,7 @@ DARK_PAGE = "<html><body><button id='t'>dark mode</button><script>classList.togg
 def fake_sdk(writes_file, chat_raises=False, content=DARK_PAGE):
     class FakeAgent:
         n = 0
+        prompts = []
 
         def __init__(self, config):
             self.workspace = config.workspaces[0]
@@ -754,6 +755,7 @@ def fake_sdk(writes_file, chat_raises=False, content=DARK_PAGE):
 
         async def chat(self, prompt):
             FakeAgent.n += 1
+            FakeAgent.prompts.append(prompt)
             if chat_raises and FakeAgent.n > 1:  # call 1 is the demo
                 raise RuntimeError("backend down")
             if writes_file:
@@ -789,16 +791,18 @@ class RunAgent(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
 
-    def go(self, writes_file, chat_raises=False, inputs=("exit",), content=DARK_PAGE):
+    def go(self, writes_file, chat_raises=False, inputs=("exit",), content=DARK_PAGE, opener=None):
         mods, agent_cls = fake_sdk(writes_file, chat_raises, content)
+        self.agent_cls = agent_cls
         feed = iter(inputs)
+        ports = run.build_ports()
+        ports.open_page = opener or (lambda path: None)  # tests never open a real browser
         with tempfile.TemporaryDirectory() as d, mock.patch.dict(sys.modules, mods), \
                 mock.patch.object(run, "PROJECT_DIR", d), \
                 mock.patch("builtins.input", side_effect=lambda _="": next(feed)):
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
-                asyncio.run(agl.app.agent.run_agent("m", config.LLM_BASE_URL, ports=run.build_ports(),
-                                                    out=banner.out))
+                asyncio.run(agl.app.agent.run_agent("m", config.LLM_BASE_URL, ports=ports, out=banner.out))
         return buf.getvalue(), agent_cls.n
 
     def test_demo_without_a_file_warns_instead_of_claiming_success(self):
@@ -814,6 +818,34 @@ class RunAgent(unittest.TestCase):
         # A file that changed but has no dark-mode toggle is not what the demo asked for.
         out, _ = self.go(writes_file=True, content="<html><body>Antigravity Lab</body></html>")
         self.assertNotIn("Demonstration complete", out)
+
+    def test_demo_opens_the_page_once_on_success(self):
+        opened = []
+        out, _ = self.go(writes_file=True, opener=opened.append)
+        self.assertEqual(len(opened), 1)
+        self.assertTrue(opened[0].endswith("index.html"))
+        self.assertIn("Opened workspace/index.html in your browser. Path: " + opened[0], out)
+
+    def test_demo_never_opens_the_page_on_the_warning_path(self):
+        opened = []
+        self.go(writes_file=False, opener=opened.append)
+        self.assertEqual(opened, [])
+
+    def test_demo_prints_the_path_when_the_browser_will_not_open(self):
+        tried = []
+
+        def broken(path):
+            tried.append(path)
+            raise OSError("no default browser")
+
+        out, _ = self.go(writes_file=True, opener=broken)
+        self.assertEqual(len(tried), 1)
+        self.assertIn(tried[0], out)
+        self.assertIn("Double-click it in File Explorer", out)
+
+    def test_demo_prompt_says_write_then_stop(self):
+        self.go(writes_file=True)
+        self.assertIn("Do not suggest commands to open it", self.agent_cls.prompts[0])
 
     def test_demo_sets_a_stale_index_aside_so_create_can_succeed(self):
         # The SDK refuses to create over an existing file; a leftover from the last run caused that.

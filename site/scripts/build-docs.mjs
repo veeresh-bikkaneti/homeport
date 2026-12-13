@@ -53,6 +53,8 @@ export function slugger() {
 export function rewriteHref(href) {
   // Diagrams are copied into the site (see copyDiagrams in vite.config.js), so they stay on Pages.
   const diagram = (href || "").replace(`${REPO}/blob/main/`, "").replace(/^(\.\/)+/, "");
+  // A bare folder has no page on Pages (its index 404s), so it goes to the folder on GitHub.
+  if (diagram.replace(/\/$/, "") === "docs/diagrams") return `${REPO}/tree/main/docs/diagrams`;
   if (diagram.startsWith("docs/diagrams/")) return `../diagrams/${diagram.slice("docs/diagrams/".length)}`;
   if (!href || /^([a-z][a-z0-9+.-]*:|\/\/|#)/i.test(href)) return href; // absolute URL, mailto, same-page anchor
   const [path, hash] = href.replace(/^(\.\/)+/, "").split("#");

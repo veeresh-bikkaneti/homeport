@@ -31,7 +31,7 @@ def build_ports():
         process,
         state,
         http,
-        roots=app_roots, project_dir=PROJECT_DIR,
+        roots=app_roots, project_dir=PROJECT_DIR, open_page=homeport_life.open_file,
         env_file=os.path.join(PROJECT_DIR, ".env"),
         upgrade_state_file=UPGRADE_STATE_FILE,
         setup_only=_SETUP_ONLY,

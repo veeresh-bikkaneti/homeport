@@ -76,7 +76,7 @@ class BatGuards(unittest.TestCase):
     def test_run_bat_blocks_a_system_folder(self):
         with tempfile.TemporaryDirectory() as tmp:
             fake_root, blocked = _fake_system_home(tmp)
-            proc = _run(["cmd", "/c", r".\run.bat"], blocked, {"WINDIR": str(fake_root)})
+            proc = _run(["cmd", "/c", r".\run.bat"], blocked, {"WINDIR": str(fake_root), "HOMEPORT_SKIP_LABEL_CHECK": "1"})
             out = proc.stdout + proc.stderr
             self.assertIn(PY_GUARD_TEXT, out)
             self.assertEqual(proc.returncode, 1)
@@ -92,14 +92,14 @@ class BatGuards(unittest.TestCase):
     def test_run_bat_blocks_under_program_files_x86(self):
         with tempfile.TemporaryDirectory() as tmp:
             fake_root, blocked = _fake_system_home(tmp)
-            proc = _run(["cmd", "/c", r".\run.bat"], blocked, {"WINDIR": os.environ.get("WINDIR", r"C:\Windows"),
+            proc = _run(["cmd", "/c", r".\run.bat"], blocked, {"HOMEPORT_SKIP_LABEL_CHECK": "1", "WINDIR": os.environ.get("WINDIR", r"C:\Windows"),
                                                             "ProgramFiles(x86)": str(fake_root)})
             self.assertIn(PY_GUARD_TEXT, proc.stdout + proc.stderr)
 
     def test_run_bat_blocks_a_case_variant_of_the_root(self):
         with tempfile.TemporaryDirectory() as tmp:
             fake_root, blocked = _fake_system_home(tmp)
-            proc = _run(["cmd", "/c", r".\run.bat"], blocked, {"WINDIR": str(fake_root).swapcase()})
+            proc = _run(["cmd", "/c", r".\run.bat"], blocked, {"WINDIR": str(fake_root).swapcase(), "HOMEPORT_SKIP_LABEL_CHECK": "1"})
             self.assertIn(PY_GUARD_TEXT, proc.stdout + proc.stderr)
 
     def test_a_windows_old_style_folder_is_not_blocked(self):

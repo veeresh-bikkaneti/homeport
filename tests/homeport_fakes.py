@@ -46,6 +46,15 @@ class FakeLife:
         self.state = None
         return True
 
+    def cannot_start(self):
+        return None
+
+    def start_log_path(self):
+        return None
+
+    def last_reason(self, _log):
+        return ""
+
     def spawn(self, args):
         self.calls.append(("spawn", tuple(args)))
         pid = self.process.popen(["homeport.py", *args]).pid

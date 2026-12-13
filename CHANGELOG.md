@@ -7,6 +7,9 @@ All the notable changes to Homeport live here, newest first. The format follows 
 ### Fixed
 
 - A read-only or locked `homeport-state.json` no longer crashes setup or stop.
+- When Homeport can't write its data folder, setup now says so, prints the PowerShell fix, and starts no hidden copy. A background start that dies leaves its reason in `logs/homeport-start.log`.
+- `Memory index skipped` now names the index file and what to check.
+- The ready banner says the agent asks before running commands (unless you turned that off) and shows `127.0.0.1`.
 
 ## [1.3.1] - 2026-12-12
 

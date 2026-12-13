@@ -94,7 +94,9 @@ Then a short demo runs: the agent writes `workspace/index.html`. When it works y
 
 If the extra fact-check tool cannot load, you will see one line saying the session runs without it. Chat and file edits still work.
 
-**If you see `Homeport didn't come up in time`.** Nothing is broken, and chat still works: keep going, and the `You >` prompt arrives as usual. The line only means the Homeport page was slow to start and the setup stopped waiting for it. Want the page now? Run `python homeport.py` in a second window and open the address it prints, usually `http://127.0.0.1:11436`.
+**If you see `Homeport didn't come up in time`.** Nothing is broken, and chat still works: keep going, and the `You >` prompt arrives as usual. The line only means the Homeport page was slow to start and the setup stopped waiting for it. Want the page now? Run `python homeport.py` in a second window and open the address it prints, usually `http://127.0.0.1:11436`. The same line ends with the path of a start log; its last line says what went wrong.
+
+**If you see `Homeport can't write ... Low integrity`.** Windows has tagged your project folder as low trust (some code sandboxes do this), so the Python inside it may not write to your user folder. It's a quick fix: paste the `icacls` line from the message into PowerShell, then run `.\run.bat` again. Know the trade first: code in that folder then runs with your normal rights, even code a sandbox edited.
 
 ## Step 4: chat
 

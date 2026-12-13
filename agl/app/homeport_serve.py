@@ -194,7 +194,8 @@ def stop_running(host, out, sleep=None, ask=None):
 def page_handlers(ports, host, live, control, actions, chat=None):
     """The page's request handlers: the snapshot (cached per refresh), the view and the command engine.
 
-    `chat` is an optional Home Chat handler (method, path, headers, body) -> (status, payload). Off by default.
+    `chat` is an optional Home Chat handler (method, path, headers, body) -> (status, payload).
+    On by default; AGL_HOME_CHAT=0 turns it off.
     """
     snap = host.server.cached(lambda: homeport_facts.extras(
         ports, host, snapshot(ports, live), control.project, live.port))

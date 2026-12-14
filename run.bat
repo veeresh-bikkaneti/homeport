@@ -69,28 +69,36 @@ REM 4. No Python: install it with winget after one typed y, then go on with that
 echo Python (3.11, 3.12 or 3.13) is not installed. Homeport needs it.
 where winget >nul 2>&1
 if errorlevel 1 goto :python_manual
-echo Homeport can install it now with: winget install -e --id Python.Python.3.12 --scope user --silent
-echo winget may ask you to accept its terms first. Uninstall prints the line to remove Python again.
+echo Homeport can install it now with: winget install -e --id Python.Python.3.12 --scope user --source winget
+echo Answering y also accepts winget's terms and Python's license. Uninstall prints the line to remove Python again.
 set "ANSWER="
 set /p "ANSWER=Install Python now? [y/N] "
 if /i not "%ANSWER%"=="y" goto :python_manual
-winget install -e --id Python.Python.3.12 --scope user --silent
-if errorlevel 1 goto :python_manual
+REM --source winget: a failing Microsoft Store source makes winget stop and ask which source to use.
+winget install -e --id Python.Python.3.12 --scope user --silent --source winget --accept-source-agreements --accept-package-agreements --disable-interactivity
+REM winget fails with codes like 0x8A15003B, which are negative numbers, so "if errorlevel 1" misses them.
+set "WINGET_RC=%ERRORLEVEL%"
+if not "%WINGET_RC%"=="0" goto :python_winget_failed
 REM winget adds Python to PATH for new terminals only, so use its install folder for this run.
 set "NEW_PY=%LOCALAPPDATA%\Programs\Python\Python312\python.exe"
-if not exist "%NEW_PY%" goto :python_new_terminal
+if not exist "%NEW_PY%" goto :python_not_found
 set "HOMEPORT_INSTALLED_PYTHON=1"
 "%NEW_PY%" run.py %*
 goto :end
 
-:python_new_terminal
-echo Python is installed. Open a new terminal and run .\run.bat again.
-exit /b 1
+:python_winget_failed
+echo winget could not install Python (exit code %WINGET_RC%), so nothing was installed.
+goto :python_manual
+
+:python_not_found
+echo winget finished, but Python is not in %LOCALAPPDATA%\Programs\Python\Python312.
+echo Open a new terminal and run .\run.bat again. If Python is still missing, install it by hand:
+goto :python_manual
 
 :python_manual
 echo [ERROR] Python was not found in your system PATH.
 echo Please install Python (3.11, 3.12, or 3.13) from https://python.org or run:
-echo winget install Python.Python.3.12
+echo winget install -e --id Python.Python.3.12 --scope user --source winget
 pause
 exit /b 1
 

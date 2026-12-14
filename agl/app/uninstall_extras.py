@@ -18,7 +18,7 @@ OLLAMA_APP = "ollama"
 OLLAMA_WINGET_ID = "Ollama.Ollama"
 # Programs uninstall cannot remove itself, with the exact line the user runs.
 MANUAL_APPS = {
-    "python": "winget uninstall -e --id Python.Python.3.12   (Python runs this uninstall, so it cannot remove itself)",
+    "python": "winget uninstall -e --id Python.Python.3.12 --source winget   (Python runs this uninstall, so it cannot remove itself)",
     "claude-code": "see https://code.claude.com/docs/en/setup#uninstall-claude-code   (Claude Code's own steps)",
 }
 
@@ -111,7 +111,7 @@ def apply(p, system, out):
     failed += [str(t) for t in p["remove"] if os.path.lexists(t) and not system.remove_path(t)]
     failed += [str(f) for f in p["folders"] if os.path.lexists(f) and not system.remove_path(f)]
     if OLLAMA_APP in p["apps"] and not system.winget_uninstall(OLLAMA_WINGET_ID):
-        failed.append("Ollama (winget uninstall -e --id Ollama.Ollama)")
+        failed.append("Ollama (winget uninstall -e --id Ollama.Ollama --source winget)")
     if failed:
         out("These could not be removed; remove them by hand:")
         for item in failed:

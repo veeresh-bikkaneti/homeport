@@ -132,14 +132,16 @@ def setup_backend(args, *, ports, out):
     return base_api, ollama_host, backend, interactive
 
 
-OLLAMA_WINGET = ["winget", "install", "-e", "--id", "Ollama.Ollama", "--silent"]
+# --source winget: a failing Microsoft Store source makes winget stop and ask which source to use, installing nothing.
+OLLAMA_WINGET = ["winget", "install", "-e", "--id", "Ollama.Ollama", "--silent", "--source", "winget",
+                 "--accept-source-agreements", "--accept-package-agreements", "--disable-interactivity"]
 
 
 def _ollama_missing(ports, out):
     out("\n❌ [ERROR] Ollama is not installed or not in your system PATH.")
     out("   Please install Ollama (free, open-source local LLM engine):")
     if ports.IS_WIN:
-        out("   👉 Windows: Download from https://ollama.com/download or run: winget install Ollama.Ollama")
+        out("   👉 Windows: Download from https://ollama.com/download or run: winget install -e --id Ollama.Ollama --source winget")
     elif ports.sys.platform == "darwin":
         out("   👉 macOS: Download from https://ollama.com/download or run: brew install ollama")
     else:
@@ -161,21 +163,23 @@ def _install_ollama(ports, out):
     if not ports.IS_WIN or getattr(ports, "_SETUP_ONLY", True) or not ports.shutil.which("winget"):
         return None
     out("\n  Ollama (the free engine that runs the models on this PC) is not installed.")
-    out(f"  Homeport can install it now with: {' '.join(OLLAMA_WINGET)}")
-    out("  winget may ask you to accept its terms first; uninstall removes Ollama again.")
+    out(f"  Homeport can install it now with: {' '.join(OLLAMA_WINGET[:8])}")
+    out("  Answering y also accepts winget's terms and Ollama's license; uninstall removes Ollama again.")
     try:
         answer = getattr(ports, "input_fn", input)("  Install Ollama now? [y/N] ")
     except (EOFError, KeyboardInterrupt):
         answer = ""
     if answer.strip().lower() not in ("y", "yes"):
         return None
-    if ports.process.call(OLLAMA_WINGET) != 0:
-        out("  winget could not install Ollama.")
+    code = ports.process.call(OLLAMA_WINGET)
+    if code != 0:
+        out(f"  winget could not install Ollama (exit code {code}), so nothing was installed.")
         return None
-    getattr(ports.state, "record_setup", lambda *a, **k: None)("app", "ollama")
+    getattr(ports.state, "record_setup", lambda *a, **k: None)("app", "ollama")  # winget says it is installed
     found = _ollama_after_install(ports)
     if not found:
-        out("  Ollama is installed. Open a new terminal and run run.bat again so it is on your PATH.")
+        out("  winget finished, but ollama.exe is not in its install folder or on PATH yet.")
+        out("  Open a new terminal and run run.bat again. If Ollama is still missing, install it by hand:")
     return found
 
 

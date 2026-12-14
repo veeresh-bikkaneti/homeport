@@ -24,23 +24,19 @@ A `.ps1` file is a PowerShell file. Typing it in Command Prompt does nothing use
 
 To open one: press the Windows key, type `PowerShell` (or `Command Prompt`), press Enter.
 
-## Step 1: install three things
+## Step 1: install Git
 
-You install these yourself. Nothing else.
+Git is the only thing you install yourself. Get it from [git-scm.com/downloads](https://git-scm.com/downloads).
 
-1. **Python 3.12** from [python.org/downloads](https://www.python.org/downloads/). On the first installer screen, tick **Add python.exe to PATH**. (3.11 and 3.13 work too.)
-2. **Git** from [git-scm.com/downloads](https://git-scm.com/downloads).
-3. **Ollama** from [ollama.com/download](https://ollama.com/download).
+Python and Ollama: `run.bat` checks for them in Step 3. If one is missing, it offers to install it with winget (Python 3.12 for your user, and Ollama), and you type `y`. Already have them? It uses yours. Prefer to install them yourself first? Python 3.11, 3.12 or 3.13 from [python.org/downloads](https://www.python.org/downloads/) (tick **Add python.exe to PATH**) and Ollama from [ollama.com/download](https://ollama.com/download).
 
-Now close your terminal and open a new one, so it notices the new programs. Check each one. These three lines are the same in PowerShell and Command Prompt:
+Now close your terminal and open a new one, so it notices Git. This line is the same in PowerShell and Command Prompt:
 
 ```cmd
-python --version
 git --version
-ollama --version
 ```
 
-You should see a version number for each. If one says "not recognized", close the window, open a fresh one and try again. If it still fails, run that installer again.
+You should see a version number. If it says "not recognized", close the window, open a fresh one and try again. If it still fails, run the Git installer again.
 
 ## Step 2: get the code
 

@@ -64,7 +64,7 @@ cd homeport
 
 Two settings worth knowing: `OLLAMA_MODELS` tells Ollama where to keep its (big) model files, handy when your main drive is tight, and `HOMEPORT_HOME` moves Homeport's own small data folder. Set either one before you start, and it just works.
 
-Updating later is easy: `git pull` in this folder, then run it again. If the folder was moved or renamed and `git pull` complains, a fresh clone into a new folder is a fine fix too. And when you ever want it gone, `python run.py --uninstall` removes Homeport's own files after showing you the list, and always keeps your `workspace/` projects.
+Updating later is easy: `git pull` in this folder, then run it again. If the folder was moved or renamed and `git pull` complains, a fresh clone into a new folder is a fine fix too. And when you ever want it gone, `python run.py --uninstall` removes Homeport's own files after showing you the list, and always keeps your `workspace/` projects. Your Ollama models stay put; the uninstall prints the `ollama list` and `ollama rm <name>` lines so you can remove the ones you do not want.
 
 You should see `Cloning into 'homeport'...` and end up in the new folder. Stay in it for everything below.
 

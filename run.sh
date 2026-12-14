@@ -3,6 +3,7 @@ set -e
 
 # Change directory to script location
 cd "$(dirname "$0")"
+export HOMEPORT_SETUP_RECORD=1  # setup records what it installs, so uninstall removes exactly that
 
 # Find python3 or python
 if command -v python3 &>/dev/null; then

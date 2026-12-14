@@ -1,5 +1,6 @@
 # Homeport - 1-Command PowerShell Bootstrap
 $ErrorActionPreference = "Stop"
+$env:HOMEPORT_SETUP_RECORD = "1"  # setup records what it installs, so uninstall removes exactly that
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not $scriptDir) { $scriptDir = (Get-Location).Path }

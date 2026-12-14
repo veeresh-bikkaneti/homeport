@@ -12,6 +12,10 @@ from agl.core import menu
 _SAFE_TAG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/:@+-]*$")
 
 
+def _no_record(*_args, **_kwargs):
+    """A ports.state without the setup record (a test fake) records nothing."""
+
+
 def _printable_tag(tag):
     """A model name as it may be printed. A safe name is quoted as-is. Anything else is escaped (repr, cut to 60
     characters) and marked unsafe, so a newline cannot forge a printed line and a shell character cannot sit in a
@@ -372,6 +376,7 @@ def _pull_with_gate(tag, interactive, hw, res, *, ports, out):
             out(f"\n❌ Failed to pull model: {exc}")
             out(f"   You can manually pull it via: ollama pull {plan['tag']}\n")
             return None
+        getattr(ports.state, "record_setup", _no_record)("model", plan["tag"])
         ports._FACTS["source"] = "pulled"
         out(f"✅ Model '{plan['tag']}' successfully pulled!\n")
         ports.update_env_model(plan["tag"])  # so the next run's menu default and --yes start from this pick

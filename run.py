@@ -8,7 +8,7 @@ import sys
 import app_roots, runlog
 from agl.app import agent, bootstrap, doctor, pick, ports as app_ports, probe as probe_app, server
 from agl.app import uninstall
-from agl.platform import cleaner
+from agl.platform import uninstall_ops
 from agl.platform import config, hardware, homeport_life, http, ollama, process, state, userdata
 from agl.ui import banner, pick_menu
 from agl.ui.cli_help import FLAGS
@@ -79,7 +79,7 @@ def _dispatch_simple(args, ports):
     if getattr(args, "uninstall", False):
         sys.exit(uninstall.run_uninstall(
             project_dir=PROJECT_DIR, data_dir=userdata.data_dir(), yes=args.yes,
-            out=banner.out, stop_server=homeport_life.stop_running, after_exit=cleaner.after_exit,
+            out=banner.out, stop_server=homeport_life.stop_running, system=uninstall_ops,
             remove_startup=lambda: homeport_life.login_set(False)))
     if args.coding_apps:
         import coding_apps

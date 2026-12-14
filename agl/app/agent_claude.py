@@ -66,6 +66,10 @@ def copy_settings(home, files, out):
     if (dst / COPY_MARKER).exists():
         out(f"       Settings : already copied into {dst} on an earlier run, so left alone.")
         return []
+    if not dst.exists():
+        recorder = getattr(files, "record_setup", None)
+        if recorder is not None:
+            recorder("folder", dst)
     dst.mkdir(parents=True, exist_ok=True)
     copied = []
     if (src / "CLAUDE.md").is_file():

@@ -22,7 +22,9 @@ def apply(path, merge, empty):
     new = merge(data)
     if exists and new == data:
         return "unchanged"
+    backup = agent_files.backup_path(path) if exists else None
     if exists:
-        agent_files.copy2(path, agent_files.backup_path(path))
+        agent_files.copy2(path, backup)
     agent_files.atomic_write(path, (json.dumps(new, indent=2) + "\n").encode("utf-8"))
+    agent_files.record_setup("config", path, backup=backup)
     return "written"

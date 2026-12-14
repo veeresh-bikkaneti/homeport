@@ -12,12 +12,15 @@ import os
 import re
 import sys
 
-from agl.core.paths import is_link, is_under, remove_tree
+from agl.app import uninstall_extras as extras
+from agl.core.paths import clear_repo, is_link, is_under, remove_tree
 
 STATE_NAMES = ("venv", ".env", "logs", ".claim_cache.sqlite", ".antigravity_upgrade_state.json")
 # The names the platform writers use in the data folder. app cannot import platform, so a test
 # pins these to the writers' constants.
 DATA_FILE_NAMES = ("ledger.jsonl", "homeport-requests.jsonl", "homeport.json")
+# The setup record (agl/platform/setup_record.py). Read before anything is removed, then removed with the rest.
+RECORD_FILE_NAMES = ("setup-record.jsonl",)
 # The two folders userdata.data_dir() picks by default under home. Only these get the folder cleanup.
 DEFAULT_FOLDER_NAMES = (".homeport", ".antigravity-local")
 # Folders Homeport writes inside its data folder. A custom HOMEPORT_HOME keeps them.
@@ -78,7 +81,7 @@ def _holds_only_homeport_files(folder):
     """True when nothing else lives in the folder. A folder that does not exist has nothing to lose; one
     that exists but cannot be listed is treated as holding other files."""
     try:
-        return set(os.listdir(folder)) <= set(DATA_FILE_NAMES)
+        return set(os.listdir(folder)) <= set(DATA_FILE_NAMES + RECORD_FILE_NAMES)
     except (FileNotFoundError, NotADirectoryError):
         return True
     except OSError:
@@ -114,7 +117,7 @@ def uninstall_targets(project_dir, data_dir=None, home=None):
         if mode == "whole":
             targets.append(data)
         elif mode == "files":
-            targets.extend(os.path.join(data, name) for name in DATA_FILE_NAMES)
+            targets.extend(os.path.join(data, name) for name in DATA_FILE_NAMES + RECORD_FILE_NAMES)
             if is_default_data_folder(data, home):
                 targets.extend(os.path.join(data, name) for name in DATA_SUBFOLDER_NAMES)
     return targets
@@ -158,16 +161,22 @@ def _later_paths(project_dir, targets, after_exit, windows):
             if os.path.basename(path) in ("venv", "__pycache__") and is_under(path, project_dir)]
 
 
-def _hand_off(after_exit, project_dir, later, out):
-    """Start the cleaner for the deferred paths. Returns the paths it could not start for, so they are
-    reported as leftovers."""
+def _hand_off(after_exit, project_dir, later, out, clear_root=False):
+    """Start the cleaner for the deferred paths (and the repo folder with clear_root). Returns the paths it
+    could not start for, so they are reported as leftovers."""
     try:
-        after_exit(project_dir, later)
+        if clear_root:
+            after_exit(project_dir, later, clear_root=True)
+        else:
+            after_exit(project_dir, later)
     except OSError:
         out("Could not start the background cleaner, so the paths below stay until you remove them.")
         return list(later)
     out("The venv and __pycache__ folders go when this window closes: a background cleaner with no window")
     out("waits for this program to exit, then retries for up to 60 seconds.")
+    if clear_root:
+        out("The repo folder goes with them. If an empty folder is left (a terminal was still inside it),")
+        out("leave that folder in the terminal (cd ..) and remove it: rmdir <folder name>")
     return []
 
 
@@ -198,32 +207,62 @@ def _confirmed(input_fn, out):
     return False
 
 
-def run_uninstall(*, project_dir, data_dir=None, yes=False, input_fn=input, out=print,
-                  stop_server=None, remove_startup=None, home=None, after_exit=None, windows=None):
-    """Preview, confirm (unless yes), then remove. Returns 0 when done, 1 when the user said no or refused.
+class _Extras:
+    """What the injected system adds: the setup record's plan and whether the repo folder goes too."""
 
-    after_exit(project_dir, paths) starts the detached cleaner for the Windows venv and __pycache__
-    folders; windows defaults to this platform. Nothing is removed before the confirmation."""
-    problem = data_problem(data_dir, home) if data_dir else None
-    if problem:
-        out(f"Homeport uninstall refused: {problem}")
-        out("Nothing was removed. Point HOMEPORT_HOME at Homeport's own folder and run it again.")
-        return 1
-    targets = uninstall_targets(project_dir, data_dir, home=home)
-    later = _later_paths(project_dir, targets, after_exit, windows)
-    _preview(out, project_dir, data_dir, targets, home, later)
-    if not yes and not _confirmed(input_fn, out):
-        return 1
-    if stop_server is not None:
-        stop_server()
-    if remove_startup is not None:
-        remove_startup()
-    for path in targets:
-        if path not in later:
-            _remove(path)
-    if _default_folder_in_play(project_dir, data_dir, home):
-        _tidy_default_folder(str(data_dir), out)
-    stuck = _hand_off(after_exit, project_dir, later, out) if later else []
+    def __init__(self, system, project_dir, data_dir, home):
+        self.system = system
+        record = system.read_record(data_dir)
+        self.legacy = record is None
+        tags = system.ollama_tags() if self.legacy else ()
+        self.plan = extras.plan(record, home=_home(home), project_dir=str(project_dir), tags=tags)
+        self.clear_repo = not system.has_local_work(project_dir)
+
+    def preview(self, out, project_dir):
+        for line in extras.preview_lines(self.plan):
+            out(line)
+        if self.clear_repo:
+            out(f"  The repo folder {project_dir} itself (git shows no unsaved or unpushed work),"
+                " except workspace/ when it holds your files")
+        else:
+            out(f"  Kept: the repo folder {project_dir} (git shows changes that are not committed or not pushed)")
+
+    def manual(self, out, project_dir):
+        if self.legacy:
+            out("This install has no setup record (it is older than the record), so these may be left:")
+            for line in MANUAL_LINES[1:]:
+                out(line)
+            return
+        lines = extras.manual_lines(self.plan)
+        if not self.clear_repo:
+            lines.insert(0, MANUAL_LINES[1])
+        if lines:
+            out("These are yours to remove by hand:")
+            for line in lines:
+                out(line)
+
+
+def _defaults(system, stop_server, remove_startup, after_exit):
+    if system is None:
+        return stop_server, remove_startup, after_exit
+    return (stop_server or system.stop_server, remove_startup or system.remove_startup,
+            after_exit or system.after_exit)
+
+
+def _is_windows(windows):
+    return sys.platform == "win32" if windows is None else windows
+
+
+def _finish_repo(more, project_dir, deferred, out):
+    """Remove the repo folder now, unless the Windows cleaner does it after this program exits."""
+    if more is None or not more.clear_repo or deferred:
+        return
+    left = clear_repo(str(project_dir))
+    if left:
+        out("Could not remove from the repo folder (remove by hand): " + ", ".join(left))
+
+
+def _report(out, targets, later, stuck, more, project_dir):
     leftovers = [path for path in targets
                  if path not in later and (os.path.exists(path) or os.path.islink(path))] + stuck
     if leftovers:
@@ -233,6 +272,48 @@ def run_uninstall(*, project_dir, data_dir=None, yes=False, input_fn=input, out=
             out(f"  {path}")
     else:
         out("Homeport's own files are gone. Your workspace/ folder was kept.")
-    for line in MANUAL_LINES:
-        out(line)
+    if more is None:
+        for line in MANUAL_LINES:
+            out(line)
+    else:
+        more.manual(out, project_dir)
+
+
+def run_uninstall(*, project_dir, data_dir=None, yes=False, input_fn=input, out=print,
+                  stop_server=None, remove_startup=None, home=None, after_exit=None, windows=None,
+                  system=None):
+    """Preview, confirm (unless yes), then remove. Returns 0 when done, 1 when the user said no or refused.
+
+    after_exit(project_dir, paths) starts the detached cleaner for the Windows venv and __pycache__
+    folders; windows defaults to this platform. system (agl/platform/uninstall_ops.py) adds what setup
+    recorded outside the repo, and the repo folder itself. Nothing is removed before the confirmation."""
+    problem = data_problem(data_dir, home) if data_dir else None
+    if problem:
+        out(f"Homeport uninstall refused: {problem}")
+        out("Nothing was removed. Point HOMEPORT_HOME at Homeport's own folder and run it again.")
+        return 1
+    stop_server, remove_startup, after_exit = _defaults(system, stop_server, remove_startup, after_exit)
+    more = _Extras(system, project_dir, data_dir, home) if system is not None else None
+    targets = uninstall_targets(project_dir, data_dir, home=home)
+    later = _later_paths(project_dir, targets, after_exit, windows)
+    _preview(out, project_dir, data_dir, targets, home, later)
+    if more is not None:
+        more.preview(out, project_dir)
+    if not yes and not _confirmed(input_fn, out):
+        return 1
+    for step in (stop_server, remove_startup):
+        if step is not None:
+            step()
+    if more is not None:
+        extras.apply(more.plan, system, out)
+    for path in targets:
+        if path not in later:
+            _remove(path)
+    if _default_folder_in_play(project_dir, data_dir, home):
+        _tidy_default_folder(str(data_dir), out)
+    clear = more is not None and more.clear_repo
+    deferred = bool(later) or (clear and after_exit is not None and _is_windows(windows))
+    stuck = _hand_off(after_exit, project_dir, later, out, clear) if deferred else []
+    _report(out, targets, later, stuck, more, project_dir)
+    _finish_repo(more, project_dir, deferred and not stuck, out)
     return 0

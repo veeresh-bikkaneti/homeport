@@ -351,6 +351,11 @@ body.motion-off .blockcursor,body.motion-off .bulb,body.motion-off .bob-anim,bod
   .stepchip{min-width:31%}
   .pressnext{font-size:11px}
   .cmd-text{font-size:19px}
+  /* phone: the screen caption wrapped to three lines over the station title, and the person's head
+     covered the station caption. One HUD line (packet + score), and a smaller person below the caption. */
+  .screen-tag{padding:7px 10px;font-size:9.5px;letter-spacing:.08em;flex-wrap:nowrap}
+  .screen-tag > span:first-child{display:none}
+  .player{width:150px}
 }
 </style>
 </head>
@@ -489,9 +494,9 @@ body.motion-off .blockcursor,body.motion-off .bulb,body.motion-off .bob-anim,bod
           <div class="ide-term">
             <div class="ide-chat">
               <svg width="27" height="32" viewBox="0 0 80 96" aria-hidden="true"><path d="M40 4 C57 4 67 17 67 36 C67 55 61 74 40 74 C19 74 13 55 13 36 C13 17 23 4 40 4Z" fill="#f7ecd4"/><ellipse cx="40" cy="33" rx="22.5" ry="20.5" fill="#fffaf0"/><circle cx="31.5" cy="32" r="4.4" fill="#141210"/><circle cx="48.5" cy="32" r="4.4" fill="#141210"/><ellipse cx="23.5" cy="42" rx="5" ry="3" fill="#f6a8b8" opacity=".8"/><ellipse cx="56.5" cy="42" rx="5" ry="3" fill="#f6a8b8" opacity=".8"/><path d="M34.5 44.5 Q40 47 45.5 44" stroke="#8a5a3c" stroke-width="2.4" fill="none" stroke-linecap="round"/><rect x="24" y="72" width="11" height="16" rx="5.5" fill="#f7ecd4"/><rect x="45" y="72" width="11" height="16" rx="5.5" fill="#ead9b4"/><ellipse cx="31" cy="90" rx="8" ry="4" fill="#f7ecd4"/><ellipse cx="52" cy="90" rx="8" ry="4" fill="#ead9b4"/></svg>
-              <span><b>qwen2.5-coder:14b</b> · the local model</span>
+              <span>for example <b>qwen2.5:14b</b> · the local model</span>
               <span class="loc">running on this PC via Ollama — no cloud</span>
-              <span class="loc">the model run.bat suggests for your GPU (the film used one already installed)</span>
+              <span class="loc">an example: Homeport picks one that fits your PC (the film used one already installed)</span>
             </div>
             <div class="ide-promptline"><span class="prompt">Editor chat &gt;</span> say hello to the world</div>
             <div class="ide-hello"><span id="ideHello"></span><span class="blockcursor" aria-hidden="true"></span></div>
@@ -740,7 +745,7 @@ var SYMBOLS=[
    when the hoop becomes current, and the plush collects them as he jumps through. */
 var DROPITEMS={
  0:'<g class="dropitem"><g fill="#ffb84d"><circle cx="-26" cy="104" r="2.6"/><circle cx="-10" cy="92" r="2"/><circle cx="8" cy="98" r="2.8"/><circle cx="24" cy="108" r="2.2"/><circle cx="0" cy="116" r="2"/><circle cx="-18" cy="124" r="2.2"/><circle cx="17" cy="130" r="2.4"/></g><rect x="-18" y="140" width="36" height="27" rx="3" fill="#1a1406" stroke="#ffa11f" stroke-width="2.2"/><text x="0" y="157" text-anchor="middle" font-size="8" font-weight="700" fill="#ffa11f" font-family="monospace">OLLAMA</text></g>',
- 5:'<g class="dropitem"><rect x="-62" y="206" width="124" height="32" rx="4" fill="#1a1406" stroke="#ffa11f" stroke-width="2.2"/><text x="0" y="219" text-anchor="middle" font-size="9" font-weight="700" fill="#ffa11f" font-family="monospace">after y: download</text><text x="0" y="232" text-anchor="middle" font-size="8.5" fill="#e8e8e2" font-family="monospace">qwen2.5-coder:14b ~9 GB</text></g>'
+ 5:'<g class="dropitem"><rect x="-62" y="206" width="124" height="32" rx="4" fill="#1a1406" stroke="#ffa11f" stroke-width="2.2"/><text x="0" y="219" text-anchor="middle" font-size="9" font-weight="700" fill="#ffa11f" font-family="monospace">after y: download</text><text x="0" y="232" text-anchor="middle" font-size="8.5" fill="#e8e8e2" font-family="monospace">e.g. qwen2.5:14b ~9 GB</text></g>'
 };
 
 /* ================= the guards: one enemy per station, built from that station's system =================

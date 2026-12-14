@@ -55,3 +55,38 @@ def remove_tree(path):
         os.rmdir(path)
     elif os.path.lexists(path):
         os.remove(path)
+
+
+def workspace_has_work(root):
+    """True when <root>/workspace holds anything besides the .gitkeep the repo ships."""
+    try:
+        return any(name != ".gitkeep" for name in os.listdir(os.path.join(str(root), "workspace")))
+    except OSError:
+        return False
+
+
+def clear_repo(root):
+    """Remove the repo folder Homeport was cloned into. workspace/ stays when it holds the user's work, and then
+    the folder stays around it. Links are unlinked, never followed. Returns what should be gone but is still
+    there (a kept workspace is not in it), so an empty list means done."""
+    root = os.path.abspath(str(root))
+    keep = "workspace" if workspace_has_work(root) else None
+    try:
+        names = os.listdir(root)
+    except OSError:
+        return [] if not os.path.lexists(root) else [root]
+    for name in names:
+        if name != keep:
+            try:
+                remove_tree(os.path.join(root, name))
+            except OSError:
+                pass
+    if keep is None:
+        try:
+            os.rmdir(root)
+        except OSError:
+            pass
+    left = [os.path.join(root, n) for n in os.listdir(root) if n != keep] if os.path.isdir(root) else []
+    if keep is None and os.path.isdir(root) and not left:
+        left = [root]
+    return left

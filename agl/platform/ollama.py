@@ -207,6 +207,8 @@ def create_copy(tag, new_tag, num_ctx, *, run=None, timeout=600, show_fn=None):
             pass
     if done.returncode != 0:
         return (done.stderr or done.stdout or "").strip()
+    from agl.platform.setup_record import record_setup
+    record_setup("model", new_tag)
     return None
 
 

@@ -1,0 +1,282 @@
+"""Setup record and record-driven uninstall: setup writes a line for each thing it adds outside the repo, and
+uninstall takes exactly those away again, leaving what was there before. The residue test compares the fake
+home before setup with the fake home after uninstall: any difference fails."""
+import os
+import tempfile
+import types
+import unittest
+from pathlib import Path
+
+from agl.app import uninstall, uninstall_extras as extras
+from agl.app.agent_claude import COPY_MARKER
+from agl.core.paths import clear_repo, remove_tree, workspace_has_work
+from agl.platform import setup_record
+
+ON = {setup_record.SWITCH: "1"}
+
+
+def snapshot(root):
+    """Every file and folder under root with its content, as a dict."""
+    found = {}
+    for folder, dirs, files in os.walk(root):
+        for name in dirs:
+            found[os.path.relpath(os.path.join(folder, name), root)] = "<dir>"
+        for name in files:
+            path = os.path.join(folder, name)
+            found[os.path.relpath(path, root)] = Path(path).read_text(encoding="utf-8")
+    return found
+
+
+class FakeSystem:
+    """The machine side of uninstall: real file work in temp folders, fake Ollama and npm."""
+
+    def __init__(self, data_dir, models=(), npm=(), local_work=False):
+        self.data_dir, self.models, self.npm = data_dir, set(models), set(npm)
+        self.local_work, self.winget = local_work, []
+        self.after_exit = None
+        self.stop_server = self.remove_startup = None
+
+    def read_record(self, _data_dir=None):
+        return setup_record.read_record(self.data_dir)
+
+    def ollama_tags(self):
+        return sorted(self.models)
+
+    def ollama_rm(self, tag):
+        self.models.discard(tag)
+        return True
+
+    def npm_uninstall(self, pkg):
+        self.npm.discard(pkg)
+        return True
+
+    def winget_uninstall(self, package_id):
+        self.winget.append(package_id)
+        return True
+
+    def restore_config(self, target, backup):
+        os.replace(backup, target)
+        return True
+
+    def remove_path(self, path):
+        remove_tree(path)
+        return not os.path.lexists(path)
+
+    def has_local_work(self, _project_dir):
+        return self.local_work
+
+
+class RecordTests(unittest.TestCase):
+    def test_nothing_is_written_without_the_launcher_switch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            setup_record.record_setup("model", "a:1", data_dir=tmp, env={})
+            self.assertIsNone(setup_record.read_record(tmp))
+
+    def test_lines_read_back_oldest_first_and_bad_lines_are_skipped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            setup_record.record_setup("model", "a:1", data_dir=tmp, env=ON)
+            setup_record.record_setup("nonsense", "x", data_dir=tmp, env=ON)
+            with open(setup_record.record_path(tmp), "a", encoding="utf-8") as f:
+                f.write("not json\n")
+            setup_record.record_setup("config", "/c.json", backup="/c.json.bak", data_dir=tmp, env=ON)
+            got = setup_record.read_record(tmp)
+            self.assertEqual([(e["kind"], e["target"], e.get("backup")) for e in got],
+                             [("model", "a:1", None), ("config", "/c.json", "/c.json.bak")])
+
+
+class RecordNameTests(unittest.TestCase):
+    def test_uninstall_removes_the_file_the_recorder_writes(self):
+        self.assertEqual(uninstall.RECORD_FILE_NAMES, (setup_record.RECORD_NAME,))
+
+
+class PlanTests(unittest.TestCase):
+    HOME, REPO = "/h/user", "/h/user/source/repos/homeport"
+
+    def test_first_line_for_a_file_decides_restore_or_remove(self):
+        record = [{"kind": "config", "target": "/h/user/.pi/a.json"},
+                  {"kind": "config", "target": "/h/user/.pi/a.json", "backup": "/h/user/.pi/a.json.bak"},
+                  {"kind": "config", "target": "/h/user/.vs/b.json", "backup": "/h/user/.vs/b.json.bak"}]
+        p = extras.plan(record, home=self.HOME, project_dir=self.REPO)
+        self.assertEqual(p["restore"], [("/h/user/.vs/b.json", "/h/user/.vs/b.json.bak")])
+        self.assertEqual(p["remove"], ["/h/user/.pi/a.json", "/h/user/.pi/a.json.bak"])
+
+    def test_home_a_folder_holding_it_and_the_repo_are_never_removed(self):
+        record = [{"kind": "folder", "target": t} for t in ("/h/user", "/h", "/", self.REPO, "/h/user/.claude-local")]
+        p = extras.plan(record, home=self.HOME, project_dir=self.REPO)
+        self.assertEqual(p["folders"], ["/h/user/.claude-local"])
+
+    def test_without_a_record_only_ctx_copies_and_the_marked_copy_folder_go(self):
+        with tempfile.TemporaryDirectory() as home:
+            os.makedirs(os.path.join(home, ".claude-local"))
+            Path(home, ".claude-local", COPY_MARKER).write_text("x", encoding="utf-8")
+            p = extras.plan(None, home=home, project_dir=self.REPO,
+                            tags=["qwen2.5:14b", "qwen2.5:14b-ctx32k", "mine:latest"])
+            self.assertEqual(p["models"], ["qwen2.5:14b-ctx32k"])
+            self.assertEqual(p["folders"], [os.path.join(home, ".claude-local")])
+
+    def test_programs_uninstall_cannot_remove_get_their_exact_line(self):
+        p = extras.plan([{"kind": "app", "target": "python"}, {"kind": "app", "target": "ollama"}],
+                        home=self.HOME, project_dir=self.REPO)
+        text = "\n".join(extras.manual_lines(p))
+        self.assertIn("winget uninstall -e --id Python.Python.3.12", text)
+        self.assertNotIn("ollama", text)
+
+
+class RepoFolderTests(unittest.TestCase):
+    def test_clear_repo_keeps_a_workspace_with_the_users_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp, "homeport")
+            (root / "agl").mkdir(parents=True)
+            (root / "workspace").mkdir()
+            (root / "workspace" / ".gitkeep").write_text("", encoding="utf-8")
+            self.assertFalse(workspace_has_work(root))
+            (root / "workspace" / "mine.py").write_text("x", encoding="utf-8")
+            self.assertTrue(workspace_has_work(root))
+            self.assertEqual(clear_repo(str(root)), [])
+            self.assertEqual(sorted(os.listdir(root)), ["workspace"])
+
+    def test_clear_repo_removes_the_folder_when_the_workspace_is_empty(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp, "homeport")
+            (root / "workspace").mkdir(parents=True)
+            (root / "run.py").write_text("x", encoding="utf-8")
+            self.assertEqual(clear_repo(str(root)), [])
+            self.assertFalse(root.exists())
+
+
+class ResidueTests(unittest.TestCase):
+    """Setup, then uninstall: the fake home is exactly as it was before setup, and the repo folder is gone."""
+
+    def _setup(self, home, repo, data):
+        os.makedirs(os.path.join(home, ".vscode"))
+        Path(home, ".vscode", "settings.json").write_text('{"mine": 1}', encoding="utf-8")
+        before = snapshot(home)
+        record = lambda *a, **k: setup_record.record_setup(*a, data_dir=data, env=ON, **k)
+        # what setup does, each change recorded at the moment it is made
+        user_file = Path(home, ".vscode", "settings.json")
+        backup = Path(str(user_file) + ".bak-antigravity-local")
+        backup.write_text(user_file.read_text(encoding="utf-8"), encoding="utf-8")
+        user_file.write_text('{"mine": 1, "homeport": 1}', encoding="utf-8")
+        record("config", user_file, backup=backup)
+        new_file = Path(home, ".pi", "agent", "models.json")
+        new_file.parent.mkdir(parents=True)
+        new_file.write_text("{}", encoding="utf-8")
+        record("config", new_file)
+        record("folder", Path(home, ".pi"))
+        local = Path(home, ".claude-local")
+        record("folder", local)
+        local.mkdir()
+        (local / COPY_MARKER).write_text("x", encoding="utf-8")
+        record("model", "qwen2.5:14b")
+        record("model", "qwen2.5:14b-ctx16k")
+        record("npm", "opencode-ai")
+        record("app", "ollama")
+        for rel in ("venv/bin", "logs", "agl/__pycache__", "workspace"):
+            os.makedirs(os.path.join(repo, rel))
+        Path(repo, "workspace", ".gitkeep").write_text("", encoding="utf-8")
+        Path(repo, ".env").write_text("X=1", encoding="utf-8")
+        return before
+
+    def test_uninstall_leaves_no_residue(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = os.path.join(tmp, "home")
+            repo = os.path.join(home, "source", "repos", "homeport")
+            data = os.path.join(home, ".homeport")
+            os.makedirs(repo)
+            before = self._setup(home, repo, data)
+            for rel in ("source", os.path.join("source", "repos"), os.path.join("source", "repos", "homeport")):
+                del before[rel]
+            system = FakeSystem(data, models=["qwen2.5:14b", "qwen2.5:14b-ctx16k", "users:7b"], npm=["opencode-ai"])
+            lines = []
+            code = uninstall.run_uninstall(project_dir=repo, data_dir=data, yes=True, out=lines.append,
+                                           home=home, windows=False, system=system)
+            self.assertEqual(code, 0)
+            self.assertFalse(os.path.exists(repo), "\n".join(lines))
+            after = snapshot(home)
+            for rel in ("source", os.path.join("source", "repos")):
+                after.pop(rel, None)
+            self.assertEqual(after, before, "\n".join(lines))
+            self.assertEqual(system.models, {"users:7b"})
+            self.assertEqual(system.npm, set())
+            self.assertEqual(system.winget, ["Ollama.Ollama"])
+
+    def test_unpushed_work_keeps_the_repo_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = os.path.join(tmp, "home")
+            repo = os.path.join(home, "source", "repos", "homeport")
+            data = os.path.join(home, ".homeport")
+            os.makedirs(repo)
+            self._setup(home, repo, data)
+            lines = []
+            uninstall.run_uninstall(project_dir=repo, data_dir=data, yes=True, out=lines.append, home=home,
+                                    windows=False, system=FakeSystem(data, local_work=True))
+            self.assertTrue(os.path.isdir(os.path.join(repo, "workspace")))
+            self.assertIn("Kept: the repo folder", "\n".join(lines))
+
+    def test_windows_hands_the_repo_folder_to_the_cleaner(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = os.path.join(tmp, "home")
+            repo = os.path.join(home, "repo")
+            data = os.path.join(home, ".homeport")
+            os.makedirs(repo)
+            self._setup(home, repo, data)
+            calls = []
+            system = FakeSystem(data)
+            system.after_exit = lambda root, paths, clear_root=False: calls.append((root, clear_root))
+            uninstall.run_uninstall(project_dir=repo, data_dir=data, yes=True, out=lambda *_: None, home=home,
+                                    windows=True, system=system)
+            self.assertEqual(calls, [(repo, True)])
+            self.assertTrue(os.path.isdir(repo))  # the cleaner removes it after this process exits
+
+
+class CleanerClearRootTests(unittest.TestCase):
+    def test_the_cleaner_removes_the_repo_folder_with_the_flag(self):
+        from agl.platform import cleaner
+        with tempfile.TemporaryDirectory() as tmp:
+            root = os.path.join(tmp, "homeport")
+            os.makedirs(os.path.join(root, "venv"))
+            os.makedirs(os.path.join(root, "workspace"))
+            self.assertEqual(cleaner.main([root, "0", cleaner.CLEAR_ROOT, os.path.join(root, "venv")]), 0)
+            self.assertFalse(os.path.exists(root))
+
+    def test_after_exit_passes_the_flag_and_starts_above_the_repo(self):
+        from unittest import mock
+
+        from agl.platform import cleaner
+        with tempfile.TemporaryDirectory() as tmp:
+            root = os.path.join(tmp, "homeport")
+            with mock.patch.object(cleaner.subprocess, "Popen") as popen:
+                cleaner.after_exit(root, [], pid=7, clear_root=True)
+            argv, kwargs = popen.call_args[0][0], popen.call_args[1]
+            self.assertEqual(argv[-3:], [root, "7", cleaner.CLEAR_ROOT])
+            self.assertIn("-B", argv)
+            self.assertEqual(kwargs["cwd"], tmp)
+
+
+class OllamaInstallTests(unittest.TestCase):
+    def _ports(self, answer, setup_only=False, which=("winget",)):
+        from agl.app import server
+        calls, recorded = [], []
+        ports = types.SimpleNamespace(
+            IS_WIN=True, _SETUP_ONLY=setup_only, input_fn=lambda _p: answer,
+            shutil=types.SimpleNamespace(which=lambda name: name if name in which else None),
+            process=types.SimpleNamespace(call=lambda argv: calls.append(argv) or 0),
+            state=types.SimpleNamespace(record_setup=lambda *a, **k: recorded.append(a)),
+            os=types.SimpleNamespace(environ={}, path=os.path, pathsep=os.pathsep))
+        return server, ports, calls, recorded
+
+    def test_a_typed_y_installs_and_records_ollama(self):
+        server, ports, calls, recorded = self._ports("y")
+        server._install_ollama(ports, lambda *_: None)
+        self.assertEqual(calls, [server.OLLAMA_WINGET])
+        self.assertEqual(recorded, [("app", "ollama")])
+
+    def test_runs_that_cannot_ask_or_a_no_install_nothing(self):
+        for answer, setup_only in (("", False), ("y", True)):
+            server, ports, calls, recorded = self._ports(answer, setup_only)
+            self.assertIsNone(server._install_ollama(ports, lambda *_: None))
+            self.assertEqual((calls, recorded), ([], []))
+
+
+if __name__ == "__main__":
+    unittest.main()

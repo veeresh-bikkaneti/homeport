@@ -237,7 +237,9 @@ def start_ollama(context=None, popen=None, environ=None):
 
 def start_pull(tag, popen=None):
     """`ollama pull <tag>`, detached and windowless. A download can run for hours, so nothing waits for it."""
-    return _detached(popen or process.popen, ["ollama", "pull", tag]).pid
+    pid = _detached(popen or process.popen, ["ollama", "pull", tag]).pid
+    state.record_setup("model", tag)
+    return pid
 
 
 def disk_gb(env=None, usage=None):

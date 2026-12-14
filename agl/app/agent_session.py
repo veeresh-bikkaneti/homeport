@@ -246,7 +246,7 @@ def write_handoff(transcript, repo, now=None, git_run=None, out=None, *, is_trac
 
 
 def install_hook(repo, input_fn=None, out=None, *, hook_cmd, merge, read_text, atomic_text_write, copy2, mkdir,
-                 backup_suffix):
+                 backup_suffix, record=None):
     """Add the hooks to <repo>/.claude/settings.local.json only, after showing the diff and a typed y."""
     out = out or print
     input_fn = input_fn or input
@@ -278,5 +278,7 @@ def install_hook(repo, input_fn=None, out=None, *, hook_cmd, merge, read_text, a
     if before_text and not backup.exists():
         copy2(path, backup)
     atomic_text_write(path, after_text)
+    if record is not None:
+        record("config", path, backup=backup if before_text else None)
     out(f"Added. When a rate limit stops a session, or before a compaction, HANDOFF.md is written in {repo}.")
     return True

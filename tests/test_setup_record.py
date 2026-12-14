@@ -5,12 +5,13 @@ import os
 import tempfile
 import types
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from agl.app import uninstall, uninstall_extras as extras
 from agl.app.agent_claude import COPY_MARKER
 from agl.core.paths import clear_repo, remove_tree, workspace_has_work
-from agl.platform import setup_record
+from agl.platform import ollama, setup_record
 
 ON = {setup_record.SWITCH: "1"}
 
@@ -84,6 +85,42 @@ class RecordTests(unittest.TestCase):
                              [("model", "a:1", None), ("config", "/c.json", "/c.json.bak")])
 
 
+class StartRecordTests(unittest.TestCase):
+    def test_a_launcher_run_starts_an_empty_record_so_the_install_is_not_older(self):
+        with tempfile.TemporaryDirectory() as data:
+            setup_record.start_record(data, env=ON)
+            self.assertEqual(setup_record.read_record(data), [])
+
+    def test_without_the_switch_no_record_is_started(self):
+        with tempfile.TemporaryDirectory() as data:
+            setup_record.start_record(data, env={})
+            self.assertIsNone(setup_record.read_record(data))
+
+    def test_an_existing_record_keeps_its_lines(self):
+        with tempfile.TemporaryDirectory() as data:
+            setup_record.record_setup("model", "a-ctx16k", data_dir=data, env=ON)
+            setup_record.start_record(data, env=ON)
+            self.assertEqual([e["target"] for e in setup_record.read_record(data)], ["a-ctx16k"])
+
+
+class CopyRecordTests(unittest.TestCase):
+    """A -ctx copy the user already had is theirs: making it again must not put it in the record."""
+
+    def _copy(self, existing):
+        seen = []
+        run = lambda cmd, **k: types.SimpleNamespace(returncode=0, stdout="", stderr="")
+        show = lambda tag: {"template": "t"} if tag in existing else {}
+        with mock.patch("agl.platform.setup_record.record_setup", lambda *a, **k: seen.append(a)):
+            self.assertIsNone(ollama.create_copy("qwen2.5:14b", "qwen2.5:14b-ctx16k", 16384, run=run, show_fn=show))
+        return seen
+
+    def test_a_new_copy_is_recorded(self):
+        self.assertEqual(self._copy({"qwen2.5:14b"}), [("model", "qwen2.5:14b-ctx16k")])
+
+    def test_a_copy_that_was_already_there_is_not_recorded(self):
+        self.assertEqual(self._copy({"qwen2.5:14b", "qwen2.5:14b-ctx16k"}), [])
+
+
 class RecordNameTests(unittest.TestCase):
     def test_uninstall_removes_the_file_the_recorder_writes(self):
         self.assertEqual(uninstall.RECORD_FILE_NAMES, (setup_record.RECORD_NAME,))
@@ -113,14 +150,15 @@ class PlanTests(unittest.TestCase):
         p = extras.plan(record, home=self.HOME, project_dir=self.REPO)
         self.assertEqual(p["folders"], ["/h/user/.claude-local"])
 
-    def test_without_a_record_only_ctx_copies_and_the_marked_copy_folder_go(self):
+    def test_without_a_record_no_model_goes_and_ctx_copies_are_only_listed(self):
         with tempfile.TemporaryDirectory() as home:
             os.makedirs(os.path.join(home, ".claude-local"))
             Path(home, ".claude-local", COPY_MARKER).write_text("x", encoding="utf-8")
             p = extras.plan(None, home=home, project_dir=self.REPO,
                             tags=["qwen2.5:14b", "qwen2.5:14b-ctx32k", "mine:latest"])
-            self.assertEqual(p["models"], ["qwen2.5:14b-ctx32k"])
+            self.assertEqual(p["models"], [])
             self.assertEqual(p["folders"], [os.path.join(home, ".claude-local")])
+            self.assertIn("ollama rm qwen2.5:14b-ctx32k", "\n".join(extras.manual_lines(p)))
 
     def test_programs_uninstall_cannot_remove_get_their_exact_line(self):
         p = extras.plan([{"kind": "app", "target": "python"}, {"kind": "app", "target": "ollama"}],
@@ -207,6 +245,25 @@ class ResidueTests(unittest.TestCase):
             self.assertEqual(system.models, {"users:7b"})
             self.assertEqual(system.npm, set())
             self.assertEqual(system.winget, ["Ollama.Ollama"])
+
+    def test_a_pc_that_had_everything_keeps_its_models(self):
+        """Re-test 2026-12-14: setup added nothing outside the repo, and uninstall then went for a -ctx copy
+        the user made before Homeport. A started record that stays empty removes no model."""
+        for started in (True, False):
+            with self.subTest(started=started), tempfile.TemporaryDirectory() as tmp:
+                home = os.path.join(tmp, "home")
+                repo = os.path.join(home, "repo")
+                data = os.path.join(home, ".homeport")
+                os.makedirs(repo)
+                if started:
+                    setup_record.start_record(data, env=ON)
+                theirs = {"qwen2.5:14b", "qwen2.5:14b-ctx16k", "qwen2.5:14b-omb-32k"}
+                system = FakeSystem(data, models=theirs)
+                lines = []
+                code = uninstall.run_uninstall(project_dir=repo, data_dir=data, yes=True, out=lines.append,
+                                               home=home, windows=False, system=system)
+                self.assertEqual(code, 0)
+                self.assertEqual(system.models, theirs, "\n".join(lines))
 
     def test_unpushed_work_keeps_the_repo_folder(self):
         with tempfile.TemporaryDirectory() as tmp:

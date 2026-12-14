@@ -78,8 +78,9 @@ def plan(record, *, home, project_dir, tags=()):
         return _from_record(record, home, project_dir)
     folder = os.path.join(str(home), CLAUDE_LOCAL)
     legacy_folder = [folder] if os.path.isfile(os.path.join(folder, COPY_MARKER)) else []
-    return {"models": [t for t in tags if CTX_COPY.search(t)], "npm": [], "restore": [], "remove": [],
-            "folders": legacy_folder, "apps": []}
+    # No record: nothing shows which models this install made, so none is removed. -ctx copies are only listed.
+    return {"models": [], "npm": [], "restore": [], "remove": [], "folders": legacy_folder, "apps": [],
+            "listed_models": [t for t in tags if CTX_COPY.search(t)]}
 
 
 def preview_lines(p):
@@ -95,8 +96,10 @@ def preview_lines(p):
 
 
 def manual_lines(p):
-    """The lines for what this uninstall cannot remove itself (programs that run it)."""
-    return [f"  {name}: {MANUAL_APPS[name]}" for name in p["apps"] if name in MANUAL_APPS]
+    """The lines for what this uninstall cannot remove itself (programs that run it), and, for an install with
+    no record, the -ctx model copies that may be Homeport's: removing a model is the user's call then."""
+    lines = [f"  {name}: {MANUAL_APPS[name]}" for name in p["apps"] if name in MANUAL_APPS]
+    return lines + [f"  A context copy Homeport may have made: ollama rm {t}" for t in p.get("listed_models", [])]
 
 
 def apply(p, system, out):

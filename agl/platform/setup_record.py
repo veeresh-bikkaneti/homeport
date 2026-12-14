@@ -45,6 +45,20 @@ def record_setup(kind, target, *, backup=None, data_dir=None, env=None):
         pass
 
 
+def start_record(data_dir=None, env=None):
+    """Create an empty record at the start of a launcher's first run, so an install that adds nothing outside
+    the repo still has a record. Uninstall treats a missing record as an older install and removes less."""
+    if (os.environ if env is None else env).get(SWITCH) != "1":
+        return
+    path = record_path(data_dir)
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "a", encoding="utf-8"):
+            pass
+    except OSError:
+        pass
+
+
 def read_record(data_dir=None):
     """Every valid line, oldest first. None when there is no record file (an install made before it existed)."""
     path = record_path(data_dir)

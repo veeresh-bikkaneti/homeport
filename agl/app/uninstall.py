@@ -232,7 +232,7 @@ class _Extras:
     def manual(self, out, project_dir):
         if self.legacy:
             out("This install has no setup record (it is older than the record), so these may be left:")
-            for line in MANUAL_LINES[1:]:
+            for line in MANUAL_LINES[1:] + tuple(extras.manual_lines(self.plan)):
                 out(line)
             return
         lines = extras.manual_lines(self.plan)

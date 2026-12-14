@@ -2,7 +2,7 @@
 // Reads README.md, ZERO_TO_CODING.md and docs/coding-apps.md from the repo root. A missing file fails the build.
 // Writes site/docs/*.html (git-ignored). Vite then picks them up as extra inputs (see vite.config.js).
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
-import { resolve, dirname } from "node:path";
+import { resolve, dirname, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Marked } from "marked";
 
@@ -19,7 +19,7 @@ export const PAGES = [
   { src: "docs/coding-apps.md", out: "coding-apps.html", title: "Connect your coding app", blurb: "VS Code, Continue, terminal agents, Antigravity, Gemini CLI and your own code." },
 ];
 
-// Markdown file (as it appears in a link, without ./ or ../) -> the Pages page that replaces it.
+// Markdown file (path from the repo root) -> the Pages page that replaces it.
 const PAGE_OF = new Map([
   ["README.md", "index.html"],
   ["ZERO_TO_CODING.md", "zero-to-coding.html"],
@@ -49,18 +49,24 @@ export function slugger() {
   };
 }
 
-// Where a link in the markdown should go on the site.
-export function rewriteHref(href) {
-  // Diagrams are copied into the site (see copyDiagrams in vite.config.js), so they stay on Pages.
-  const diagram = (href || "").replace(`${REPO}/blob/main/`, "").replace(/^(\.\/)+/, "");
+// Where a link in the markdown should go on the site. `src` is the file the link sits in: a relative
+// link starts from that file's folder, the way GitHub reads it.
+export function rewriteHref(href, src = "README.md") {
+  if (!href) return href;
+  const own = href.replace(`${REPO}/blob/main/`, "");
+  const fromRepo = own !== href; // a full GitHub link to this repo already counts from the root
+  if (!fromRepo && /^([a-z][a-z0-9+.-]*:|\/\/|#)/i.test(href)) return href; // absolute URL, mailto, same-page anchor
+  const [raw, hash] = own.split("#");
+  const path = posix.join(fromRepo ? "" : posix.dirname(src), raw); // join also folds ./ and ../
+  const tail = hash ? `#${hash}` : "";
   // A bare folder has no page on Pages (its index 404s), so it goes to the folder on GitHub.
-  if (diagram.replace(/\/$/, "") === "docs/diagrams") return `${REPO}/tree/main/docs/diagrams`;
-  if (diagram.startsWith("docs/diagrams/")) return `../diagrams/${diagram.slice("docs/diagrams/".length)}`;
-  if (!href || /^([a-z][a-z0-9+.-]*:|\/\/|#)/i.test(href)) return href; // absolute URL, mailto, same-page anchor
-  const [path, hash] = href.replace(/^(\.\/)+/, "").split("#");
+  if (path.replace(/\/$/, "") === "docs/diagrams") return `${REPO}/tree/main/docs/diagrams`;
+  // Diagrams are copied into the site (see copyDiagrams in vite.config.js), so they stay on Pages.
+  if (path.startsWith("docs/diagrams/")) return `../diagrams/${path.slice("docs/diagrams/".length)}${tail}`;
+  if (fromRepo) return href;
   const page = PAGE_OF.get(path);
-  if (page) return page + (hash ? `#${hash}` : "");
-  return `${REPO}/blob/main/${path}${hash ? `#${hash}` : ""}`; // code, wiki and other repo files stay on GitHub
+  if (page) return page + tail;
+  return `${REPO}/blob/main/${path}${tail}`; // code, wiki and other repo files stay on GitHub
 }
 
 function rewriteSrc(src) {
@@ -68,7 +74,7 @@ function rewriteSrc(src) {
   return `${REPO}/raw/main/${src.replace(/^(\.\/)+/, "")}`;
 }
 
-export function render(markdown) {
+export function render(markdown, src = "README.md") {
   const slug = slugger();
   const toc = [];
   const marked = new Marked({
@@ -81,7 +87,7 @@ export function render(markdown) {
       },
       link({ href, title, tokens }) {
         const t = title ? ` title="${escapeHtml(title)}"` : "";
-        return `<a href="${escapeHtml(rewriteHref(href))}"${t}>${this.parser.parseInline(tokens)}</a>`;
+        return `<a href="${escapeHtml(rewriteHref(href, src))}"${t}>${this.parser.parseInline(tokens)}</a>`;
       },
       image({ href, title, text }) {
         const t = title ? ` title="${escapeHtml(title)}"` : "";
@@ -159,7 +165,7 @@ export function build() {
   for (const page of PAGES) {
     const file = resolve(root, page.src);
     if (!existsSync(file)) throw new Error(`${page.src} not found; run the build from the repo checkout`);
-    writeFileSync(resolve(outDir, page.out), template(page, render(readFileSync(file, "utf8"))));
+    writeFileSync(resolve(outDir, page.out), template(page, render(readFileSync(file, "utf8"), page.src)));
   }
   console.log(`docs: rendered ${PAGES.length} pages into site/docs`);
 }

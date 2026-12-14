@@ -26,6 +26,14 @@
 .docs-page, .docs-page .toc, .docs-page pre, .docs-page .tablewrap { scrollbar-color: var(--soft) var(--sheet); }
 html:has(.docs-page) { scrollbar-color: var(--soft) var(--sheet); }
 @media (max-width: 52rem) {
-  .doc-wrap { grid-template-columns: minmax(0, 1fr); gap: 1rem; padding-top: 8.5rem; } /* the bar is two rows tall on a phone */
+  .doc-wrap { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
   .toc { position: static; max-height: none; }
+}
+/* styles.css hides every nav here because the home page swaps in a Menu button. The guides have no
+   button, so their links stay and slide sideways on a second row instead. */
+@media (max-width: 900px) {
+  .docs-page .bar nav { display: flex; width: 100%; margin-left: 0; overflow-x: auto; white-space: nowrap; }
+  .docs-page .bar nav a { flex: none; }
+  .docs-page .doc-wrap { padding-top: 1.5rem; } /* the bar is sticky, so it already takes its own room */
+  .docs-page .doc :is(h1, h2, h3, h4) { scroll-margin-top: 5.5rem; } /* a tapped heading lands below the two rows */
 }

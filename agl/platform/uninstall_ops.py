@@ -57,8 +57,9 @@ def npm_uninstall(pkg):
 
 def winget_uninstall(package_id):
     exe = shutil.which("winget")
-    return bool(exe) and _ok([exe, "uninstall", "-e", "--id", package_id, "--silent",
-                              "--disable-interactivity"])
+    # --source winget: a failing Microsoft Store source makes winget stop and ask which source to use.
+    return bool(exe) and _ok([exe, "uninstall", "-e", "--id", package_id, "--silent", "--source", "winget",
+                              "--accept-source-agreements", "--disable-interactivity"])
 
 
 def restore_config(target, backup):

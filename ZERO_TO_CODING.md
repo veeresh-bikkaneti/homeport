@@ -108,7 +108,7 @@ Install three things: Python, git and Ollama. Most of the waiting is downloads.
    python --version
    git --version
    ```
-   You should see Python 3.11, 3.12 or 3.13, and a git version. If Python is missing, install 3.12 from [python.org](https://www.python.org) or run `winget install Python.Python.3.12`.
+   You should see Python 3.11, 3.12 or 3.13, and a git version. If Python is missing, install 3.12 from [python.org](https://www.python.org) or run `winget install -e --id Python.Python.3.12 --source winget`.
 2. Download Ollama from [ollama.com/download](https://ollama.com/download) and install it.
 3. Start it. On Windows it runs from the system tray on its own. Otherwise run `ollama serve` in a terminal and leave that window open.
 4. Check that it answers:

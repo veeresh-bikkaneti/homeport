@@ -497,7 +497,7 @@ body.motion-off .blockcursor,body.motion-off .bulb,body.motion-off .bob-anim,bod
             <div class="ide-hello"><span id="ideHello"></span><span class="blockcursor" aria-hidden="true"></span></div>
             <p class="ide-note">The payoff: everything Muse collected on the run — the three installs, the CLI, the environment, the server, Homeport, the model, its window, the Agent, the file, your editor — is in the pocket and loaded here, ready. This is what the whole level was for.</p>
             <p class="ide-note"><strong>Watch it work:</strong> after step 2, <code>python run.py</code> also starts Homeport, a live page that shows your model at work. <code>--no-monitor</code> skips it and <code>--monitor</code> shows it in the terminal. <a href="../docs/homeport.html" target="_blank" rel="noopener">Homeport guide</a></p>
-            <p class="ide-note"><strong>Use your model in a coding app:</strong> <code>python run.py --agent &lt;app&gt;</code> (pi, opencode, codex or claude), or Ollama's own <code>ollama launch &lt;app&gt; --model &lt;your model&gt;</code>. Your pick stays saved as <code>LOCAL_LLM_MODEL</code> in <code>.env</code>. VS Code uses the Ollama extension, Antigravity has no documented local-model setting (use its terminal), and Gemini CLI needs a LiteLLM proxy. <a href="../#coding-apps">Steps on the guide page</a>, or the <a href="../docs/coding-apps.html" target="_blank" rel="noopener">doc on GitHub</a></p>
+            <p class="ide-note"><strong>Use your model in a coding app:</strong> <code>python run.py --agent &lt;app&gt;</code> (pi, opencode, codex or claude), or Ollama's own <code>ollama launch &lt;app&gt; --model &lt;your model&gt;</code>. Your pick stays saved as <code>LOCAL_LLM_MODEL</code> in <code>.env</code>. VS Code uses the Ollama extension, Antigravity has no documented local-model setting (use its terminal), and Gemini CLI needs a LiteLLM proxy. <a href="../#coding-apps">Steps on the guide page</a>, or the <a href="../docs/coding-apps.html" target="_blank" rel="noopener">coding apps guide</a></p>
           </div>
         </div>
         <!-- GAME SCREENS: title (with the first-play tutorial), pause, settings, results -->
@@ -1249,10 +1249,16 @@ btnPrev.addEventListener('click',function(){ stopPlay(); goStep(-1); });
 btnNext.addEventListener('click',function(){ stopPlay(); goStep(1); });
 btnReplay.addEventListener('click',function(){ stopPlay(); replayLeg(cur); });
 document.getElementById('pressNext').addEventListener('click',function(){ stopPlay(); goStep(1); });
-document.getElementById('stage').addEventListener('keydown',function(e){
+/* arrows are listened for on the whole page: closing the title screen or clicking a button leaves
+   focus outside the stage, and "press → to continue" must still work there. Letter keys stay on
+   the stage, so typing one elsewhere never does something surprising. */
+document.addEventListener('keydown',function(e){
+  if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('.gscreen.open'))return;
   if(e.key==='ArrowRight'){ stopPlay(); goStep(1); }
   else if(e.key==='ArrowLeft'){ stopPlay(); goStep(-1); }
-  else if((e.key===' '||e.key==='Spacebar')&&e.target===document.getElementById('stage')){ e.preventDefault(); stopPlay(); goStep(1); }
+});
+document.getElementById('stage').addEventListener('keydown',function(e){
+  if((e.key===' '||e.key==='Spacebar')&&e.target===document.getElementById('stage')){ e.preventDefault(); stopPlay(); goStep(1); }
   else if(e.key==='r'||e.key==='R'){ stopPlay(); replayLeg(cur); }
   else if(e.key==='p'||e.key==='P'){ togglePauseScreen(); }
   else if(e.key==='Escape'){ if(pauseScreen.classList.contains('open')||settingsScreen.classList.contains('open')){ closeScreens(); } else { togglePauseScreen(); } }
@@ -1276,7 +1282,7 @@ window.addEventListener('pagehide',function(){ try{ if(playing)stopPlay(); }catc
 var booted=false, encounterArmed=false;
 var SOUND_ON=true, SPEED_FAST=false, FX_ON=true;
 var runStart=Date.now(), replaysUsed=0;
-var ENEMY_X=[88,0,88,94,90,88,92,98];
+var ENEMY_X=[88,0,88,94,90,88,92,98,92,98];
 var packetEl=document.createElement('div');
 packetEl.className='packet'; packetEl.setAttribute('aria-hidden','true');
 document.getElementById('mavatar').appendChild(packetEl);

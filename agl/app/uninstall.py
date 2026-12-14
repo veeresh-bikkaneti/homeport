@@ -21,10 +21,12 @@ STATE_NAMES = ("venv", ".env", "logs", ".claim_cache.sqlite", ".antigravity_upgr
 DATA_FILE_NAMES = ("ledger.jsonl", "homeport-requests.jsonl", "homeport.json")
 # The setup record (agl/platform/setup_record.py). Read before anything is removed, then removed with the rest.
 RECORD_FILE_NAMES = ("setup-record.jsonl",)
+# Homeport's background-start files in the data folder (agl/platform/homeport_life.py STATE_NAME, logs/).
+LIFE_FILE_NAMES = ("homeport-state.json",)
 # The two folders userdata.data_dir() picks by default under home. Only these get the folder cleanup.
 DEFAULT_FOLDER_NAMES = (".homeport", ".antigravity-local")
 # Folders Homeport writes inside its data folder. A custom HOMEPORT_HOME keeps them.
-DATA_SUBFOLDER_NAMES = ("personas", "cache")
+DATA_SUBFOLDER_NAMES = ("personas", "cache", "logs")
 
 MANUAL_LINES = (
     "When you are ready, these last bits are yours to remove by hand:",
@@ -81,7 +83,7 @@ def _holds_only_homeport_files(folder):
     """True when nothing else lives in the folder. A folder that does not exist has nothing to lose; one
     that exists but cannot be listed is treated as holding other files."""
     try:
-        return set(os.listdir(folder)) <= set(DATA_FILE_NAMES + RECORD_FILE_NAMES)
+        return set(os.listdir(folder)) <= set(DATA_FILE_NAMES + RECORD_FILE_NAMES + LIFE_FILE_NAMES)
     except (FileNotFoundError, NotADirectoryError):
         return True
     except OSError:
@@ -117,7 +119,7 @@ def uninstall_targets(project_dir, data_dir=None, home=None):
         if mode == "whole":
             targets.append(data)
         elif mode == "files":
-            targets.extend(os.path.join(data, name) for name in DATA_FILE_NAMES + RECORD_FILE_NAMES)
+            targets.extend(os.path.join(data, name) for name in DATA_FILE_NAMES + RECORD_FILE_NAMES + LIFE_FILE_NAMES)
             if is_default_data_folder(data, home):
                 targets.extend(os.path.join(data, name) for name in DATA_SUBFOLDER_NAMES)
     return targets

@@ -89,6 +89,14 @@ class RecordNameTests(unittest.TestCase):
         self.assertEqual(uninstall.RECORD_FILE_NAMES, (setup_record.RECORD_NAME,))
 
 
+class LifeFileNameTests(unittest.TestCase):
+    def test_uninstall_removes_the_background_start_files(self):
+        from agl.platform import homeport_life
+        self.assertEqual(uninstall.LIFE_FILE_NAMES, (homeport_life.STATE_NAME,))
+        self.assertIn("logs", uninstall.DATA_SUBFOLDER_NAMES)
+        self.assertEqual(homeport_life.start_log_path(env={"HOMEPORT_HOME": "/d"}).parent.name, "logs")
+
+
 class PlanTests(unittest.TestCase):
     HOME, REPO = "/h/user", "/h/user/source/repos/homeport"
 

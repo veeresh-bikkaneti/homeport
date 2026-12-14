@@ -406,3 +406,62 @@ class RepoLeftoverLineTests(unittest.TestCase):
         lines = []
         uninstall._hand_off(lambda *a, **k: None, r"C:\Users\u\source\repos\homeport", [], lines.append, True)
         self.assertIn(r'rmdir /s /q "C:\Users\u\source\repos\homeport"', "\n".join(lines))
+
+
+class UninstallStopTests(unittest.TestCase):
+    """Re-run 2026-12-14 (d4ac651): pressing y made workspace\\.agl\\memory\\index.sqlite. The uninstall's stop let
+    Homeport save its memory index on the way out. `stop uninstall` stops without saving."""
+
+    def test_the_command_runs_the_uninstall_stop(self):
+        from agl.core import homeport_commands as commands
+        decision = commands.decide("stop", "uninstall", {"state": "READY"})
+        self.assertEqual((decision["run"], decision["arg"]), ("stop", "uninstall"))
+
+    def test_the_uninstall_stop_cuts_and_skips_the_save(self):
+        from agl.app import homeport_actions
+        done = []
+        ports = types.SimpleNamespace(cut_now=lambda: done.append("cut"), skip_save=lambda: done.append("skip"),
+                                      request_stop=lambda: done.append("stop"))
+        homeport_actions._stop("uninstall", ports, {})
+        self.assertEqual(done, ["cut", "skip", "stop"])
+
+    def test_a_skipped_save_writes_no_index(self):
+        from agl.app import homeport_facts, homeport_serve
+        control = homeport_facts.Control(project="C:/p")
+        control.no_save = True
+        host = types.SimpleNamespace(life=types.SimpleNamespace(
+            SAVE_TIMEOUT_S=60, index_memory=lambda *a, **k: self.fail("the index was saved")))
+        homeport_serve._save_index(host, control)
+
+    def test_uninstall_asks_for_the_uninstall_stop(self):
+        from agl.platform import homeport_life
+        lines = []
+        with mock.patch.object(homeport_life, "read_state", return_value={"pid": 42}), \
+                mock.patch.object(homeport_life, "request_stop", side_effect=lambda saved, line="stop": lines.append(line) or True), \
+                mock.patch.object(homeport_life, "pid_alive", return_value=False):
+            homeport_life.stop_running(sleep=lambda s: None, clock=lambda: 0)
+        self.assertEqual(lines, ["stop uninstall"])
+
+
+class WorkspaceIndexTests(unittest.TestCase):
+    def test_an_index_alone_is_not_the_users_work_and_goes_with_the_repo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = os.path.join(tmp, "homeport")
+            index = Path(repo, "workspace", ".agl", "memory", "index.sqlite")
+            index.parent.mkdir(parents=True)
+            index.write_text("x", encoding="utf-8")
+            Path(repo, "workspace", ".gitkeep").write_text("", encoding="utf-8")
+            self.assertFalse(workspace_has_work(repo))
+            self.assertEqual(clear_repo(repo), [])
+            self.assertFalse(os.path.exists(repo))
+
+    def test_with_user_files_the_workspace_stays_and_only_the_index_goes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = os.path.join(tmp, "homeport")
+            index = Path(repo, "workspace", ".agl", "memory", "index.sqlite")
+            index.parent.mkdir(parents=True)
+            index.write_text("x", encoding="utf-8")
+            Path(repo, "workspace", "hello.py").write_text("print('hi')", encoding="utf-8")
+            self.assertEqual(clear_repo(repo), [])
+            self.assertTrue(os.path.isfile(os.path.join(repo, "workspace", "hello.py")))
+            self.assertFalse(os.path.exists(os.path.join(repo, "workspace", ".agl", "memory")))

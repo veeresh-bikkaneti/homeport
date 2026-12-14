@@ -59,6 +59,11 @@ def _restart(arg, ports, facts):
 
 
 def _stop(arg, ports, facts):
+    if arg == "uninstall":  # the uninstall removes the project's files, so nothing is written for it now
+        ports.cut_now()
+        getattr(ports, "skip_save", lambda: None)()
+        ports.request_stop()
+        return {"msg": "Stopping for uninstall. Nothing is saved, then Homeport closes and frees its ports."}
     if arg == "now":
         ports.cut_now()
     ports.request_stop()

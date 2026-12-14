@@ -684,7 +684,7 @@ var PROPS=[
  /* 3 the model menu: Enter keeps the installed pick; the crate is a download, so it waits for y.
     Drawn to the right of the hoop, where other stations keep their guard: Muse stands in the hoop,
     and a menu centred there sat behind Muse and could not be read (phone re-test, 2026-12-14). */
- '<g transform="translate(150 0)"><g class="destruct"><g class="cratebody"><rect x="-84" y="150" width="168" height="52" rx="5" fill="#101010" stroke="#ffa11f" stroke-width="2.2"/><rect x="-80" y="156" width="160" height="14" rx="2" fill="#2a1e06"/><text x="-76" y="166" font-size="9" fill="#ffa11f" font-family="monospace">&gt; installed pick</text><text x="76" y="166" text-anchor="end" font-size="8" fill="#7fe0b2" font-family="monospace">Enter keeps</text><text x="-76" y="181" font-size="9" fill="#e8e8e2" font-family="monospace">  other installed</text><text x="76" y="181" text-anchor="end" font-size="8" fill="#8f8f89" font-family="monospace">on disk</text><text x="-76" y="195" font-size="9" fill="#e8e8e2" font-family="monospace">  a download</text><text x="76" y="195" text-anchor="end" font-size="8" fill="#8f8f89" font-family="monospace">asks y</text></g><path class="crack crack1" d="M-30 152 l10 16 l-8 12 l12 14" fill="none" stroke="#ffb84d" stroke-width="2.2"/><path class="crack crack2" d="M28 200 l-8 -18 l10 -12 l-6 -16" fill="none" stroke="#ffb84d" stroke-width="2.2"/></g><g class="rubble"><rect x="-96" y="226" width="22" height="9" fill="#241a08" stroke="#7a5410"/><rect x="76" y="227" width="20" height="8" fill="#241a08" stroke="#7a5410"/></g></g>',
+ '<g class="m6" transform="translate(150 0)"><g class="destruct"><g class="cratebody"><rect x="-84" y="150" width="168" height="52" rx="5" fill="#101010" stroke="#ffa11f" stroke-width="2.2"/><rect x="-80" y="156" width="160" height="14" rx="2" fill="#2a1e06"/><text x="-76" y="166" font-size="9" fill="#ffa11f" font-family="monospace">&gt; installed pick</text><text x="76" y="166" text-anchor="end" font-size="8" fill="#7fe0b2" font-family="monospace">Enter keeps</text><text x="-76" y="181" font-size="9" fill="#e8e8e2" font-family="monospace">  other installed</text><text x="76" y="181" text-anchor="end" font-size="8" fill="#8f8f89" font-family="monospace">on disk</text><text x="-76" y="195" font-size="9" fill="#e8e8e2" font-family="monospace">  a download</text><text x="76" y="195" text-anchor="end" font-size="8" fill="#8f8f89" font-family="monospace">asks y</text></g><path class="crack crack1" d="M-30 152 l10 16 l-8 12 l12 14" fill="none" stroke="#ffb84d" stroke-width="2.2"/><path class="crack crack2" d="M28 200 l-8 -18 l10 -12 l-6 -16" fill="none" stroke="#ffb84d" stroke-width="2.2"/></g><g class="rubble"><rect x="-96" y="226" width="22" height="9" fill="#241a08" stroke="#7a5410"/><rect x="76" y="227" width="20" height="8" fill="#241a08" stroke="#7a5410"/></g></g>',
  /* 4 serve: the mast + signal */
  '<line x1="58" y1="238" x2="58" y2="128" stroke="#4c4c44" stroke-width="4"/><line x1="38" y1="238" x2="58" y2="206" stroke="#4c4c44" stroke-width="3"/><line x1="78" y1="238" x2="58" y2="206" stroke="#4c4c44" stroke-width="3"/>'+
  '<g class="waves" fill="none" stroke="#ffa11f" stroke-width="2.4"><path d="M44 116 a20 20 0 0 1 28 0"/><path d="M34 104 a34 34 0 0 1 48 0"/><circle cx="58" cy="126" r="4" fill="#ffa11f" stroke="none"/></g>'+
@@ -1278,7 +1278,15 @@ toggleMotion=function(){
   refreshSetLabels();
   if(MOTION_OFF){ stopPlay(); povFrame.classList.remove('typing'); elTyped.textContent=HOPS[cur].arrow; elCmdTyped.textContent=HOPS[cur].cmd; elCmdResult.textContent=HOPS[cur].result; }
 };
-window.addEventListener('resize',function(){ setCam(camFor(hx(avatarAt)),false); });
+/* Station 6's menu sits right of the hoop. A phone screen is about 300 px of world, too narrow for Muse's
+   hoop and the full menu side by side (re-run 2026-12-14: "Enter keep", "on di" cut off at 390 px), so
+   under 560 px the menu is drawn at 78% and closer to the hoop. */
+function fitStation6(){
+  var m=document.querySelector('#hoop5 .m6');
+  if(m) m.setAttribute('transform', viewport.clientWidth<560 ? 'translate(118 33) scale(.78)' : 'translate(150 0)');
+}
+fitStation6();
+window.addEventListener('resize',function(){ fitStation6(); setCam(camFor(hx(avatarAt)),false); });
 /* leaving the tab by any route (bar, pause exit, browser back, close) saves
    the checkpoint first — the run is paused, never silently destroyed. */
 window.addEventListener('pagehide',function(){ try{ if(playing)stopPlay(); }catch(e){} saveCheckpoint(); });

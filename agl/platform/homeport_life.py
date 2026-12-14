@@ -327,7 +327,7 @@ def stop_running(wait_seconds=10, sleep=None, clock=None):
     try:
         saved = read_state()
         pid = saved.get("pid") if saved else None
-        if saved and not request_stop(saved) and pid and pid_alive(pid):
+        if saved and not request_stop(saved, line="stop uninstall") and pid and pid_alive(pid):
             stop_pid(pid)
         deadline = clock() + wait_seconds
         while pid and pid_alive(pid) and clock() < deadline:

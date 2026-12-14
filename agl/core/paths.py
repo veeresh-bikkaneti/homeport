@@ -68,12 +68,26 @@ def _remove_file(path):
         os.remove(path)
 
 
-def workspace_has_work(root):
-    """True when <root>/workspace holds anything besides the .gitkeep the repo ships."""
+INDEX_PARTS = ("workspace", ".agl", "memory")  # Homeport's memory index of the workspace: rebuilt, never the user's
+
+
+def _only_index(agl_dir):
     try:
-        return any(name != ".gitkeep" for name in os.listdir(os.path.join(str(root), "workspace")))
+        return all(name == "memory" for name in os.listdir(agl_dir))
     except OSError:
         return False
+
+
+def workspace_has_work(root):
+    """True when <root>/workspace holds anything besides the .gitkeep the repo ships and Homeport's own memory
+    index (.agl/memory)."""
+    folder = os.path.join(str(root), "workspace")
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return False
+    return any(name != ".gitkeep" and not (name == ".agl" and _only_index(os.path.join(folder, name)))
+               for name in names)
 
 
 def clear_repo(root):
@@ -82,6 +96,11 @@ def clear_repo(root):
     there (a kept workspace is not in it), so an empty list means done."""
     root = os.path.abspath(str(root))
     keep = "workspace" if workspace_has_work(root) else None
+    if keep:  # the user's files stay; Homeport's index of them goes
+        try:
+            remove_tree(os.path.join(root, *INDEX_PARTS))
+        except OSError:
+            pass
     try:
         names = os.listdir(root)
     except OSError:

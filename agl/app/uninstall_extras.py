@@ -37,7 +37,8 @@ def _safe_place(path, home, project_dir):
     text = os.path.abspath(str(path))
     if len(text.replace("\\", "/").rstrip("/").split("/")) < 3:
         return False
-    return not (is_under(home, text) or is_under(str(project_dir), text))
+    home, repo = os.path.abspath(str(home)), os.path.abspath(str(project_dir))
+    return not (is_under(home, text) or is_under(repo, text))
 
 
 def _configs(record, home, project_dir):

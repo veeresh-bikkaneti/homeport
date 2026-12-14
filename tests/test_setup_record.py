@@ -465,3 +465,68 @@ class WorkspaceIndexTests(unittest.TestCase):
             self.assertEqual(clear_repo(repo), [])
             self.assertTrue(os.path.isfile(os.path.join(repo, "workspace", "hello.py")))
             self.assertFalse(os.path.exists(os.path.join(repo, "workspace", ".agl", "memory")))
+
+
+def _demo_repo(tmp, page="<html>dark</html>"):
+    repo = os.path.join(tmp, "homeport")
+    ws = Path(repo, "workspace")
+    ws.mkdir(parents=True)
+    Path(ws, ".gitkeep").write_text("", encoding="utf-8")
+    Path(ws, "index.html").write_text(page, encoding="utf-8")
+    return repo, ws
+
+
+class DemoPageTests(unittest.TestCase):
+    """Re-run 3 2026-12-14 (9eca900): the clone stayed, holding only the setup demo's workspace/index.html, and
+    the closing line's rmdir /s /q would have deleted a kept workspace."""
+
+    def test_an_unchanged_demo_page_goes_with_the_repo(self):
+        from agl.core.paths import mark_demo_page
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, ws = _demo_repo(tmp)
+            mark_demo_page(str(ws))
+            self.assertFalse(workspace_has_work(repo))
+            self.assertEqual(clear_repo(repo), [])
+            self.assertFalse(os.path.exists(repo))
+
+    def test_a_changed_demo_page_stays_and_the_mark_goes(self):
+        from agl.core.paths import mark_demo_page
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, ws = _demo_repo(tmp)
+            mark_demo_page(str(ws))
+            Path(ws, "index.html").write_text("<html>mine now</html>", encoding="utf-8")
+            self.assertTrue(workspace_has_work(repo))
+            self.assertEqual(clear_repo(repo), [])
+            self.assertEqual(Path(ws, "index.html").read_text(encoding="utf-8"), "<html>mine now</html>")
+            self.assertFalse(os.path.exists(os.path.join(str(ws), ".agl")))
+
+    def test_a_page_with_no_mark_is_the_users(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, ws = _demo_repo(tmp)
+            self.assertTrue(workspace_has_work(repo))
+            clear_repo(repo)
+            self.assertTrue(os.path.isfile(os.path.join(str(ws), "index.html")))
+
+    def test_beside_user_files_the_unchanged_page_still_goes(self):
+        from agl.core.paths import mark_demo_page
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, ws = _demo_repo(tmp)
+            mark_demo_page(str(ws))
+            Path(ws, "app.py").write_text("print('hi')", encoding="utf-8")
+            self.assertEqual(clear_repo(repo), [])
+            self.assertEqual(sorted(os.listdir(str(ws))), [".gitkeep", "app.py"])
+
+    def test_no_page_means_no_mark(self):
+        from agl.core.paths import mark_demo_page
+        with tempfile.TemporaryDirectory() as tmp:
+            mark_demo_page(tmp)
+            self.assertEqual(os.listdir(tmp), [])
+
+    def test_with_a_kept_workspace_the_hand_off_prints_no_rmdir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, ws = _demo_repo(tmp)
+            lines = []
+            uninstall._hand_off(lambda *a, **k: None, repo, [], lines.append, True)
+            text = "\n".join(lines)
+            self.assertNotIn("rmdir /s /q", text)
+            self.assertIn("keep workspace", text)

@@ -9,6 +9,7 @@ has here.
 is_link and remove_tree are the one place that deletes a tree without following links. They do
 read the disk. They live here, not in app or platform, so every layer shares the same no-follow rule.
 """
+import hashlib
 import os
 import stat
 
@@ -69,25 +70,80 @@ def _remove_file(path):
 
 
 INDEX_PARTS = ("workspace", ".agl", "memory")  # Homeport's memory index of the workspace: rebuilt, never the user's
+DEMO_PAGE = "index.html"  # the setup demo writes workspace/index.html
+DEMO_MARK = "demo-page.sha256"  # in workspace/.agl: the demo page's hash, so an unchanged page counts as Homeport's
+HOMEPORT_AGL = ("memory", DEMO_MARK)
+
+
+def _sha256(path):
+    try:
+        with open(path, "rb") as f:
+            return hashlib.sha256(f.read()).hexdigest()
+    except OSError:
+        return None
+
+
+def mark_demo_page(workspace_dir):
+    """Note the hash of the demo page the setup demo just wrote. Uninstall removes that page only while it still
+    has this hash, so a page the user changed stays. Never raises."""
+    digest = _sha256(os.path.join(str(workspace_dir), DEMO_PAGE))
+    if not digest:
+        return
+    folder = os.path.join(str(workspace_dir), ".agl")
+    try:
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, DEMO_MARK), "w", encoding="utf-8") as f:
+            f.write(digest)
+    except OSError:
+        pass
+
+
+def demo_page_unchanged(root):
+    """True when <root>/workspace/index.html is the page the setup demo wrote, byte for byte."""
+    folder = os.path.join(str(root), "workspace")
+    try:
+        with open(os.path.join(folder, ".agl", DEMO_MARK), encoding="utf-8") as f:
+            mark = f.read().strip()
+    except OSError:
+        return False
+    return bool(mark) and _sha256(os.path.join(folder, DEMO_PAGE)) == mark
 
 
 def _only_index(agl_dir):
     try:
-        return all(name == "memory" for name in os.listdir(agl_dir))
+        return all(name in HOMEPORT_AGL for name in os.listdir(agl_dir))
     except OSError:
         return False
 
 
 def workspace_has_work(root):
-    """True when <root>/workspace holds anything besides the .gitkeep the repo ships and Homeport's own memory
-    index (.agl/memory)."""
+    """True when <root>/workspace holds anything besides the .gitkeep the repo ships, Homeport's own memory index
+    (.agl/memory) and the setup demo's page while it is unchanged."""
     folder = os.path.join(str(root), "workspace")
     try:
         names = os.listdir(folder)
     except OSError:
         return False
+    demo = demo_page_unchanged(root)
     return any(name != ".gitkeep" and not (name == ".agl" and _only_index(os.path.join(folder, name)))
-               for name in names)
+               and not (name == DEMO_PAGE and demo) for name in names)
+
+
+def _clear_homeport_files(root):
+    """In a workspace that stays: remove Homeport's index, the unchanged demo page and its mark."""
+    folder = os.path.join(root, "workspace")
+    doomed = [os.path.join(root, *INDEX_PARTS), os.path.join(folder, ".agl", DEMO_MARK)]
+    if demo_page_unchanged(root):
+        doomed.insert(0, os.path.join(folder, DEMO_PAGE))
+    for path in doomed:
+        try:
+            remove_tree(path)
+        except OSError:
+            pass
+    try:
+        os.rmdir(os.path.join(folder, ".agl"))  # only when empty
+    except OSError:
+        pass
 
 
 def clear_repo(root):
@@ -96,11 +152,8 @@ def clear_repo(root):
     there (a kept workspace is not in it), so an empty list means done."""
     root = os.path.abspath(str(root))
     keep = "workspace" if workspace_has_work(root) else None
-    if keep:  # the user's files stay; Homeport's index of them goes
-        try:
-            remove_tree(os.path.join(root, *INDEX_PARTS))
-        except OSError:
-            pass
+    if keep:  # the user's files stay; Homeport's index, demo page and mark go
+        _clear_homeport_files(root)
     try:
         names = os.listdir(root)
     except OSError:

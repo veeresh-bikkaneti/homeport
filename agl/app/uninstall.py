@@ -13,7 +13,7 @@ import re
 import sys
 
 from agl.app import uninstall_extras as extras
-from agl.core.paths import clear_repo, is_link, is_under, remove_tree
+from agl.core.paths import clear_repo, is_link, is_under, remove_tree, workspace_has_work
 
 STATE_NAMES = ("venv", ".env", "logs", ".claim_cache.sqlite", ".antigravity_upgrade_state.json")
 # The names the platform writers use in the data folder. app cannot import platform, so a test
@@ -179,7 +179,11 @@ def _hand_off(after_exit, project_dir, later, out, clear_root=False):
     if clear_root:
         out("The repo folder goes with them. If an empty folder is left (a terminal was still inside it),")
         out("leave that folder in the terminal (cd ..) and remove it: rmdir <folder name>")
-        out(f'If more than an empty folder is still there after a minute, remove it by hand: rmdir /s /q "{project_dir}"')
+        if workspace_has_work(project_dir):  # never print a command that would delete the kept workspace
+            out(f"Your workspace folder stays, so {project_dir} stays around it. If anything besides workspace")
+            out("is still in that folder after a minute, remove those items by hand and keep workspace.")
+        else:
+            out(f'If more than an empty folder is still there after a minute, remove it by hand: rmdir /s /q "{project_dir}"')
     return []
 
 
@@ -196,7 +200,8 @@ def _preview(out, project_dir, data_dir, targets, home, later=()):
     elif data_dir and _data_mode(project_dir, str(data_dir)) == "files":
         out(f"  Kept: the data folder {data_dir} (a custom HOMEPORT_HOME: only its known files go, "
             "and its personas and cache folders stay)")
-    out(f"  Kept, always: {os.path.join(str(project_dir), 'workspace')} (your project files stay put)")
+    out(f"  Kept, always: {os.path.join(str(project_dir), 'workspace')} (your project files stay put;"
+        " the setup demo's index.html goes if you have not changed it)")
 
 
 def _confirmed(input_fn, out):
@@ -274,7 +279,8 @@ def _report(out, targets, later, stuck, more, project_dir):
         for path in leftovers:
             out(f"  {path}")
     else:
-        out("Homeport's own files are gone. Your workspace/ folder was kept.")
+        gone = more is not None and more.clear_repo and not workspace_has_work(project_dir)
+        out("Homeport's own files are gone." + ("" if gone else " Your workspace/ folder was kept."))
     if more is None:
         for line in MANUAL_LINES:
             out(line)

@@ -14,7 +14,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from agl.core import relay_trim, requests
-from agl.platform import http
+from agl.platform import http, port_probe
 
 HOST = "127.0.0.1"   # loopback only: the relay is never reachable from another machine
 TIMEOUT = 600        # a long answer from a big model can take minutes
@@ -232,6 +232,7 @@ class Relay(BaseHTTPRequestHandler):
 class _Server(ThreadingHTTPServer):
     def server_bind(self):
         self.allow_reuse_address = os.name != "nt"  # on Windows, reuse lets a second process share the port
+        port_probe.refuse_if_taken(getattr(self, "server_address", None))  # and 127.0.0.1 can bind over 0.0.0.0
         super().server_bind()
 
 

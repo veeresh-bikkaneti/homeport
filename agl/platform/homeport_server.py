@@ -14,6 +14,8 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from agl.platform import port_probe
+
 HOST = "127.0.0.1"
 MAX_BODY = 4096  # the run endpoint reads at most this many bytes; a bigger body is 413
 CHAT_MAX_BODY = 32768  # the chat routes allow a longer body (a message plus a persona); a bigger one is 413
@@ -219,6 +221,11 @@ class _LoopbackServer(ThreadingHTTPServer):
     # On Windows SO_REUSEADDR lets a second socket bind a port that is already taken, so the scan
     # would never skip it. Off there; on elsewhere it lets a restart reuse a port in TIME_WAIT.
     allow_reuse_address = os.name != "nt"
+
+    def server_bind(self):
+        # Windows also lets 127.0.0.1 bind a port another program holds on all interfaces; ask first.
+        port_probe.refuse_if_taken(getattr(self, "server_address", None))
+        super().server_bind()
 
 
 def serve(port, *, scan, handler, make_server=_LoopbackServer):

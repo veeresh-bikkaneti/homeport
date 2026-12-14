@@ -132,6 +132,53 @@ def setup_backend(args, *, ports, out):
     return base_api, ollama_host, backend, interactive
 
 
+OLLAMA_WINGET = ["winget", "install", "-e", "--id", "Ollama.Ollama", "--silent"]
+
+
+def _ollama_missing(ports, out):
+    out("\n❌ [ERROR] Ollama is not installed or not in your system PATH.")
+    out("   Please install Ollama (free, open-source local LLM engine):")
+    if ports.IS_WIN:
+        out("   👉 Windows: Download from https://ollama.com/download or run: winget install Ollama.Ollama")
+    elif ports.sys.platform == "darwin":
+        out("   👉 macOS: Download from https://ollama.com/download or run: brew install ollama")
+    else:
+        out("   👉 Linux: Run: curl -fsSL https://ollama.com/install.sh | sh")
+    out("\n   Once installed, run this command again!\n")
+
+
+def _ollama_after_install(ports):
+    """winget puts Ollama on the user PATH for new terminals only, so look in its install folder for this run."""
+    folder = ports.os.path.join(ports.os.environ.get("LOCALAPPDATA", ""), "Programs", "Ollama")
+    if ports.os.path.isfile(ports.os.path.join(folder, "ollama.exe")):
+        ports.os.environ["PATH"] = folder + ports.os.pathsep + ports.os.environ.get("PATH", "")
+    return ports.shutil.which("ollama")
+
+
+def _install_ollama(ports, out):
+    """Windows with winget: install Ollama after one typed y, and record it so uninstall removes it again.
+    Runs that cannot ask (--yes, piped input) never install. Returns the ollama path, or None."""
+    if not ports.IS_WIN or getattr(ports, "_SETUP_ONLY", True) or not ports.shutil.which("winget"):
+        return None
+    out("\n  Ollama (the free engine that runs the models on this PC) is not installed.")
+    out(f"  Homeport can install it now with: {' '.join(OLLAMA_WINGET)}")
+    out("  winget may ask you to accept its terms first; uninstall removes Ollama again.")
+    try:
+        answer = getattr(ports, "input_fn", input)("  Install Ollama now? [y/N] ")
+    except (EOFError, KeyboardInterrupt):
+        answer = ""
+    if answer.strip().lower() not in ("y", "yes"):
+        return None
+    if ports.process.call(OLLAMA_WINGET) != 0:
+        out("  winget could not install Ollama.")
+        return None
+    getattr(ports.state, "record_setup", lambda *a, **k: None)("app", "ollama")
+    found = _ollama_after_install(ports)
+    if not found:
+        out("  Ollama is installed. Open a new terminal and run run.bat again so it is on your PATH.")
+    return found
+
+
 def check_ollama_service(base_url, *, ports, out):
     """Check if Ollama is running; if not, attempt to start it."""
     ports.stage(2, 5, "SERVER", "make sure Ollama is answering")
@@ -142,17 +189,9 @@ def check_ollama_service(base_url, *, ports, out):
         return True
 
     # 2. Ollama is not responding, check if ollama binary exists to auto-start
-    ollama_bin = ports.shutil.which("ollama")
+    ollama_bin = ports.shutil.which("ollama") or _install_ollama(ports, out)
     if not ollama_bin:
-        out("\n❌ [ERROR] Ollama is not installed or not in your system PATH.")
-        out("   Please install Ollama (free, open-source local LLM engine):")
-        if ports.IS_WIN:
-            out("   👉 Windows: Download from https://ollama.com/download or run: winget install Ollama.Ollama")
-        elif ports.sys.platform == "darwin":
-            out("   👉 macOS: Download from https://ollama.com/download or run: brew install ollama")
-        else:
-            out("   👉 Linux: Run: curl -fsSL https://ollama.com/install.sh | sh")
-        out("\n   Once installed, run this command again!\n")
+        _ollama_missing(ports, out)
         ports.sys.exit(1)
 
     out("  Ollama service is not running. Launching 'ollama serve' in background (this PC only)...")

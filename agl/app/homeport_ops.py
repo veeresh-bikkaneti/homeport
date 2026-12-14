@@ -90,6 +90,7 @@ def action_ports(ports, host, live, control=None):
         test_model=lambda name: agent_test(host, name),
         restart=lambda context: restart_ollama(ports, host, control, context),
         request_stop=control.stopping.set, cut_now=functools.partial(setattr, control, "cut", True),
+        skip_save=functools.partial(setattr, control, "no_save", True),
         start=lambda: start_ollama(host), login=lambda on: set_login(ports, host, on),
         mark_loaded=mark_loaded, pull=lambda tag: host.life.start_pull(tag), read_log=lambda: homeport_facts.read_log(host),
         reindex=lambda: host.life.index_memory(control.project, timeout=host.life.REINDEX_TIMEOUT_S),

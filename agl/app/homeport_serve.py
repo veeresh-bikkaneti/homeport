@@ -125,7 +125,7 @@ def _wait_idle(control, live, seconds):
 
 
 def _save_index(host, control):
-    if control.project:
+    if control.project and not getattr(control, "no_save", False):
         host.life.index_memory(control.project, timeout=host.life.SAVE_TIMEOUT_S, keep_vectors=True)
 
 

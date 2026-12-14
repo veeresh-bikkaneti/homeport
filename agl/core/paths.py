@@ -5,8 +5,15 @@ guard both ask this question, so both get the same answer. Both sides are normal
 forward slashes, no trailing slash, and folded case, so a backslash, a slash or a different
 case in a folder name never changes the result. Case folding happens on every OS, as it always
 has here.
+
+is_link and remove_tree are the one place that deletes a tree without following links. They do
+read the disk. They live here, not in app or platform, so every layer shares the same no-follow rule.
 """
+import hashlib
 import os
+import stat
+
+_REPARSE_POINT = 0x400  # FILE_ATTRIBUTE_REPARSE_POINT: a Windows symlink or junction
 
 
 def _norm(path):
@@ -24,3 +31,145 @@ def is_under(child, root):
         return False
     child_n, root_n = _norm(child), _norm(root)
     return child_n == root_n or child_n.startswith(root_n + "/")
+
+
+def is_link(path):
+    """True for a symbolic link or a Windows junction. A missing path is not a link."""
+    if os.path.islink(path) or getattr(os.path, "isjunction", lambda _p: False)(path):
+        return True
+    try:
+        return bool(getattr(os.lstat(path), "st_file_attributes", 0) & _REPARSE_POINT)
+    except OSError:
+        return False
+
+
+def remove_tree(path):
+    """Delete a file or a folder tree. A link or junction is unlinked where it sits and never walked,
+    so nothing on the far side of it is touched. Raises OSError on the first failure."""
+    if is_link(path):
+        try:
+            os.rmdir(path)  # a folder link or a Windows junction: removes the link itself
+        except OSError:
+            os.remove(path)  # a file symlink
+    elif os.path.isdir(path):
+        for entry in os.scandir(path):
+            remove_tree(entry.path)
+        os.rmdir(path)
+    elif os.path.lexists(path):
+        _remove_file(path)
+
+
+def _remove_file(path):
+    """Delete one file. Windows refuses a read-only file (git's object and pack files are read-only), so on a
+    refusal the read-only flag is cleared and the delete tried once more."""
+    try:
+        os.remove(path)
+    except PermissionError:
+        os.chmod(path, stat.S_IWRITE | stat.S_IREAD)
+        os.remove(path)
+
+
+INDEX_PARTS = ("workspace", ".agl", "memory")  # Homeport's memory index of the workspace: rebuilt, never the user's
+DEMO_PAGE = "index.html"  # the setup demo writes workspace/index.html
+DEMO_MARK = "demo-page.sha256"  # in workspace/.agl: the demo page's hash, so an unchanged page counts as Homeport's
+HOMEPORT_AGL = ("memory", DEMO_MARK)
+
+
+def _sha256(path):
+    try:
+        with open(path, "rb") as f:
+            return hashlib.sha256(f.read()).hexdigest()
+    except OSError:
+        return None
+
+
+def mark_demo_page(workspace_dir):
+    """Note the hash of the demo page the setup demo just wrote. Uninstall removes that page only while it still
+    has this hash, so a page the user changed stays. Never raises."""
+    digest = _sha256(os.path.join(str(workspace_dir), DEMO_PAGE))
+    if not digest:
+        return
+    folder = os.path.join(str(workspace_dir), ".agl")
+    try:
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, DEMO_MARK), "w", encoding="utf-8") as f:
+            f.write(digest)
+    except OSError:
+        pass
+
+
+def demo_page_unchanged(root):
+    """True when <root>/workspace/index.html is the page the setup demo wrote, byte for byte."""
+    folder = os.path.join(str(root), "workspace")
+    try:
+        with open(os.path.join(folder, ".agl", DEMO_MARK), encoding="utf-8") as f:
+            mark = f.read().strip()
+    except OSError:
+        return False
+    return bool(mark) and _sha256(os.path.join(folder, DEMO_PAGE)) == mark
+
+
+def _only_index(agl_dir):
+    try:
+        return all(name in HOMEPORT_AGL for name in os.listdir(agl_dir))
+    except OSError:
+        return False
+
+
+def workspace_has_work(root):
+    """True when <root>/workspace holds anything besides the .gitkeep the repo ships, Homeport's own memory index
+    (.agl/memory) and the setup demo's page while it is unchanged."""
+    folder = os.path.join(str(root), "workspace")
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return False
+    demo = demo_page_unchanged(root)
+    return any(name != ".gitkeep" and not (name == ".agl" and _only_index(os.path.join(folder, name)))
+               and not (name == DEMO_PAGE and demo) for name in names)
+
+
+def _clear_homeport_files(root):
+    """In a workspace that stays: remove Homeport's index, the unchanged demo page and its mark."""
+    folder = os.path.join(root, "workspace")
+    doomed = [os.path.join(root, *INDEX_PARTS), os.path.join(folder, ".agl", DEMO_MARK)]
+    if demo_page_unchanged(root):
+        doomed.insert(0, os.path.join(folder, DEMO_PAGE))
+    for path in doomed:
+        try:
+            remove_tree(path)
+        except OSError:
+            pass
+    try:
+        os.rmdir(os.path.join(folder, ".agl"))  # only when empty
+    except OSError:
+        pass
+
+
+def clear_repo(root):
+    """Remove the repo folder Homeport was cloned into. workspace/ stays when it holds the user's work, and then
+    the folder stays around it. Links are unlinked, never followed. Returns what should be gone but is still
+    there (a kept workspace is not in it), so an empty list means done."""
+    root = os.path.abspath(str(root))
+    keep = "workspace" if workspace_has_work(root) else None
+    if keep:  # the user's files stay; Homeport's index, demo page and mark go
+        _clear_homeport_files(root)
+    try:
+        names = os.listdir(root)
+    except OSError:
+        return [] if not os.path.lexists(root) else [root]
+    for name in names:
+        if name != keep:
+            try:
+                remove_tree(os.path.join(root, name))
+            except OSError:
+                pass
+    if keep is None:
+        try:
+            os.rmdir(root)
+        except OSError:
+            pass
+    left = [os.path.join(root, n) for n in os.listdir(root) if n != keep] if os.path.isdir(root) else []
+    if keep is None and os.path.isdir(root) and not left:
+        left = [root]
+    return left

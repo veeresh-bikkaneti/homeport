@@ -13,6 +13,7 @@ from pathlib import Path
 
 from agl.core.agent_config import AgentSetupError
 from agl.core.handoff import BACKUP_SUFFIX, HandoffError, config_dirs, project_dir_name, same
+from agl.platform.setup_record import record_setup  # noqa: F401  (setup writes go through this port)
 
 
 def load(path):

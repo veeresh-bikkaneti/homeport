@@ -13,7 +13,7 @@ import re
 
 from agl.app import agent_policy, big_prompt, step_shell
 from agl.app.verifier import bind_verify_claims
-from agl.core import prompt_fit, shell_detect
+from agl.core import paths, prompt_fit, shell_detect
 from agl.core.agent_config import receives_window
 from agl.core.verification_prompts import MAIN_SYSTEM_PROMPT
 
@@ -143,6 +143,7 @@ async def _run_demo(agent, workspace_dir, *, ports, out, model):
         out(step_shell.plain_text(str(chunk), keep_newlines=True), end="", flush=True)
     created, changed = ports.task_report.summarize(before, ports.task_report.snapshot(workspace_dir))
     if "index.html" in created + changed and ports.task_report.demo_page_ok(target_demo):
+        paths.mark_demo_page(workspace_dir)  # uninstall removes this page while it stays unchanged
         out("\n\n✅ Demonstration complete! File generated at: workspace/index.html\n")
         _open_demo_page(target_demo, ports=ports, out=out)
     else:

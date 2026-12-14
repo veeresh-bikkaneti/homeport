@@ -34,6 +34,7 @@ class Control:
         self.stopping = threading.Event()
         self.loaded = None
         self.cut = False  # `stop now`: do not wait for an answer being written
+        self.no_save = False  # `stop uninstall`: the memory index is not saved, the uninstall removes it
         self.project = project  # --project: whose memory index the stop path saves
 
 

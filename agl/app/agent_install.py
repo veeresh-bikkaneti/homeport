@@ -60,12 +60,19 @@ def _confirm(input_fn, prompt):
     return answer.strip().lower() in ("y", "yes")
 
 
+def _record(port, kind, target, backup=None):
+    """Write one setup-record line through the port, when the port has the recorder (test fakes do not)."""
+    recorder = getattr(port, "record_setup", None)
+    if recorder is not None:
+        recorder(kind, target, backup=backup)
+
+
 def _npm_missing(name, out):
     out(f"       npm (Node.js) is needed first: {NODE_DOWNLOAD}")
     raise AgentSetupError(f"{name} is not installed and npm was not found.")
 
 
-def _install_npm(name, pkg, npm, which, input_fn, call, node_version, out):
+def _install_npm(name, pkg, npm, which, input_fn, call, node_version, out, proc=None):
     if name == "pi" and not node_ok(node_version()):
         out(f"       pi needs Node 22.19 or newer (found {node_version() or 'none'}). Get it at {NODE_DOWNLOAD}")
         raise AgentSetupError("Node is too old for pi.")
@@ -74,6 +81,7 @@ def _install_npm(name, pkg, npm, which, input_fn, call, node_version, out):
         raise AgentSetupError(f"{name} is not installed.")
     if call([npm, "install", "-g", pkg]) != 0:
         raise AgentSetupError(f"npm could not install {pkg}. Try the command above in a terminal to see why.")
+    _record(proc, "npm", pkg)
     found = which(name)
     if not found:
         out(f"       Installed, but '{name}' is not on your PATH yet. Open a new terminal (npm's global bin folder "
@@ -92,13 +100,15 @@ def ensure_agent(name, *, proc, which=None, input_fn=None, call=None, node_versi
     if found:
         return found
     if name == "claude":
-        return proc.ensure_claude(which, input_fn, call, out, sys.platform)
+        found = proc.ensure_claude(which, input_fn, call, out, sys.platform)
+        _record(proc, "app", "claude-code")
+        return found
     pkg = PACKAGES[name]
     out(f"       {name} is not installed. To install it yourself: npm install -g {pkg}")
     npm = which("npm")
     if not npm or not which("node"):
         _npm_missing(name, out)
-    return _install_npm(name, pkg, npm, which, input_fn, call, node_version, out)
+    return _install_npm(name, pkg, npm, which, input_fn, call, node_version, out, proc)
 
 
 def write_config(name, model, base_url, *, files, home=None, window=None, source=None):
@@ -126,6 +136,7 @@ def write_config(name, model, base_url, *, files, home=None, window=None, source
             if existed and not backup.exists():
                 files.copy2(path, backup)
             files.atomic_write(path, core_config.render_json(data))
+            _record(files, "config", path, backup=backup if existed else None)
             changed = True
     return Result(command=core_config.agent_command(name, model), files=[p for p, *_ in plans], changed=changed)
 

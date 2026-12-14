@@ -237,7 +237,9 @@ def start_ollama(context=None, popen=None, environ=None):
 
 def start_pull(tag, popen=None):
     """`ollama pull <tag>`, detached and windowless. A download can run for hours, so nothing waits for it."""
-    return _detached(popen or process.popen, ["ollama", "pull", tag]).pid
+    pid = _detached(popen or process.popen, ["ollama", "pull", tag]).pid
+    state.record_setup("model", tag)
+    return pid
 
 
 def disk_gb(env=None, usage=None):
@@ -317,14 +319,19 @@ def signal_stop(pid, kill=None):
     (kill or os.kill)(pid, sig)
 
 
-def stop_running():
-    """Best effort stop for uninstall: ask the running Homeport, then stop it by pid if it stays up."""
+def stop_running(wait_seconds=10, sleep=None, clock=None):
+    """Best effort stop for uninstall: ask the running Homeport, then stop it by pid if it stays up. It waits
+    for the process to exit, because a Homeport still exiting holds its log open and the log would stay."""
+    import time
+    sleep, clock = sleep or time.sleep, clock or time.monotonic
     try:
         saved = read_state()
-        if saved and not request_stop(saved):
-            pid = saved.get("pid")
-            if pid and pid_alive(pid):
-                stop_pid(pid)
+        pid = saved.get("pid") if saved else None
+        if saved and not request_stop(saved, line="stop uninstall") and pid and pid_alive(pid):
+            stop_pid(pid)
+        deadline = clock() + wait_seconds
+        while pid and pid_alive(pid) and clock() < deadline:
+            sleep(0.25)
     except Exception:
         pass  # a stopped-or-absent server is the goal either way
 

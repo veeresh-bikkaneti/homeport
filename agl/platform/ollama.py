@@ -193,6 +193,10 @@ def create_copy(tag, new_tag, num_ctx, *, run=None, timeout=600, show_fn=None):
         shown = (show_fn or show)(tag)
     except Exception:
         shown = None  # no server answer: fall back to the plain two-line Modelfile
+    try:
+        had_copy = bool((show_fn or show)(new_tag))  # a copy the user already had is theirs, never recorded
+    except Exception:
+        had_copy = False
     fd, path = tempfile.mkstemp(suffix=".Modelfile", text=True)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -207,6 +211,9 @@ def create_copy(tag, new_tag, num_ctx, *, run=None, timeout=600, show_fn=None):
             pass
     if done.returncode != 0:
         return (done.stderr or done.stdout or "").strip()
+    if not had_copy:
+        from agl.platform.setup_record import record_setup
+        record_setup("model", new_tag)
     return None
 
 

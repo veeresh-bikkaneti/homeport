@@ -5,6 +5,8 @@ cd /d "%~dp0"
 REM 0. Show emojis correctly: switch this console to UTF-8 and make Python write UTF-8
 chcp 65001 >nul
 set PYTHONUTF8=1
+REM Setup writes what it installs or changes to a setup record, so uninstall removes exactly that.
+set "HOMEPORT_SETUP_RECORD=1"
 
 REM 1. A folder labelled Low stops Homeport saving its files, because the Python inside it runs Low.
 REM    A Low process can't raise its own label, so only this Medium cmd.exe can fix it.
@@ -63,6 +65,29 @@ if %ERRORLEVEL% equ 0 (
     goto :end
 )
 
+REM 4. No Python: install it with winget after one typed y, then go on with that Python.
+echo Python (3.11, 3.12 or 3.13) is not installed. Homeport needs it.
+where winget >nul 2>&1
+if errorlevel 1 goto :python_manual
+echo Homeport can install it now with: winget install -e --id Python.Python.3.12 --scope user --silent
+echo winget may ask you to accept its terms first. Uninstall prints the line to remove Python again.
+set "ANSWER="
+set /p "ANSWER=Install Python now? [y/N] "
+if /i not "%ANSWER%"=="y" goto :python_manual
+winget install -e --id Python.Python.3.12 --scope user --silent
+if errorlevel 1 goto :python_manual
+REM winget adds Python to PATH for new terminals only, so use its install folder for this run.
+set "NEW_PY=%LOCALAPPDATA%\Programs\Python\Python312\python.exe"
+if not exist "%NEW_PY%" goto :python_new_terminal
+set "HOMEPORT_INSTALLED_PYTHON=1"
+"%NEW_PY%" run.py %*
+goto :end
+
+:python_new_terminal
+echo Python is installed. Open a new terminal and run .\run.bat again.
+exit /b 1
+
+:python_manual
 echo [ERROR] Python was not found in your system PATH.
 echo Please install Python (3.11, 3.12, or 3.13) from https://python.org or run:
 echo winget install Python.Python.3.12

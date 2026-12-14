@@ -176,7 +176,8 @@ def install_hook(repo, input_fn=None, out=print):  # orchestration in agl.app.ag
     return agent_session.install_hook(
         repo, input_fn=input_fn, out=out, hook_cmd=hook_command, merge=core_handoff.merge_hooks,
         read_text=agent_files.read_text_or, atomic_text_write=agent_files.write_text_atomic,
-        copy2=agent_files.copy2, mkdir=agent_files.mkdir, backup_suffix=BACKUP_SUFFIX)
+        copy2=agent_files.copy2, mkdir=agent_files.mkdir, backup_suffix=BACKUP_SUFFIX,
+        record=agent_files.record_setup)
 
 
 def main(argv=None, stdin=None, input_fn=None, home=None, environ=None, cwd=None, git_run=None, out=print):

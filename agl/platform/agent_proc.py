@@ -13,6 +13,7 @@ import subprocess
 from pathlib import Path
 
 from agl.core.agent_config import AgentSetupError, agent_command
+from agl.platform.setup_record import record_setup  # noqa: F401  (setup writes go through this port)
 
 
 def which(name):

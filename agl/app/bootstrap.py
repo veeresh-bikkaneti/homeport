@@ -65,6 +65,9 @@ def bootstrap_venv(*, ports, out=print):
         os.path.join(venv_dir, "Scripts" if ports.IS_WIN else "bin", "python.exe" if ports.IS_WIN else "python"),
     )
 
+    getattr(getattr(ports, "state", None), "start_record", lambda: None)()  # the record starts empty, kept once made
+    if os.environ.get("HOMEPORT_INSTALLED_PYTHON") == "1":  # run.bat installed Python with winget just now
+        getattr(ports.state, "record_setup", lambda *a, **k: None)("app", "python")
     if not os.path.exists(venv_dir) or not os.path.exists(venv_python):
         healthy = False
         out(f"  Creating virtual environment at: {venv_dir}")

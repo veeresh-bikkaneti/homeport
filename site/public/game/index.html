@@ -1057,7 +1057,9 @@ function setCam(x,glide){
     w.style.transform='translateX('+(-camX)+'px)';
   });
 }
-function camFor(ax){ return ax-viewport.clientWidth*0.40; }
+/* Muse sits 40% in from the left; on a phone 30%, so a station's menu or guard to the right of the hoop
+   still fits on screen (station 6 ran off the right edge at 390 px, re-run 2026-12-14). */
+function camFor(ax){ return ax-viewport.clientWidth*(viewport.clientWidth<560?0.30:0.40); }
 var avatarX=hx(0);
 function setAvatarX(x){ avatarX=x; mavatar.style.left=(x-39)+'px'; }
 setAvatarX(hx(0));

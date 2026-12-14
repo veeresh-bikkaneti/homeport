@@ -179,6 +179,7 @@ def _hand_off(after_exit, project_dir, later, out, clear_root=False):
     if clear_root:
         out("The repo folder goes with them. If an empty folder is left (a terminal was still inside it),")
         out("leave that folder in the terminal (cd ..) and remove it: rmdir <folder name>")
+        out(f'If more than an empty folder is still there after a minute, remove it by hand: rmdir /s /q "{project_dir}"')
     return []
 
 

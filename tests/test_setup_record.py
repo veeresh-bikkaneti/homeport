@@ -345,3 +345,64 @@ class OllamaInstallTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReadOnlyFileTests(unittest.TestCase):
+    """Re-run 2026-12-14: the repo's .git folder (about 35 MB) stayed on Windows. Git's object files are
+    read-only, and Windows refuses to delete a read-only file until the flag is cleared."""
+
+    def test_a_refused_file_is_made_writable_and_deleted(self):
+        from agl.core import paths
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp, ".git", "objects", "pack", "pack-1.pack")
+            target.parent.mkdir(parents=True)
+            target.write_text("x", encoding="utf-8")
+            real_remove, refused = os.remove, []
+
+            def windows_remove(path):
+                if not refused and str(path) == str(target):
+                    refused.append(path)
+                    raise PermissionError(13, "Access is denied")
+                real_remove(path)
+
+            with mock.patch.object(paths.os, "remove", windows_remove):
+                remove_tree(os.path.join(tmp, ".git"))
+            self.assertEqual(refused, [str(target)])
+            self.assertFalse(os.path.exists(os.path.join(tmp, ".git")))
+
+
+class StopWaitsTests(unittest.TestCase):
+    """Re-run 2026-12-14: .homeport\\logs stayed. A Homeport that was asked to stop may still be exiting and
+    holding its log, so the stop waits for the process to be gone."""
+
+    def test_the_stop_waits_until_homeport_has_exited(self):
+        from agl.platform import homeport_life
+        alive = [True, True, False]
+        naps = []
+        with mock.patch.object(homeport_life, "read_state", return_value={"pid": 42}), \
+                mock.patch.object(homeport_life, "request_stop", return_value=True), \
+                mock.patch.object(homeport_life, "pid_alive", side_effect=lambda pid: alive.pop(0) if alive else False):
+            homeport_life.stop_running(sleep=naps.append, clock=lambda: 0)
+        self.assertEqual(naps, [0.25, 0.25])
+
+    def test_the_wait_has_an_end(self):
+        from agl.platform import homeport_life
+        now = [0.0]
+
+        def nap(seconds):
+            now[0] += seconds
+
+        with mock.patch.object(homeport_life, "read_state", return_value={"pid": 42}), \
+                mock.patch.object(homeport_life, "request_stop", return_value=True), \
+                mock.patch.object(homeport_life, "pid_alive", return_value=True), \
+                mock.patch.object(homeport_life, "stop_pid"):
+            homeport_life.stop_running(wait_seconds=2, sleep=nap, clock=lambda: now[0])
+        self.assertGreaterEqual(now[0], 2)
+        self.assertLess(now[0], 3)
+
+
+class RepoLeftoverLineTests(unittest.TestCase):
+    def test_the_windows_hand_off_names_the_folder_to_remove_by_hand(self):
+        lines = []
+        uninstall._hand_off(lambda *a, **k: None, r"C:\Users\u\source\repos\homeport", [], lines.append, True)
+        self.assertIn(r'rmdir /s /q "C:\Users\u\source\repos\homeport"', "\n".join(lines))

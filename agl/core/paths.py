@@ -10,6 +10,7 @@ is_link and remove_tree are the one place that deletes a tree without following 
 read the disk. They live here, not in app or platform, so every layer shares the same no-follow rule.
 """
 import os
+import stat
 
 _REPARSE_POINT = 0x400  # FILE_ATTRIBUTE_REPARSE_POINT: a Windows symlink or junction
 
@@ -54,6 +55,16 @@ def remove_tree(path):
             remove_tree(entry.path)
         os.rmdir(path)
     elif os.path.lexists(path):
+        _remove_file(path)
+
+
+def _remove_file(path):
+    """Delete one file. Windows refuses a read-only file (git's object and pack files are read-only), so on a
+    refusal the read-only flag is cleared and the delete tried once more."""
+    try:
+        os.remove(path)
+    except PermissionError:
+        os.chmod(path, stat.S_IWRITE | stat.S_IREAD)
         os.remove(path)
 
 

@@ -24,13 +24,13 @@ if sys.platform == "win32":  # UTF-8 console output, so charmap errors cannot st
         pass
 
 try:
-    from agl.app import agent_code
+    from agl.app import agent_code, agent_state
     from agl.app.agent_session import resolve_model
-    from agl.platform import config, step_io
+    from agl.platform import config, step_io, userdata
     from agl.ui import agent_print
     import agent_setup  # the stage 4 window reader; `/steps` reads the window when it runs
 except ImportError:  # a bare copy of this script, with no agl/ beside it (tests copy it that way)
-    agent_code = config = step_io = agent_setup = None
+    agent_code = agent_state = config = step_io = userdata = agent_setup = None
 try:
     import memory
     from agl.platform.embeddings import EmbeddingProvider
@@ -58,7 +58,7 @@ def _sdk():
     except ImportError:
         agent_print.missing_sdk()
         sys.exit(1)
-    return agent_code.Sdk(Agent, LocalOpenAIAgentConfig, policy, CapabilitiesConfig)
+    return agent_code.Sdk(Agent, agent_state.with_state(LocalOpenAIAgentConfig, userdata.data_dir), policy, CapabilitiesConfig)
 
 
 async def run_interactive_session(base_url, model, workspace_dir, with_memory=False):

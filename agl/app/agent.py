@@ -11,7 +11,7 @@ import logging
 import os
 import re
 
-from agl.app import agent_policy, big_prompt, step_shell
+from agl.app import agent_policy, agent_state, big_prompt, step_shell
 from agl.app.verifier import bind_verify_claims
 from agl.core import paths, prompt_fit, shell_detect
 from agl.core.agent_config import receives_window
@@ -189,8 +189,7 @@ async def _run_shell(model, agent_config, leave, *, ports, out, input_fn=None, w
                     leave["left"] = True
                     break
 
-                if is_home_chat_request(user_input):
-                    print_home_chat_hint(out=out)
+                if _local_command(user_input, workspace, out):
                     continue
                 if step_shell.is_steps(user_input):
                     await step_shell.handle(user_input, **steps_kw)
@@ -209,6 +208,30 @@ async def _run_shell(model, agent_config, leave, *, ports, out, input_fn=None, w
                 if failures >= ports.MAX_SHELL_FAILURES:
                     out(f"Stopping after {failures} errors in a row. Check that Ollama is running.\n")
                     break
+
+
+def _local_command(user_input, workspace, out):
+    """Answer the shell's own words without the model: the Home Chat hint and /files. True when answered."""
+    if is_home_chat_request(user_input):
+        print_home_chat_hint(out=out)
+        return True
+    if user_input.lower() == "/files" and workspace:
+        _print_files(workspace, out)
+        return True
+    return False
+
+
+def _print_files(workspace, out):
+    """The /files list, the same lines code_agent.py's shell prints (agl/ui/agent_print.py files)."""
+    names = []
+    for root, _, filenames in os.walk(workspace):
+        names.extend(os.path.relpath(os.path.join(root, f), workspace) for f in filenames)
+    out(f"\n📂 Files currently in {workspace} ({len(names)} total):")
+    if not names:
+        out("   (Workspace is currently empty)")
+    for name in sorted(names):
+        out(f"   - {name}")
+    out("")
 
 
 async def _stream_reply(agent, user_input, model, *, out):
@@ -365,7 +388,11 @@ def _sdk_parts(ports):
         return found
 
     types_mod, hooks_mod = submodule("types"), submodule("hooks")
-    return (sdk, getattr(sdk, "LocalOpenAIAgentConfig", None),
+    userdata = getattr(ports, "userdata", None)
+    config_cls = getattr(sdk, "LocalOpenAIAgentConfig", None)
+    if userdata is not None:
+        config_cls = agent_state.with_state(config_cls, userdata.data_dir)
+    return (sdk, config_cls,
             getattr(types_mod, "CapabilitiesConfig", None) if types_mod else None,
             getattr(hooks_mod, "policy", None) if hooks_mod else None)
 

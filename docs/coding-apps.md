@@ -11,6 +11,8 @@ Two things before you start:
 
 `python run.py --coding-apps` prints a short version of this page with your model filled in.
 
+The first `run.bat` (or `run.ps1`, `run.sh`) run asks which terminal coding app to set up and saves the answer as `HOMEPORT_CODING_APP` in `.env`. Delete that line to be asked again.
+
 ## VS Code (Ollama extension)
 
 VS Code's built-in Ollama provider is deprecated. Use the official Ollama extension instead.

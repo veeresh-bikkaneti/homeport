@@ -307,7 +307,7 @@ python run.py --agent pi --workspace ~/code/my-project   # work in your project,
 
 | Agent | What it is | Install (we offer to run it) | One command | License | Best for |
 |-------|-----------|------------------------------|-------------|---------|----------|
-| `shell` (default) | This repo's Antigravity SDK shell | Nothing | `python run.py` | MIT | Creating new files, zero extra installs |
+| `shell` (Enter at the setup question) | This repo's Antigravity SDK shell | Nothing | `python run.py --agent shell` | MIT | Creating new files, zero extra installs |
 | `pi` | A minimal agent with four tools (read, write, edit, bash) and a short system prompt | `npm install -g @earendil-works/pi-coding-agent` (needs Node 22.19+) | `python run.py --agent pi` | MIT | Small local models: less prompt to get lost in |
 | `opencode` | A fuller agent with MCP, LSP and sub-agents | `npm install -g opencode-ai` | `python run.py --agent opencode` | MIT | More features, and bigger models |
 | `codex` | OpenAI's terminal agent, pointed at Ollama with `--oss` | `npm install -g @openai/codex` | `python run.py --agent codex` | Apache-2.0 | Zero config files to manage |
@@ -469,6 +469,8 @@ Step-by-step for VS Code, Continue, terminal agents, Antigravity and Gemini CLI:
 Your pick is saved as `LOCAL_LLM_MODEL` in `.env`, so every coding app below uses the same model. Change the pick there, and the next launch follows.
 
 Apps forget things when the window fills up or when you switch models. So stage 4 can also offer one shared file, `.agl/checkpoint.md`, in your project. It holds the plan, what is done, what is next, and the files you touched. Your coding app reads it first and updates it before it stops. Say y and we add a short pointer to your instruction files too (AGENTS.md, and CLAUDE.md or Copilot's file when they exist). We back up each file first, and we add `.agl/` to your `.gitignore` in the same step. Say n, or just press Enter, and nothing is written. `HANDOFF.md` stays as it is. Details: [docs/coding-apps.md](docs/coding-apps.md#shared-checkpoint-file).
+
+The first `run.bat` (or `run.ps1`, `run.sh`) run asks which coding app to set up: Homeport's own shell, pi, opencode, codex or Claude Code. Your answer is saved as `HOMEPORT_CODING_APP` in `.env`, and later runs go straight to that app. Delete the line to be asked again. An app installed this way goes into the setup record, so `run.bat --uninstall` removes it and puts its config file back.
 
 There are two ways in. Pick the one that feels friendlier.
 

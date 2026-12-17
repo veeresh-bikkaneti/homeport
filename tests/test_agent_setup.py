@@ -834,8 +834,9 @@ class RunPyHooks(unittest.TestCase):
     def setUp(self):
         fake_homeport(self)  # no real homeport.py, no browser tab
 
-    def test_flag_parses_and_defaults_to_shell(self):
-        self.assertEqual(run.parse_args([]).agent, "shell")
+    def test_flag_parses_and_defaults_to_the_setup_question(self):
+        self.assertIsNone(run.parse_args([]).agent)  # None: setup asks, or uses HOMEPORT_CODING_APP from .env
+        self.assertEqual(run.parse_args(["--agent", "shell"]).agent, "shell")
         self.assertEqual(run.parse_args(["--agent", "pi"]).agent, "pi")
         self.assertTrue(run.parse_args(["--agent", "pi", "--agent-config-only"]).agent_config_only)
 

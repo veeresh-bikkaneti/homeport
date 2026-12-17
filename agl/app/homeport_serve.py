@@ -249,8 +249,20 @@ def serve(args, ports, host, out, wait_fn):
         out(f"Home Chat is on at http://{host.server.HOST}:{port}/ (this PC only).")
     with contextlib.suppress(KeyboardInterrupt):
         wait_for_stop(control, wait_fn)
-    life_app.stop(stop_steps(host, control, live, {"relay": relay_srv, "page": server}, wrote),
-                  host.state() if wrote else {})
+    guard = _deadline(host, wrote)
+    try:
+        life_app.stop(stop_steps(host, control, live, {"relay": relay_srv, "page": server}, wrote),
+                      host.state() if wrote else {}, trace=getattr(host, "stop_trace", None) if args.background else None)
+    finally:
+        if guard is not None:
+            guard.cancel()
     out("Homeport stopped.")
     return 0
+
+
+def _deadline(host, wrote):
+    """The stop's time limit: past it the process deletes its state file and ends anyway (None when the host
+    gives no limit, as in tests)."""
+    exit_later = getattr(host, "exit_later", None)
+    return exit_later(before=host.life.delete_state if wrote else None) if exit_later else None
 

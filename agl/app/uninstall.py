@@ -25,6 +25,8 @@ RECORD_FILE_NAMES = ("setup-record.jsonl",)
 LIFE_FILE_NAMES = ("homeport-state.json",)
 # The two folders userdata.data_dir() picks by default under home. Only these get the folder cleanup.
 DEFAULT_FOLDER_NAMES = (".homeport", ".antigravity-local")
+# The agent SDK's own files (agl/app/agent_state.py FOLDER). Homeport made it, so it goes from a custom folder too.
+AGENT_STATE_NAMES = ("agent-state",)
 # Folders Homeport writes inside its data folder. A custom HOMEPORT_HOME keeps them.
 DATA_SUBFOLDER_NAMES = ("personas", "cache", "logs")
 
@@ -83,7 +85,8 @@ def _holds_only_homeport_files(folder):
     """True when nothing else lives in the folder. A folder that does not exist has nothing to lose; one
     that exists but cannot be listed is treated as holding other files."""
     try:
-        return set(os.listdir(folder)) <= set(DATA_FILE_NAMES + RECORD_FILE_NAMES + LIFE_FILE_NAMES)
+        return set(os.listdir(folder)) <= set(DATA_FILE_NAMES + RECORD_FILE_NAMES + LIFE_FILE_NAMES
+                           + AGENT_STATE_NAMES)
     except (FileNotFoundError, NotADirectoryError):
         return True
     except OSError:
@@ -119,7 +122,8 @@ def uninstall_targets(project_dir, data_dir=None, home=None):
         if mode == "whole":
             targets.append(data)
         elif mode == "files":
-            targets.extend(os.path.join(data, name) for name in DATA_FILE_NAMES + RECORD_FILE_NAMES + LIFE_FILE_NAMES)
+            targets.extend(os.path.join(data, name) for name in DATA_FILE_NAMES + RECORD_FILE_NAMES + LIFE_FILE_NAMES
+                           + AGENT_STATE_NAMES)
             if is_default_data_folder(data, home):
                 targets.extend(os.path.join(data, name) for name in DATA_SUBFOLDER_NAMES)
     return targets
@@ -237,7 +241,8 @@ class _Extras:
 
     def manual(self, out, project_dir):
         if self.legacy:
-            out("This install has no setup record (it is older than the record), so these may be left:")
+            out("No setup record was found, so these may be left. Either this install is older than the record,"
+                " or another copy of Homeport that shares this data folder already ran its uninstall:")
             for line in MANUAL_LINES[1:] + tuple(extras.manual_lines(self.plan)):
                 out(line)
             return

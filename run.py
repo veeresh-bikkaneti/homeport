@@ -62,7 +62,7 @@ def parse_args(argv=None):
     shell_flags = (("--workspace", args.workspace), ("--agent-config-only", args.agent_config_only),
                    ("--continue-local", args.continue_local))
     for flag, on in shell_flags:
-        if on and args.agent == "shell":
+        if on and args.agent in (None, "shell"):
             ap.error(f"{flag} needs --agent pi, opencode, codex or claude")
     claude_flags = (("--doctor", args.doctor), ("--copy-user-settings", args.copy_user_settings),
                     ("--resume-from", args.resume_from))

@@ -31,8 +31,9 @@ HELP = {
     "sync_memory": "re-index the memory fabric and exit",
     "plain": "no colour, no art, ASCII only (NO_COLOR does the same)",
     "agent": (
-        "coding agent to land in: shell (default, Antigravity SDK), or pi / opencode / "
-        "codex / claude pre-configured for your local model"
+        "coding agent to land in: shell (Antigravity SDK), or pi / opencode / codex / claude "
+        "pre-configured for your local model. Without it, the first setup run asks and saves "
+        "the answer as HOMEPORT_CODING_APP in .env"
     ),
     "agent_config_only": "with --agent: write the agent's config, print how to start it, and exit",
     "workspace": (
@@ -88,7 +89,7 @@ FLAGS = (
     (("-y", "--yes"), {**_TRUE, "help": HELP["yes"]}),
     (("--sync-memory",), {**_TRUE, "help": HELP["sync_memory"]}),
     (("--plain",), {**_TRUE, "help": HELP["plain"]}),
-    (("--agent",), {"choices": _SHELL_AGENTS, "default": "shell", "help": HELP["agent"]}),
+    (("--agent",), {"choices": _SHELL_AGENTS, "default": None, "help": HELP["agent"]}),
     (("--agent-config-only",), {**_TRUE, "help": HELP["agent_config_only"]}),
     (("--workspace",), {"metavar": "PATH", "help": HELP["workspace"]}),
     (("--continue-local",), {**_TRUE, "help": HELP["continue_local"]}),

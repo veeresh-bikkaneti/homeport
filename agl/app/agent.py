@@ -11,7 +11,7 @@ import logging
 import os
 import re
 
-from agl.app import agent_policy, agent_state, big_prompt, step_shell
+from agl.app import agent_policy, agent_state, app_choice, big_prompt, step_shell
 from agl.app.verifier import bind_verify_claims
 from agl.core import paths, prompt_fit, shell_detect
 from agl.core.agent_config import receives_window
@@ -499,7 +499,10 @@ def _offer_checkpoint(agent_setup, workspace, app, *, out):
 
 def handle_agent(args, model, base_api, interactive, *, ports, out):
     """Configure external coding agent (--agent pi/opencode/codex/claude) and hand over."""
-    if getattr(args, "agent", "shell") == "shell":
+    saved = ports.environ_get(app_choice.CHOICE_KEY) if hasattr(ports, "environ_get") else None
+    args.agent = app_choice.chosen_app(getattr(args, "agent", None), saved, interactive, out=out,
+                                       save=getattr(ports, "update_env_value", None))
+    if args.agent == "shell":
         return
     if hasattr(ports, "check_or_update_memory"):
         ports.check_or_update_memory(ports=ports, out=out)

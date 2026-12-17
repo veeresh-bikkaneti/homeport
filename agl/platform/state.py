@@ -138,6 +138,28 @@ def update_env_model(model_name, env_file=None):
     return None
 
 
+def update_env_value(key, value, env_file=None):
+    """Set KEY=value in `env_file`, adding the line (and the file) when missing. Returns the caught exception,
+    or None on success."""
+    env_file = ".env" if env_file is None else env_file
+    line = f"{key}={value}"
+    try:
+        content = ""
+        if os.path.exists(env_file):
+            with open(env_file, "r", encoding="utf-8") as f:
+                content = f.read()
+        pattern = re.compile(rf"^{re.escape(key)}=.*$", re.M)
+        if pattern.search(content):
+            content = pattern.sub(lambda _m: line, content)
+        else:
+            content += ("\n" if content and not content.endswith("\n") else "") + line + "\n"
+        with open(env_file, "w", encoding="utf-8") as f:
+            f.write(content)
+    except Exception as exc:
+        return exc
+    return None
+
+
 def read_upgrade_state(path=None):
     """The parsed stay-state file, {} when missing or not a dict."""
     try:

@@ -275,6 +275,11 @@ class AppPorts:
         if exc is not None:
             self._out(f"Couldn't update .env: {exc}")
 
+    def update_env_value(self, key, value):
+        exc = self._state.update_env_value(key, value, env_file=self._env_file)
+        if exc is not None:
+            self._out(f"Couldn't update .env: {exc}")
+
     def agent_sdk(self):
         sdk = self.sys.modules.get("google.antigravity")
         return sdk or getattr(__import__("google.antigravity"), "antigravity", None)

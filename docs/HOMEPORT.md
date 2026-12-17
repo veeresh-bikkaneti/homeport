@@ -141,6 +141,8 @@ Type these in the command bar or the deck. Press Tab to complete a name or its a
 6. Saves the memory index for the `--project` folder.
 7. Deletes its state file and frees its ports.
 
+Then the Homeport process ends, even if a background read is still running. If the steps take more than 95 seconds in all, it deletes its state file and ends anyway; the memory index is saved again on the next stop or `reindex`. A Homeport started by `run.bat` writes how long each step took to `logs/homeport-start.log` in its data folder.
+
 ## Home Chat (on by default)
 
 Home Chat is a family chat page with personas. It is on however Homeport starts: `run.bat`, by hand, or at login.

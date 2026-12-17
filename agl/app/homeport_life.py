@@ -2,6 +2,8 @@
 
 Every effect goes through a ports object (the platform module in real runs, a fake in tests). No I/O here.
 """
+import functools
+import time
 
 HOST = "127.0.0.1"
 WAIT_TRIES = 25  # how often run.py looks for the new Homeport's state file ...
@@ -77,21 +79,32 @@ def after_step_2(args, backend, *, ports, out):
                   project=find(getattr(args, "workspace", None)) if find else None, sleep=ports.time.sleep, out=out)
 
 
-def stop(steps, facts):
+def stop(steps, facts, trace=None):
     """The stopping path, in order: refuse new requests, wait for answers in flight, close the pass-through,
     unload the model only if Homeport loaded it, stop Ollama only if run.py or Homeport started it (that pid
     only), save the memory index, delete the state file, free the ports. A failing step never skips the last
-    three: a stale state file or a held port is worse than an unloaded model."""
-    steps.refuse_new()
-    steps.wait_idle(STOP_WAIT_S)
-    steps.close_passthrough()
+    three: a stale state file or a held port is worse than an unloaded model. `trace(step, seconds)` hears how
+    long each step took, so a slow stop shows which step held it."""
+    timed = functools.partial(_timed, trace or (lambda *_: None))
+    timed("refuse_new", steps.refuse_new)
+    timed("wait_idle", steps.wait_idle, STOP_WAIT_S)
+    timed("close_passthrough", steps.close_passthrough)
     name = steps.loaded_by_us()
     if name:
-        _try(steps.unload, name)
+        timed("unload", _try, steps.unload, name)
     if facts.get("owns_ollama") and facts.get("ollama_pid"):
-        _try(steps.stop_ollama, facts["ollama_pid"])
-    for last in (steps.save_index, steps.delete_state, steps.free_ports):
-        _try(last)
+        timed("stop_ollama", _try, steps.stop_ollama, facts["ollama_pid"])
+    for label, last in (("save_index", steps.save_index), ("delete_state", steps.delete_state),
+                        ("free_ports", steps.free_ports)):
+        timed(label, _try, last)
+
+
+def _timed(trace, label, step, *args):
+    began = time.monotonic()
+    try:
+        return step(*args)
+    finally:
+        trace(label, time.monotonic() - began)
 
 
 def _try(step, *args):

@@ -65,7 +65,7 @@ def _catalog_size(tag, *, ports=None):
     return next((size for t, size, _ in mw.CATALOG if mw._norm(t) == want), None)
 
 
-MAX_KV_SHOWS = 30  # one /api/show per installed file, no more than this many, so a big library cannot stall the menu
+MAX_KV_SHOWS = 30  # one /api/show per installed file, no more than this many (each has a 3 s timeout, so a hung server costs at most 90 s)
 
 
 def installed_info_with_kv(info, base_url, *, ports):
@@ -574,7 +574,7 @@ def pick_model(args, base_api, ollama_host, backend, interactive, *, ports, out)
                 out=out,
                 ask=lambda *a, **k: ports.pick_menu.ask_which_model(
                     *a, ports=ports, out=out, installed_info=installed_info_with_kv(
-                        ports.get_installed_info(), ollama_host, ports=ports), **k),
+                        ports.get_installed_info(ollama_host), ollama_host, ports=ports), **k),
                 stage=ports.stage,
             )
     except KeyboardInterrupt:

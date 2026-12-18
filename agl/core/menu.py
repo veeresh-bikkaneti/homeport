@@ -90,8 +90,11 @@ def _kv(kv_gb):
 
 
 def _need_gb(size_gb, headroom, kv_gb):
-    """Memory a model needs: its file size x headroom, plus the KV cache of the window it runs with. Same sum as
-    window_fit.room_gib, so the menu word and the context step agree."""
+    """Memory a model needs: its file size x headroom, plus the KV cache of the window it runs with. The same shape
+    of sum as window_fit.room_gib, so the menu word and the context step agree to within a few percent: the menu takes
+    the file size in decimal GB (Ollama /api/tags bytes / 1e9) and the cache in GiB, where room_gib turns the weights
+    into GiB too, so the menu counts the weights about 7 percent heavier. That errs toward a split word, not a
+    flattering one."""
     return size_gb * headroom + _kv(kv_gb)
 
 

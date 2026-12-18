@@ -35,9 +35,8 @@ for rel in FILES:
     t = read(rel)
     if "—" in t:
         errors.append(f"{rel}: contains an em dash")
-    if rel in ("README.md", "ZERO_TO_CODING.md"):
-        for m in WANTS_64K.finditer(prose(t)):
-            errors.append(f"{rel}: says 64k is wanted or required (we run the largest window the GPU holds): {m.group(0)!r}")
+    for m in WANTS_64K.finditer(prose(t)):  # every checked doc: README, ZERO_TO_CODING, docs/*.md, .wiki/*.md
+        errors.append(f"{rel}: says 64k is wanted or required (we run the largest window the GPU holds): {m.group(0)!r}")
     for line in prose(t).splitlines():
         if re.match(r"#{1,6} ", line) and re.search(r"[^\x00-\x7F]", line):
             errors.append(f"{rel}: non-ASCII in heading: {line.encode('ascii', 'replace').decode()}")

@@ -47,6 +47,18 @@ class CheckDocs(unittest.TestCase):
             self.assertEqual(r.returncode, 1, line)
             self.assertIn("64k", r.stdout)
 
+    def test_the_64k_rule_covers_docs_pages_too(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "README.md").write_text("# Title\n", encoding="utf-8")
+            (Path(d) / "docs").mkdir()
+            (Path(d) / "docs" / "apps.md").write_text("# Apps\n\nCoding tools want a 64k context window.\n", encoding="utf-8")
+            out = io.StringIO()
+            with mock.patch.object(sys, "argv", [str(SCRIPT), "--root", d]), contextlib.redirect_stdout(out):
+                with self.assertRaises(SystemExit) as stop:
+                    runpy.run_path(str(SCRIPT), run_name="__main__")
+            self.assertEqual(stop.exception.code, 1)
+            self.assertIn("docs/apps.md", out.getvalue())
+
     def test_saying_64k_is_best_but_not_required_passes(self):
         self.assertEqual(run("# Title\n\nCoding apps do best with a 64k window, on a card that can hold it.\n").returncode, 0)
 

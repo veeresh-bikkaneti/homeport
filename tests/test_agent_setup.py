@@ -4,6 +4,7 @@ Every test points HOME at a temp dir and mocks `which`, input and subprocess, so
 real ~/.pi or ~/.config/opencode, install anything, or start an agent.
 """
 import contextlib
+import functools
 import io
 import json
 import os
@@ -25,6 +26,7 @@ import agl.app.bootstrap
 import agl.app.probe
 import agl.app.server
 from agl.app import pick
+from agl.platform import agent_proc
 from real_tool import real_tool  # noqa: E402
 
 URL = "http://localhost:11434/v1"
@@ -33,6 +35,16 @@ MODEL = "qwen2.5-coder:14b"
 
 def quiet():
     return contextlib.redirect_stdout(io.StringIO())
+
+
+def git_at(top):
+    """A fake run_fn for agent_proc.repo_root: git says the repo top is `top`. No process starts."""
+    return lambda args, **kw: types.SimpleNamespace(returncode=0, stdout=f"{top}\n")
+
+
+def find_in(top):
+    """find_handoff wired to a fake git whose repo top is `top`."""
+    return functools.partial(agent_proc.find_handoff, run_fn=git_at(top))
 
 
 class Home(unittest.TestCase):
@@ -604,16 +616,67 @@ class ClaudeRun(Home):
         self.assertEqual(code, 0)
         self.assertRegex(" ".join(calls[0]), r"claude\.ai/install\.(ps1|sh)")
 
+    def run_continue(self, name, workspace, repo, lines=None):
+        """ags.run with --continue-local and a fake git whose repo top is `repo`. Returns the launch argv."""
+        calls = []
+        ags.run(name, MODEL, URL, str(workspace), home=self.home, which=lambda c: "/bin/" + c,
+                call=lambda a, **k: calls.append(a) or 0, out=lines.append if lines is not None else (lambda *_: None),
+                environ={}, continue_local=True, find_handoff=find_in(repo))
+        return calls[0]
+
     def test_continue_local_passes_the_first_prompt_for_every_agent(self):
+        handoff = Path(os.path.abspath(self.home / "HANDOFF.md"))
+        handoff.write_text("notes", encoding="utf-8")
         for name, wants_flag in (("pi", False), ("opencode", True), ("codex", False), ("claude", False)):
             with self.subTest(agent=name):
-                calls = []
-                ags.run(name, MODEL, URL, str(self.home), home=self.home, which=lambda c: "/bin/" + c,
-                        call=lambda a, **k: calls.append(a) or 0, out=lambda *_: None, environ={},
-                        continue_local=True)
-                argv = calls[0]
-                self.assertIn(ags.CONTINUE_PROMPT, argv)
+                argv = self.run_continue(name, self.home, self.home)
+                self.assertIn(ags.continue_prompt(handoff), argv)
                 self.assertEqual("--prompt" in argv, wants_flag)
+
+    def test_the_prompt_names_the_handoff_file_found_in_a_parent_of_the_workspace(self):
+        repo = Path(os.path.abspath(self.home / "repo"))
+        work = repo / "app" / "src"
+        work.mkdir(parents=True)
+        handoff = repo / "HANDOFF.md"
+        handoff.write_text("notes", encoding="utf-8")
+        lines = []
+        argv = self.run_continue("opencode", work, repo, lines)
+        prompt = argv[argv.index("--prompt") + 1]
+        self.assertIn(f"Read {handoff} and {repo / 'AGENTS.md'}", prompt)
+        self.assertIn(f"Update {handoff} before you stop", prompt)
+        self.assertRegex("\n".join(lines), r"Continue\s*: .*" + r"HANDOFF\.md")
+
+    def test_a_repo_path_from_git_with_forward_slashes_still_finds_the_file(self):
+        repo = Path(os.path.abspath(self.home / "repo"))
+        work = repo / "app"
+        work.mkdir(parents=True)
+        (repo / "HANDOFF.md").write_text("notes", encoding="utf-8")
+        argv = self.run_continue("opencode", work, repo.as_posix())  # git prints C:/x/y on Windows
+        self.assertIn(str(repo / "HANDOFF.md"), argv[argv.index("--prompt") + 1])
+
+    def test_a_missing_handoff_says_so_and_starts_without_the_prompt(self):
+        repo = Path(os.path.abspath(self.home / "repo"))
+        work = repo / "src"
+        work.mkdir(parents=True)
+        lines = []
+        argv = self.run_continue("opencode", work, repo, lines)
+        self.assertNotIn("--prompt", argv)
+        self.assertEqual(len([ln for ln in lines if "no HANDOFF.md found" in ln]), 1)
+        self.assertRegex("\n".join(lines), r"Starting opencode in")
+
+    def test_a_handoff_above_the_repo_root_is_not_used(self):
+        (self.home / "HANDOFF.md").write_text("somebody else's notes", encoding="utf-8")
+        repo = Path(os.path.abspath(self.home / "repo"))
+        work = repo / "src"
+        work.mkdir(parents=True)
+        argv = self.run_continue("opencode", work, repo)
+        self.assertNotIn("--prompt", argv)
+
+    def test_the_continue_prompt_keeps_its_project_memory_lines(self):
+        path = Path(os.path.abspath(self.home / "HANDOFF.md"))
+        text = ags.continue_prompt(path)
+        self.assertEqual(text.count(str(path)), 2)  # read it first, update it last
+        self.assertIn("memory.py search", text)
 
     def test_resume_from_forks_the_transcript_and_prints_the_caveats(self):
         t = self.home / "t.jsonl"
@@ -807,7 +870,7 @@ class ClaudeFlags(unittest.TestCase):
 
     def test_claude_only_flags_are_refused_for_other_agents(self):
         for argv in (["--doctor"], ["--agent", "pi", "--doctor"], ["--agent", "pi", "--copy-user-settings"],
-                     ["--agent", "codex", "--resume-from", "latest"], ["--continue-local"],
+                     ["--agent", "codex", "--resume-from", "latest"], ["--agent", "shell", "--continue-local"],
                      ["--agent", "claude", "--resume-from", "x", "--continue-local"]):
             with self.subTest(argv=argv):
                 self.bad(argv)
@@ -845,21 +908,70 @@ class RunPyHooks(unittest.TestCase):
             run.parse_args(["--agent", "bogus"])
         self.assertEqual(cm.exception.code, 2)
 
-    def test_config_only_without_an_agent_is_a_usage_error(self):
-        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as cm:
-            run.parse_args(["--agent-config-only"])
-        self.assertEqual(cm.exception.code, 2)
+    def test_shell_only_flags_are_refused_for_an_explicit_shell(self):
+        for flag in (["--agent-config-only"], ["--continue-local"], ["--workspace", "x"]):
+            with self.subTest(flag=flag), contextlib.redirect_stderr(io.StringIO()) as err, \
+                    self.assertRaises(SystemExit) as cm:
+                run.parse_args(["--agent", "shell", *flag])
+            self.assertEqual(cm.exception.code, 2)
+            self.assertIn(f"{flag[0]} needs --agent pi, opencode, codex or claude", err.getvalue())
+
+    def test_shell_only_flags_parse_without_an_agent_flag(self):
+        # the app may come from HOMEPORT_CODING_APP in .env, so parsing cannot know yet
+        a = run.parse_args(["--continue-local", "--agent-config-only", "--workspace", "x"])
+        self.assertTrue(a.continue_local and a.agent_config_only)
+        self.assertEqual(a.workspace, "x")
 
     def test_workspace_flag_parses_with_an_agent(self):
         self.assertEqual(run.parse_args(["--agent", "pi", "--workspace", "x"]).workspace, "x")
         self.assertIsNone(run.parse_args(["--agent", "pi"]).workspace)
 
-    def test_workspace_without_an_agent_or_with_shell_is_a_usage_error(self):
-        for argv in (["--workspace", "x"], ["--agent", "shell", "--workspace", "x"]):
-            with self.subTest(argv=argv), contextlib.redirect_stderr(io.StringIO()), \
-                    self.assertRaises(SystemExit) as cm:
-                run.parse_args(argv)
-            self.assertEqual(cm.exception.code, 2)
+    def test_workspace_with_an_explicit_shell_is_a_usage_error(self):
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as cm:
+            run.parse_args(["--agent", "shell", "--workspace", "x"])
+        self.assertEqual(cm.exception.code, 2)
+
+    def main_saved(self, argv, app, **kw):
+        """main_with, with HOMEPORT_CODING_APP set to `app` (None: not saved at all)."""
+        with mock.patch.dict(os.environ):
+            os.environ.pop("HOMEPORT_CODING_APP", None)
+            if app:
+                os.environ["HOMEPORT_CODING_APP"] = app
+            return self.main_with(argv, **kw)
+
+    def test_saved_app_lets_continue_local_reach_agent_setup(self):
+        with tempfile.TemporaryDirectory() as d:
+            shell, agent, code = self.main_saved(["--continue-local"], "opencode", cwd=d)
+            shell.assert_not_called()
+            agent.assert_called_once()
+            self.assertEqual(agent.call_args[0][0], "opencode")
+            self.assertTrue(agent.call_args[1]["continue_local"])
+            self.assertEqual(code, 0)
+
+    def test_saved_app_lets_workspace_and_config_only_reach_agent_setup(self):
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as mine:
+            _, agent, _ = self.main_saved(["--workspace", mine, "--agent-config-only"], "codex", cwd=d, project=d)
+            agent.assert_called_once()
+            self.assertEqual(agent.call_args[0][0], "codex")
+            self.assertEqual(agent.call_args[0][3], str(Path(mine).resolve()))
+            self.assertTrue(agent.call_args[1]["config_only"])
+
+    def test_explicit_app_wins_over_the_saved_one_for_these_flags(self):
+        with tempfile.TemporaryDirectory() as d:
+            _, agent, _ = self.main_saved(["--agent", "pi", "--continue-local"], "shell", cwd=d)
+            self.assertEqual(agent.call_args[0][0], "pi")
+
+    def test_saved_shell_or_nothing_saved_refuses_the_flags_with_exit_2(self):
+        for saved in ("shell", None):
+            for flag in (["--continue-local"], ["--agent-config-only"], ["--workspace", "x"]):
+                err = io.StringIO()
+                with self.subTest(saved=saved, flag=flag), tempfile.TemporaryDirectory() as d, \
+                        contextlib.redirect_stderr(err):
+                    shell, agent, code = self.main_saved(flag, saved, cwd=d)
+                    self.assertEqual(code, 2)
+                    agent.assert_not_called()
+                    shell.assert_not_called()
+                    self.assertIn(f"{flag[0]} needs --agent pi, opencode, codex or claude", err.getvalue())
 
     def main_with(self, argv, cwd=None, project=None):
         shell, agent = mock.Mock(), mock.Mock(return_value=0)

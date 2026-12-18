@@ -6,7 +6,8 @@ import os
 import sys
 
 import app_roots, runlog
-from agl.app import agent, bootstrap, doctor, pick, ports as app_ports, probe as probe_app, server
+from agl.app import agent, app_choice, bootstrap, doctor, pick, ports as app_ports
+from agl.app import probe as probe_app, server
 from agl.app import uninstall
 from agl.platform import uninstall_ops
 from agl.platform import config, hardware, homeport_life, http, ollama, process, state, userdata
@@ -59,11 +60,9 @@ def parse_args(argv=None):
     if args.model and args.model_flag and args.model != args.model_flag:
         ap.error("give the model once: python run.py <tag> or --model <tag>")
     args.model = args.model_flag or args.model
-    shell_flags = (("--workspace", args.workspace), ("--agent-config-only", args.agent_config_only),
-                   ("--continue-local", args.continue_local))
-    for flag, on in shell_flags:
-        if on and args.agent in (None, "shell"):
-            ap.error(f"{flag} needs --agent pi, opencode, codex or claude")
+    # No --agent: the app may still come from .env, so handle_agent refuses a shell choice later.
+    if args.agent == "shell" and app_choice.refused_flag(args):
+        ap.error(app_choice.refusal(app_choice.refused_flag(args)))
     claude_flags = (("--doctor", args.doctor), ("--copy-user-settings", args.copy_user_settings),
                     ("--resume-from", args.resume_from))
     for flag, on in claude_flags:

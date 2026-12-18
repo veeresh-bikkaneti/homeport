@@ -35,13 +35,16 @@ HELP = {
         "pre-configured for your local model. Without it, the first setup run asks and saves "
         "the answer as HOMEPORT_CODING_APP in .env"
     ),
-    "agent_config_only": "with --agent: write the agent's config, print how to start it, and exit",
+    "agent_config_only": (
+        "with --agent, or the app saved as HOMEPORT_CODING_APP: write the agent's config, "
+        "print how to start it, and exit"
+    ),
     "workspace": (
-        "with --agent: the project folder the agent works in (default: the folder you "
+        "with --agent, or the app saved as HOMEPORT_CODING_APP: the project folder the agent works in (default: the folder you "
         "ran this from, or this repo's workspace/ folder when you run it from here)"
     ),
     "continue_local": (
-        "with --agent: start with the prompt that makes the agent read HANDOFF.md and carry on"
+        "with --agent, or the app saved as HOMEPORT_CODING_APP: start with the prompt that makes the agent read HANDOFF.md and carry on"
     ),
     "coding_apps": (
         "print how to connect VS Code, Continue, terminal agents, Antigravity and "

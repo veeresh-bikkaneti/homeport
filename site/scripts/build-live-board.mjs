@@ -47,7 +47,7 @@ export function render({ snapshot, now = new Date() }) {
     </div>
   </section>
   <noscript><p class="status">This board needs JavaScript to read GitHub. The issues are at <a href="${REPO}/issues?q=label%3Astory">GitHub Issues</a>.</p></noscript>
-  <p class="boardfoot">Source: <a href="${REPO}/issues?q=label%3Astory">stories on GitHub Issues</a>. Rules: <a href="${REPO}/blob/main/site/scripts/board-rules.mjs">board-rules.mjs</a>. Earlier markdown board: <a href="iteration.html">Iteration 1 review</a>.</p>
+  <p class="boardfoot">Source: <a href="${REPO}/issues?q=label%3Astory">stories on GitHub Issues</a>. Rules: <a href="${REPO}/blob/main/site/scripts/board-rules.mjs">board-rules.mjs</a>. This is the only current board. The markdown board of the closed first iteration is kept as an <a href="iteration.html">archive</a>.</p>
   <script type="application/json" id="board-data">${snapshot ? embed(snapshot) : "null"}</script>`;
   return shell({
     title: "Scrum board",

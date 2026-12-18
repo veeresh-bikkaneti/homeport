@@ -1,6 +1,7 @@
 // What the two dashboards share: the agile vocabulary, the markdown parsers, the card face and the page shell.
-// Product level (site/product.html) reads docs/ROADMAP.md; iteration level (site/board.html) reads docs/KANBAN.md.
-// Both read the card table in KANBAN.md. A typo in a lane, status, phase, type, goal or iteration fails the build.
+// The product dashboard (site/product.html) reads docs/ROADMAP.md; the iteration review (site/iteration.html, an archive of
+// finished iterations) reads docs/KANBAN.md. Both read the card table in KANBAN.md. The board people work from is the live
+// one (site/board.html, from GitHub Issues), which does not use this file. A typo in a lane, status, phase, type, goal or iteration fails the build.
 import { readFileSync, existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";

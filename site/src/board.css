@@ -38,7 +38,7 @@
 
 .boardwrap { padding-bottom: 6px; } /* no overflow here: a scroll container would pin the sticky status header 60px low */
 .lanehead, .lane { min-width: 0; }
-.lanehead { position: sticky; top: 60px; z-index: 3; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; padding: 8px 0; background: rgba(23, 34, 45, .94); backdrop-filter: blur(6px); border-bottom: 1px solid var(--edge); }
+.lanehead { position: sticky; top: 60px; z-index: 3; display: grid; grid-template-columns: repeat(var(--cols, 6), minmax(0, 1fr)); gap: 10px; padding: 8px 0; background: rgba(23, 34, 45, .94); backdrop-filter: blur(6px); border-bottom: 1px solid var(--edge); }
 .lanehead .corner { display: none; }
 .lanehead span[data-status] { display: flex; align-items: center; gap: 8px; font: 800 16px var(--display); letter-spacing: .08em; text-transform: uppercase; padding: 0 4px; border-top: 3px solid var(--st); padding-top: 6px; }
 .lanehead span b { margin-left: auto; font: 500 12px var(--mono); color: var(--muted); border: 1px solid var(--edge); border-radius: 999px; padding: 1px 8px; }
@@ -47,7 +47,7 @@
 .lanelabel h3 { margin: 0; font: 800 24px var(--display); letter-spacing: .06em; text-transform: uppercase; }
 .lanelabel p { margin: 0; color: var(--muted); font-size: 14px; }
 .lanelabel .wip { margin-left: auto; font: 500 12px var(--mono); color: var(--muted); }
-.cells { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.cells { display: grid; grid-template-columns: repeat(var(--cols, 6), minmax(0, 1fr)); gap: 10px; align-items: start; }
 .cell { min-height: 74px; padding: 8px; background: rgba(34, 50, 63, .5); border: 1px solid var(--edge); border-top: 3px solid var(--st); border-radius: 10px; }
 .cell h4 { display: none; margin: 0 0 8px; font: 800 15px var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--st); }
 .cell .none { margin: 6px 4px; font: 500 11px var(--mono); color: var(--muted); letter-spacing: .06em; }
@@ -257,7 +257,23 @@
 .dod[open] p { position: absolute; left: 8px; right: 8px; top: 100%; z-index: 3; margin: 0; padding: 10px; background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; font: 400 13px/1.4 var(--body); text-transform: none; letter-spacing: 0; color: var(--text); }
 .swim { border-top: 0; border-bottom: 1px solid var(--edge); }
 .swim > summary { cursor: pointer; padding: 8px 4px; font: 800 17px var(--display); text-transform: uppercase; background: var(--bg-2); }
+.swim > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
 .swim > summary small { font: 400 13px var(--body); text-transform: none; color: var(--muted); }
+.swim:not([open]) > summary { opacity: .7; }
+.lprog { flex: 0 0 90px; height: 6px; border-radius: 3px; background: var(--edge); overflow: hidden; }
+.lprog i { display: block; height: 100%; background: var(--c-closed, #8fdc9a); }
+.archive { margin: 0 0 18px; padding: 12px 16px; border: 1px solid var(--edge); border-left: 4px solid var(--c-active, #f2b450); border-radius: 8px; background: var(--panel-2); }
+.archive p { margin: 0; }
+.sprintstrip { margin: 0 0 18px; }
+.sprintstrip h2 small { font: 400 13px var(--body); color: var(--muted); }
+.sprintstrip p { margin: 8px 0 0; }
+.sprintstrip p b { font: 800 26px var(--display); color: var(--holo); }
+.sprintstrip p b small { font-size: 15px; color: var(--muted); }
+.sprintstates { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.sprintstates li { padding: 8px 10px; border: 1px solid var(--edge); border-top: 3px solid var(--c); border-radius: 8px; background: var(--panel-2); }
+.sprintstates b { display: block; font: 800 28px/1 var(--display); }
+.sprintstates span { font: 500 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.lanenote { margin: 10px 4px; font: 500 12px var(--mono); color: var(--muted); }
 .swim[data-lane="Expedite"] > summary { box-shadow: inset 4px 0 var(--ember); }
 .lanegrid { padding: 8px 0; }
 .lanegrid .cell { min-height: 40px; background: rgba(29, 43, 56, .45); border: 1px solid rgba(58, 80, 97, .5); border-radius: 8px; padding: 6px; }

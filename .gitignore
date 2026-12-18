@@ -103,6 +103,7 @@ workspace/*
 /site/gate-shots/
 /site/docs/
 /site/board.html
+/site/iteration.html
 /site/product.html
 /.gstack/
 /site/.claude-flow/

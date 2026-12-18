@@ -195,3 +195,50 @@
   .phases { grid-template-columns: repeat(2, 1fr); }
   .tile b { font-size: 34px; }
 }
+
+/* live board (board.html): tabs, the story grid, the taskboard and the story dashboard */
+:root { --c-new: #93a7b6; --c-active: #f2b450; --c-resolved: #8fb4ff; --c-closed: #8fdc9a; }
+[data-col="New"] { --c: var(--c-new); } [data-col="Active"] { --c: var(--c-active); }
+[data-col="Resolved"] { --c: var(--c-resolved); } [data-col="Closed"] { --c: var(--c-closed); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--edge); margin: 0 0 14px; }
+.tabs button { font: 700 15px var(--body); color: var(--muted); background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 14px; min-height: 44px; cursor: pointer; }
+.tabs button[aria-selected="true"] { color: var(--text); border-color: var(--holo); }
+.tabs #board-refresh { margin-left: auto; border: 1px solid var(--edge); border-radius: 999px; min-height: 40px; align-self: center; }
+.tabs button:focus-visible { outline: 2px solid var(--holo); outline-offset: 2px; }
+.status { color: var(--muted); min-height: 1.4em; margin: 0 0 10px; }
+.view { overflow-x: auto; }
+.grid4, .grid3 { display: grid; gap: 0; min-width: 960px; border-top: 1px solid var(--edge); }
+.grid4 { grid-template-columns: 130px repeat(4, minmax(0, 1fr)); }
+.grid3 { grid-template-columns: minmax(0, 1.2fr) repeat(3, minmax(0, 1fr)); min-width: 760px; }
+.grid4 > div, .grid3 > div { border-bottom: 1px solid var(--edge); padding: 10px 8px; }
+.colh { font: 500 13px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--text); box-shadow: inset 0 3px var(--c, transparent); }
+.colh small { display: block; text-transform: none; letter-spacing: 0; color: var(--muted); }
+.lanecell h3 { font: 800 20px var(--display); text-transform: uppercase; margin: 0; }
+.lanecell small, .rowh small { display: block; color: var(--muted); font-size: 13px; }
+.stories, .tasks { list-style: none; margin: 0; padding: 0; }
+.story { background: rgba(34, 50, 63, .78); border: 1px solid var(--edge); border-left: 4px solid var(--c, var(--holo)); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 8px; }
+.cell[data-col] .story { border-left-color: var(--c); }
+.story h4 { font: 700 15px/1.35 var(--body); margin: 0 0 6px; }
+.story .tasks li { font-size: 14px; color: var(--text); padding: 1px 0; }
+.story .tasks li[data-col="Done"] { color: var(--muted); text-decoration: line-through; }
+.story .meta { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+.flag { color: var(--ember); }
+.bar { height: 6px; border-radius: 3px; background: var(--edge); overflow: hidden; margin: 6px 0; }
+.bar i { display: block; height: 100%; background: var(--holo); }
+.task { background: rgba(34, 50, 63, .78); border: 1px solid var(--edge); border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; font-size: 14px; }
+.sprint { font: 500 13px var(--mono); color: var(--muted); margin: 0 0 8px; }
+.finding { font: 800 clamp(28px, 4vw, 40px)/1.05 var(--display); text-transform: uppercase; margin: 8px 0 14px; }
+.prow { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 48px; gap: 12px; align-items: center; font-size: 15px; padding: 4px 0; }
+.cfd, .burn { display: flex; gap: 3px; align-items: flex-end; height: 180px; border-bottom: 1px solid var(--edge); }
+.cfd div { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
+.cfd s, .legend [data-col] i { display: block; background: var(--c); text-decoration: none; }
+.burn div { flex: 1; height: 100%; position: relative; }
+.burn s { position: absolute; bottom: 0; left: 15%; right: 15%; background: var(--holo); text-decoration: none; }
+.burn s.ideal { left: 0; right: 0; background: none; border-top: 2px dashed var(--muted); opacity: .6; }
+.axis { display: flex; justify-content: space-between; font: 500 12px var(--mono); color: var(--muted); margin-top: 4px; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; }
+.legend .actual i { background: var(--holo); } .legend .ideal i { border-top: 2px dashed var(--muted); height: 0; }
+.rules p { max-width: 75ch; }
+@media (max-width: 900px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

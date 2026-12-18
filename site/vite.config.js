@@ -35,6 +35,7 @@ export default defineConfig({
         firstrun: resolve(here, "docs/first-run-windows.html"),
         product: resolve(here, "product.html"),
         board: resolve(here, "board.html"),
+        iteration: resolve(here, "iteration.html"),
       },
     },
   },

@@ -1,8 +1,9 @@
-// Renders the ITERATION board (site/board.html) from docs/KANBAN.md: one iteration's goal, swim lanes, statuses,
+// Renders the Iteration 1 review page (site/iteration.html) from docs/KANBAN.md: one iteration's goal, swim lanes, statuses,
 // delivery phases and its review. The product level (goals, roadmap, backlog) is site/product.html, built from
 // docs/ROADMAP.md by build-product.mjs. Edit a card's Status cell on GitHub and the board follows at the next build.
 // A missing file or section, an unknown lane, status, phase, type, goal or iteration, or a duplicate card id fails
-// the build, so a typo cannot silently drop a card. Writes site/board.html (git-ignored); vite picks it up as an input.
+// the build, so a typo cannot silently drop a card. Writes site/iteration.html (git-ignored); vite picks it up as an input.
+// The live board (site/board.html) reads GitHub Issues instead: see build-live-board.mjs.
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -141,8 +142,8 @@ ${lanes}
 
 export function build() {
   const text = readSources({ kanban: "docs/KANBAN.md", roadmap: "docs/ROADMAP.md" });
-  writeFileSync(resolve(SITE_DIR, "board.html"), render({ ...text, merges: gitMerges(ROOT) }));
-  console.log("board: rendered site/board.html");
+  writeFileSync(resolve(SITE_DIR, "iteration.html"), render({ ...text, merges: gitMerges(ROOT) }));
+  console.log("board: rendered site/iteration.html");
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) build();

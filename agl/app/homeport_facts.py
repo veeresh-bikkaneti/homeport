@@ -50,8 +50,31 @@ def vram_gb(total_mb):
     return total_mb / 1024 if isinstance(total_mb, (int, float)) and not isinstance(total_mb, bool) else None
 
 
+_KV_SEEN = {}  # (name, size, window env, cache env) -> GiB or None: the deck refreshes often, /api/show is read once
+
+
+def _kv_gib(ports, name, size_gb, shows):
+    """The cache the model menu counts for an installed model (window_fit.kv_gib_for), or None: ports cannot show a
+    model, the call failed, or the shape is missing. `shows` is how many reads this pass may still make."""
+    show = getattr(ports.ollama, "show", None)
+    if show is None:
+        return None
+    key = (name, size_gb, os.environ.get("OLLAMA_CONTEXT_LENGTH"), os.environ.get("OLLAMA_KV_CACHE_TYPE"))
+    if key not in _KV_SEEN:
+        if shows[0] <= 0:
+            return None
+        shows[0] -= 1
+        try:
+            _KV_SEEN[key] = window_fit.kv_gib_for(name, show(name), os.environ.get)
+        except Exception:
+            return None
+    return _KV_SEEN[key]
+
+
 def installed(ports, gb):
-    return [{"name": d["name"], "fit": homeport_commands.fit_of(d.get("size_gb"), gb)}
+    shows = [window_fit.MAX_KV_SHOWS]
+    return [{"name": d["name"], "fit": homeport_commands.fit_of(d.get("size_gb"), gb,
+                                                                kv_gb=_kv_gib(ports, d["name"], d.get("size_gb"), shows))}
             for d in ports.ollama.installed_details().values()]
 
 

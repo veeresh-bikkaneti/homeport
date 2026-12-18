@@ -1,25 +1,58 @@
 """C2 relay: pure decisions for the local relay that sits between a coding app and Ollama. No I/O.
 
-When a chat request is bigger than the real window, keep the system messages, the first user message (the goal)
-and the latest messages, and drop the oldest middle turns. An assistant turn and the tool results after it go
-together, so a tool call is never left without its result. The relay also reports the real window in /api/show,
-so the app budgets for the window that is loaded, not the model's trained maximum (inferred root cause, C2 doc).
+When a chat request is bigger than the real window, the relay shrinks it until it fits and never refuses it
+(a big prompt is allowed; the relay's job is to make it fit). In order:
+  1. drop the oldest middle turns, keeping the system messages, the first user message (the goal), the latest
+     user message and the last few messages;
+  2. if that is still too big, drop older turns from the tail too, down to the latest user message;
+  3. if it is still too big, cut the middle out of the longest texts: tool results first, then assistant text,
+     then the goal and older user messages, and the latest user message last. Each cut keeps the start and the end.
+An assistant turn and the tool results after it go together, so a tool call is never left without its result.
+System messages, `tools` and tool-call arguments are never cut, so a request whose system messages and tools alone
+are over the window goes out as small as it can get, not refused. The relay also reports the real window in
+/api/show, so the app budgets for the window that is loaded, not the model's trained maximum (inferred root
+cause, C2 doc).
 """
 
 import json
 import re
 
-CHARS_PER_TOKEN = 4  # the same rough count as agl.core.checkpoint.tokens
+# Code and JSON run fewer characters per token than prose, so 4 undercounted them. 3 is a safer guess. It is
+# inferred, not measured: no tokenizer is available here. agl.core.checkpoint keeps its own 4 on purpose: that
+# count sizes a markdown file against a target, and sharing this one would move its cap and the step budgets.
+CHARS_PER_TOKEN = 3
 RESERVE = 1024       # room left for the answer
-KEEP_LAST = 6        # the latest messages are always kept
+KEEP_LAST = 6        # the latest messages are kept as long as the request fits
 CHAT_PATHS = ("/api/chat", "/v1/chat/completions")
-NOTE = ("({n} earlier messages were trimmed to fit the {window}-token window. "
-        "Read .agl/checkpoint.md for the plan and what is done.)")
+NOTE = "(To fit the {window}-token window, the relay {what}. Read .agl/checkpoint.md for the plan and what is done.)"
+CUT_MARK = "\n[... {n} characters cut by the relay to fit the window ...]\n"
+CUT_SLACK = 80       # characters kept back for the cut marker
+FLOORS = (1500, 120)  # characters a cut text keeps: a gentle pass first, then a hard one
+LAST_GROUP = 3       # cut order: 0 tool results, 1 assistant, 2 other user messages, 3 the latest user message
+
+
+class Cut(int):
+    """The messages dropped, as a number. `.shortened` is how many long messages lost their middle."""
+
+    def __new__(cls, dropped=0, shortened=0):
+        item = super().__new__(cls, dropped)
+        item.shortened = shortened
+        return item
 
 
 def tokens(value):
     """A rough token count of a message list or a request body."""
     return len(json.dumps(value, ensure_ascii=False)) // CHARS_PER_TOKEN
+
+
+def describe(dropped, shortened):
+    """What the relay did, in words: used by the note in the request and by the relay log line."""
+    parts = []
+    if dropped:
+        parts.append(f"dropped {dropped} earlier message{'' if dropped == 1 else 's'}")
+    if shortened:
+        parts.append(f"shortened {shortened} long message{'' if shortened == 1 else 's'}")
+    return " and ".join(parts)
 
 
 def _units(middle):
@@ -51,25 +84,131 @@ def _split(messages):
     return messages[:head_end], messages[head_end:tail_start], messages[tail_start:]
 
 
+def _is_user(msg):
+    return isinstance(msg, dict) and msg.get("role") == "user"
+
+
+def _droppable(units, middle_count):
+    """Unit numbers that may be dropped, oldest first. The latest user message and what follows it in the tail stay."""
+    latest = next((n for n in range(len(units) - 1, -1, -1) if any(_is_user(m) for m in units[n])), None)
+    if latest is not None and latest >= middle_count:
+        keep_from = latest  # the latest user message is in the tail: it and every turn after it stay
+    else:
+        keep_from = len(units) - 1  # it is in the middle (or there is none): the last turn stays
+    return [n for n in range(len(units)) if n != latest and (n < middle_count or n < keep_from)]
+
+
+def _assemble(head, units, dropped, note):
+    kept = [m for n, unit in enumerate(units) if n not in dropped for m in unit]
+    return head + ([note] if note else []) + kept
+
+
+def _note(dropped, shortened, window):
+    return {"role": "system", "content": NOTE.format(window=window, what="has " + describe(dropped, shortened))}
+
+
+def _drop_least(body, parts, window, limit):
+    """How many of the droppable units, oldest first, must go for the request to fit (all of them if none is enough)."""
+    head, units, order = parts
+    count = {n: len(unit) for n, unit in enumerate(units)}
+
+    def fits(k):
+        gone = set(order[:k])
+        note = _note(sum(count[n] for n in gone), 1, window) if gone else None
+        return tokens({**body, "messages": _assemble(head, units, gone, note)}) <= limit
+
+    low, high = 0, len(order)
+    while low < high:  # fewer dropped units never makes the request bigger: bisect
+        mid = (low + high) // 2
+        low, high = (low, mid) if fits(mid) else (mid + 1, high)
+    return low
+
+
+def _texts(msg):
+    """[(part, text)] for the text a message holds. `part` is None for a plain string, else the index in a list."""
+    content = msg.get("content") if isinstance(msg, dict) else None
+    if isinstance(content, str):
+        return [(None, content)]
+    if isinstance(content, list):
+        return [(i, p["text"]) for i, p in enumerate(content) if isinstance(p, dict) and isinstance(p.get("text"), str)]
+    return []
+
+
+def _with_text(msg, part, text):
+    if part is None:
+        return {**msg, "content": text}
+    parts = list(msg["content"])
+    parts[part] = {**parts[part], "text": text}
+    return {**msg, "content": parts}
+
+
+def _group(messages, index, latest):
+    """Cut order of a message, or None when it is never cut (system messages and anything else)."""
+    role = messages[index].get("role") if isinstance(messages[index], dict) else None
+    if role == "user":
+        return LAST_GROUP if index == latest else 2
+    return {"tool": 0, "assistant": 1}.get(role)
+
+
+def _cut_text(text, over, floor):
+    """`text` with its middle replaced by a marker, `over` characters shorter if it can. None if it cannot shrink."""
+    keep = max(floor, len(text) - over - CUT_SLACK)
+    mark = CUT_MARK.format(n=len(text) - keep)
+    if keep + len(mark) >= len(text):
+        return None
+    front = keep - keep // 2
+    return text[:front] + mark + text[len(text) - keep // 2:]
+
+
+def _slots(messages, group):
+    """(index, part, text) of every text in this cut group, longest first."""
+    latest = max((i for i, m in enumerate(messages) if _is_user(m)), default=None)
+    found = [(i, part, text) for i in range(len(messages)) if _group(messages, i, latest) == group
+             for part, text in _texts(messages[i])]
+    return sorted(found, key=lambda slot: -len(slot[2]))
+
+
+def _shorten(body, messages, limit):
+    """(messages, indexes): the same messages with the middle of long texts cut until the request fits."""
+    out, changed = list(messages), set()
+    for floor in FLOORS:
+        for group in range(LAST_GROUP + 1):
+            for i, part, text in _slots(out, group):
+                if len(text) <= floor + len(CUT_MARK) + CUT_SLACK:
+                    continue
+                over = tokens({**body, "messages": out}) - limit
+                if over <= 0:
+                    return out, changed
+                new = _cut_text(text, over * CHARS_PER_TOKEN, floor)
+                if new is not None:
+                    out[i] = _with_text(out[i], part, new)
+                    changed.add(i)
+    return out, changed
+
+
 def trim(body, window, *, reserve=RESERVE):
-    """(new_body, dropped). `body` is a parsed chat request. Returns it unchanged when it fits or has no messages."""
+    """(new_body, cut). `body` is a parsed chat request. `cut` is the number of messages dropped, with `.shortened`
+    for the long ones that lost their middle. The body comes back as the same object when nothing was changed:
+    that is how a caller tells. It is unchanged too when it fits or has no messages."""
     messages = body.get("messages") if isinstance(body, dict) else None
     limit = window - reserve
     if not isinstance(messages, list) or tokens(body) <= limit:
-        return body, 0
+        return body, Cut()
     head, middle, tail = _split(messages)
-    units = _units(middle)
-    dropped = 0
-    note = {"role": "system", "content": ""}
-    while units:
-        dropped += len(units.pop(0))
-        note["content"] = NOTE.format(n=dropped, window=window)
-        kept = head + [note] + [m for u in units for m in u] + tail
-        if tokens({**body, "messages": kept}) <= limit:
-            break
-    if not dropped:
-        return body, 0
-    return {**body, "messages": head + [note] + [m for u in units for m in u] + tail}, dropped
+    units = _units(middle) + _units(tail)
+    order = _droppable(units, len(_units(middle)))
+    k = _drop_least(body, (head, units, order), window, limit)
+    gone = set(order[:k])
+    dropped = sum(len(units[n]) for n in gone)
+    kept = _assemble(head, units, gone, _note(dropped, len(messages), window))
+    if tokens({**body, "messages": kept}) > limit:
+        kept, changed = _shorten(body, kept, limit)
+    else:
+        changed = set()
+    if not (dropped or changed):
+        return body, Cut()
+    kept[len(head)] = _note(dropped, len(changed), window)
+    return {**body, "messages": kept}, Cut(dropped, len(changed))
 
 
 LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "::1")

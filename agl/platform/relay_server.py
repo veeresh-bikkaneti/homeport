@@ -1,7 +1,8 @@
 """C2 relay: a small HTTP server on 127.0.0.1 that forwards a coding app's requests to Ollama. It refuses web
 pages from other sites and anything off the allowlist (agl.core.relay_trim.refusal). It changes two things:
-chat requests bigger than the window are trimmed, and /api/show reports the real window. Replies stream back
-as they arrive, so NDJSON streaming and tool calls pass through intact. It never changes Ollama's own settings.
+chat requests bigger than the window are trimmed (older turns dropped, long texts shortened, never refused), and
+/api/show reports the real window. Replies stream back as they arrive, so NDJSON streaming and tool calls pass
+through intact. It never changes Ollama's own settings.
 
 The trim and /api/show decisions arrive as callables from the caller; this module holds only I/O.
 The request hooks (`on_request`, `on_done`) get plain dicts; agl.core.requests turns them into log rows.
@@ -196,10 +197,11 @@ class Relay(BaseHTTPRequestHandler):
         except ValueError:
             return data  # not JSON: forward it as it is and let Ollama answer
         window = self._window()
-        new, dropped = self.trim(body, window)
-        if not dropped:
+        new, cut = self.trim(body, window)
+        if new is body:  # nothing dropped and nothing shortened: forward the bytes as they came
             return data
-        self.log(f"[relay] trimmed {dropped} older messages to fit the {window}-token window")
+        what = relay_trim.describe(cut, getattr(cut, "shortened", 0))
+        self.log(f"[relay] trimmed the request to fit the {window}-token window: {what}")
         return json.dumps(new, ensure_ascii=False).encode("utf-8")
 
     def _shown(self, raw):

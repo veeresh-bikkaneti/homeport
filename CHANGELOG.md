@@ -6,6 +6,7 @@ All the notable changes to Homeport live here, newest first. The format follows 
 
 ### Fixed
 
+- The relay no longer sends a chat request that is still too big for the window after it dropped the middle turns. It keeps shrinking: older tail turns, then the middle of the longest texts (tool results first, your latest message last). A request with no middle turns is shortened instead of passed through. Its token count also assumes 3 characters per token, not 4, so code and JSON no longer slip over the window.
 - A read-only or locked `homeport-state.json` no longer crashes setup or stop.
 - When Homeport can't write its data folder, setup now says so, prints the PowerShell fix, and starts no hidden copy. A background start that dies leaves its reason in `logs/homeport-start.log`.
 - `Memory index skipped` now names the index file and what to check.

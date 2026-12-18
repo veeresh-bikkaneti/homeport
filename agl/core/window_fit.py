@@ -49,6 +49,17 @@ def kv_bytes_per_token(model_info, kv_type=None):
     return heads_total * (k_len + v_len) * per_value
 
 
+def menu_kv_gib(model_info, tokens, source, kv_type=None):
+    """GiB of KV cache the model menu counts for a model, or None when its shape is missing.
+    `tokens, source` come from context_guard.real_window. When nothing set a window ("default"), Ollama would pick
+    4K, which no coding app can use, so we size against our smallest rung (8K) instead of flattering the model."""
+    per_token = kv_bytes_per_token(model_info, kv_type)
+    if per_token is None:
+        return None
+    window = RUNGS[0] if source == "default" or not tokens else tokens
+    return per_token * window / GIB
+
+
 def room_gib(free_gib, weight_bytes, loaded_vram_bytes=0):
     """GiB left for the cache: free memory, plus this model's own share when it is already loaded,
     minus the weights x FIT_HEADROOM. None when either reading is missing."""

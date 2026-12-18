@@ -6,6 +6,7 @@ helper or root module through the one `ports` object.
 """
 import re
 
+from agl.core import context_guard, window_fit
 from agl.core import ledger as core_ledger
 from agl.core import menu
 
@@ -62,6 +63,37 @@ def _catalog_size(tag, *, ports=None):
     mw = getattr(ports, "model_wizard", None) or menu  # no ports: the pure catalog in core
     want = mw._norm(tag)
     return next((size for t, size, _ in mw.CATALOG if mw._norm(t) == want), None)
+
+
+MAX_KV_SHOWS = 30  # one /api/show per installed file, no more than this many, so a big library cannot stall the menu
+
+
+def installed_info_with_kv(info, base_url, *, ports):
+    """A copy of ports.get_installed_info() where each row also carries "kv_gb": the KV cache of the window that model
+    runs with, which the menu adds to the weights (agl.core.menu.speed_label). Only installed models can have it: it
+    needs /api/show, so download rows keep the plain size x headroom sum. The window is the model's own num_ctx,
+    else OLLAMA_CONTEXT_LENGTH, else our smallest rung (window_fit.menu_kv_gib); the live /api/ps window is not
+    read here because the menu path has no port for it. A row whose shape or /api/show is missing is left as it was."""
+    out, done = {}, {}
+    cache_type = ports.environ_get("OLLAMA_KV_CACHE_TYPE")
+    for tag, row in (info or {}).items():
+        if id(row) not in done:  # installed_info lists one file under its full and its short name: ask once
+            done[id(row)] = dict(row)
+            if len(done) <= MAX_KV_SHOWS:
+                kv_gb = _kv_gib(tag, base_url, ports, cache_type)
+                if kv_gb is not None:
+                    done[id(row)]["kv_gb"] = kv_gb
+        out[tag] = done[id(row)]
+    return out
+
+
+def _kv_gib(tag, base_url, ports, cache_type):
+    try:
+        shown = ports.ollama.show(tag, base_url)
+    except Exception:
+        return None
+    tokens, source = context_guard.real_window([], tag, ports.environ_get("OLLAMA_CONTEXT_LENGTH"), None, shown)
+    return window_fit.menu_kv_gib((shown or {}).get("model_info"), tokens, source, cache_type)
 
 
 def _find_candidate(name, pool, *, ports=None):
@@ -540,7 +572,9 @@ def pick_model(args, base_api, ollama_host, backend, interactive, *, ports, out)
                 scan_library=getattr(args, "scan_library", False),
                 ports=ports,
                 out=out,
-                ask=lambda *a, **k: ports.pick_menu.ask_which_model(*a, ports=ports, out=out, **k),
+                ask=lambda *a, **k: ports.pick_menu.ask_which_model(
+                    *a, ports=ports, out=out, installed_info=installed_info_with_kv(
+                        ports.get_installed_info(), ollama_host, ports=ports), **k),
                 stage=ports.stage,
             )
     except KeyboardInterrupt:

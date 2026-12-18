@@ -4,6 +4,7 @@ No network, no clock, no files (the Layer contract in docs/ARCHITECTURE.md puts 
 The HTTP functions and the interactive chooser stayed in model_wizard.py at the root;
 Phase 4 injects them through agl.core.ports.
 """
+import math
 import re
 
 from agl.core import capabilities
@@ -81,10 +82,25 @@ LEGACY_HEADROOM = 1 / 0.9  # the old "90% of total VRAM" rule, kept as the defau
 SPLIT_RAM_SHARE = 0.7      # share of free RAM we count on when part of the model runs on the CPU
 
 
-def fit_label(size_gb, vram_gb, ram_gb, headroom=LEGACY_HEADROOM):
+def _kv(kv_gb):
+    """The cache size in GiB as a number we trust, else 0.0. Bools, negatives, NaN and infinity count as unknown,
+    so a bad reading never moves a fit word."""
+    ok = isinstance(kv_gb, (int, float)) and not isinstance(kv_gb, bool) and math.isfinite(kv_gb) and kv_gb > 0
+    return float(kv_gb) if ok else 0.0
+
+
+def _need_gb(size_gb, headroom, kv_gb):
+    """Memory a model needs: its file size x headroom, plus the KV cache of the window it runs with. Same sum as
+    window_fit.room_gib, so the menu word and the context step agree."""
+    return size_gb * headroom + _kv(kv_gb)
+
+
+def fit_label(size_gb, vram_gb, ram_gb, headroom=LEGACY_HEADROOM, kv_gb=None):
     """'gpu' if the model sits in VRAM with room to spare, 'split' if part runs on the CPU, else 'too big'.
-    Pass FREE vram and ram with headroom=FIT_HEADROOM to fit against what is available right now."""
-    need = size_gb * headroom
+    Pass FREE vram and ram with headroom=FIT_HEADROOM to fit against what is available right now.
+    `kv_gb` is the KV cache for the window the model will run with (see window_fit.menu_kv_gib). None, the default,
+    means the shape is unknown: the sum is the file size x headroom, as before."""
+    need = _need_gb(size_gb, headroom, kv_gb)
     if need <= vram_gb:
         return "gpu"
     if need <= vram_gb + ram_gb * SPLIT_RAM_SHARE:
@@ -92,17 +108,17 @@ def fit_label(size_gb, vram_gb, ram_gb, headroom=LEGACY_HEADROOM):
     return "too big"
 
 
-def speed_label(size_gb, vram_gb, ram_gb, headroom=FIT_HEADROOM):
+def speed_label(size_gb, vram_gb, ram_gb, headroom=FIT_HEADROOM, kv_gb=None):
     """How fast tokens should come: 'Fast' when the model sits in VRAM, 'Moderate' when it splits with at least half
     in VRAM, 'Slow' when it splits with less (or there is no GPU at all). None when it is too big to run, or the
-    size is unknown. An estimate from size and memory, not a measurement."""
+    size is unknown. An estimate from size, cache and memory, not a measurement."""
     if not size_gb or size_gb <= 0:
         return None
-    fit = fit_label(size_gb, vram_gb, ram_gb, headroom=headroom)
+    fit = fit_label(size_gb, vram_gb, ram_gb, headroom=headroom, kv_gb=kv_gb)
     if fit == "gpu":
         return "Fast"
     if fit == "split":
-        return "Moderate" if vram_gb >= size_gb * headroom / 2 else "Slow"
+        return "Moderate" if vram_gb >= _need_gb(size_gb, headroom, kv_gb) / 2 else "Slow"
     return None
 
 
@@ -188,7 +204,9 @@ def _installed_rows(tags, info, vram_gb, ram_gb, badges, backend):
     for m in tags:
         i = info.get(_norm(m)) or {}
         gb = i.get("size_gb") if isinstance(i.get("size_gb"), (int, float)) and i.get("size_gb") > 0 else None
-        speed = (speed_label(gb, vram_gb, ram_gb, headroom=FIT_HEADROOM) or "Slow") if gb else None
+        # kv_gb is set only by the caller that read this model's shape (pick.installed_info_with_kv). Download rows
+        # (catalog, recommended, upgrade, library) have no /api/show, so they keep the plain size x headroom sum.
+        speed = (speed_label(gb, vram_gb, ram_gb, headroom=FIT_HEADROOM, kv_gb=i.get("kv_gb")) or "Slow") if gb else None
         menu.append({"tag": m, "installed": True, "size_gb": gb, "size_source": "installed" if gb else None,
                      "fit": None, "speed": speed, "badges": _badges(m, badges),
                      "note": "already on this machine" if backend != "openai" else "loaded on your server",

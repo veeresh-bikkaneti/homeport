@@ -212,5 +212,12 @@ class BoardWorkflows(unittest.TestCase):
         self.assertIn("issues: read", wf)
 
 
+class BoardStyles(unittest.TestCase):
+    def test_story_titles_are_not_hidden_by_the_cell_heading_rule(self):
+        css = (ROOT / "site" / "src" / "board.css").read_text(encoding="utf-8")
+        self.assertIn(".cell h4 { display: none;", css)  # the old per-cell heading stays hidden
+        self.assertIn(".cell .story h4 { display: block;", css)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -5,7 +5,17 @@
 export const COLUMNS = [["New", "Proposed"], ["Active", "In progress"], ["Resolved", "Resolved"], ["Closed", "Completed"]];
 export const TASK_COLUMNS = ["To do", "Doing", "Done"];
 export const LANES = ["Product", "Quality", "Platform", "Debt", "Docs"];
-export const LABEL = { story: "story", task: "task", doing: "doing", active: "state: active", resolved: "state: resolved", lane: "lane: " };
+export const LABEL = { story: "story", task: "task", test: "test", failed: "test: failed", doing: "doing", active: "state: active", resolved: "state: resolved", lane: "lane: ", agent: "agent: ", expedite: "P0" };
+// Soft WIP limits, as Azure DevOps sets them: a count over the limit turns red, nothing is blocked. Never on the
+// first or last column. The numbers are the owner's to tune.
+export const WIP = { Active: 4, Resolved: 3 };
+// Definition of Done per column, shown behind the info mark on each column header.
+export const DOD = {
+  New: "Has a lane and at least one task. Ready to pick up.",
+  Active: "Someone is on it: a task is Doing or done, or the story carries state: active.",
+  Resolved: "The code is in. Waiting on the last task, a test or a check.",
+  Closed: "Every task and test under the story is closed. Nothing else counts as done.",
+};
 
 const names = (issue) => (issue.labels || []).map((l) => (typeof l === "string" ? l : l.name));
 export const has = (issue, label) => names(issue).includes(label);
@@ -15,6 +25,24 @@ export const laneOf = (issue) => {
   return LANES.includes(name) ? name : "Unplanned";
 };
 export const isOpen = (issue) => issue.state !== "closed";
+
+// Swim lanes, Azure DevOps style: Expedite on top for P0 stories, then the lane: labels, then Unplanned.
+export const swimlaneOf = (issue) => (has(issue, LABEL.expedite) ? "Expedite" : laneOf(issue));
+
+// The assigned agent: an "agent: <name>" label first, because agents are not GitHub accounts; else the first
+// assignee's login. Empty when nobody holds it.
+export function agentOf(issue) {
+  const label = names(issue).find((n) => n.startsWith(LABEL.agent));
+  if (label) return label.slice(LABEL.agent.length).trim();
+  return (issue.assignees || [])[0] || "";
+}
+
+// A test case is a sub-issue labelled "test". Closed as completed = Passed, "test: failed" = Failed, else Not run.
+export function testOutcome(test) {
+  if (has(test, LABEL.failed)) return "Failed";
+  if (!isOpen(test) && test.state_reason !== "not_planned") return "Passed";
+  return "Not run";
+}
 
 // Tasks grouped under their story by parent_issue_url, so one list call covers every task.
 export function tasksOf(story, tasks) {

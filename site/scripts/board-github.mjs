@@ -4,6 +4,7 @@ export const API = "https://api.github.com";
 
 const slim = (i) => ({
   number: i.number, title: i.title, state: i.state, url: i.url, html_url: i.html_url, labels: (i.labels || []).map((l) => (typeof l === "string" ? l : l.name)),
+  assignees: (i.assignees || []).map((a) => a.login), state_reason: i.state_reason || null,
   created_at: i.created_at, closed_at: i.closed_at, parent_issue_url: i.parent_issue_url || null,
   milestone: i.milestone ? { title: i.milestone.title, due_on: i.milestone.due_on, created_at: i.milestone.created_at } : null,
 });
@@ -23,14 +24,14 @@ export function client({ repo, fetch, token = "" }) {
   return {
     call,
     async load({ eventPages = 1 } = {}) {
-      const [stories, tasks] = await Promise.all([issues("story"), issues("task")]);
+      const [stories, tasks, tests] = await Promise.all([issues("story"), issues("task"), issues("test")]);
       const events = [];
       for (let p = 1; p <= eventPages; p += 1) {
         const page = await call(`/issues/events?per_page=100&page=${p}`);
         events.push(...page.filter((e) => e.event === "labeled" && e.label && e.issue).map((e) => ({ event: e.event, label: e.label.name, issue: e.issue.number, at: e.created_at })));
         if (page.length < 100) break;
       }
-      return { repo, at: new Date().toISOString(), stories, tasks, events };
+      return { repo, at: new Date().toISOString(), stories, tasks, tests, events };
     },
     async issue(n) { return slim(await call(`/issues/${n}`)); },
     async subIssues(n) { return (await call(`/issues/${n}/sub_issues?per_page=100`)).map(slim); },

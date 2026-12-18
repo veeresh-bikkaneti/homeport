@@ -219,7 +219,7 @@
 .stories, .tasks { list-style: none; margin: 0; padding: 0; }
 .story { background: rgba(34, 50, 63, .78); border: 1px solid var(--edge); border-left: 4px solid var(--c, var(--holo)); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 8px; }
 .cell[data-col] .story { border-left-color: var(--c); }
-.story h4 { font: 700 15px/1.35 var(--body); margin: 0 0 6px; }
+.cell .story h4 { display: block; font: 700 15px/1.35 var(--body); letter-spacing: normal; text-transform: none; color: var(--text); margin: 0 0 6px; }
 .story .tasks li { font-size: 14px; color: var(--text); padding: 1px 0; }
 .story .tasks li[data-col="Done"] { color: var(--muted); text-decoration: line-through; }
 .story .meta { font-size: 13px; color: var(--muted); margin: 6px 0 0; }

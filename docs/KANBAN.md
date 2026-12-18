@@ -1,8 +1,9 @@
 # Iteration board
 
-The cards and the current iteration, kept as a markdown table so anyone can edit it on GitHub. The live site renders
-it as the Board page (one iteration: its goal, swim lanes, statuses and delivery phases) and uses the same cards for
-the backlog on the Product page. The product level, meaning the Product Goal, the roadmap and the decisions, is in
+The cards of the first iteration (closed) and the markdown product backlog, kept as a markdown table so anyone can edit
+it on GitHub. The live site renders it as the Iteration review archive page (`iteration.html`: its goal, swim lanes,
+statuses and delivery phases) and uses the same cards for the backlog on the Product page. Current work is not here:
+it lives on the live Board page, which reads GitHub Issues (stories labelled `story`, their sub-issues as tasks). The product level, meaning the Product Goal, the roadmap and the decisions, is in
 `docs/ROADMAP.md`. GitHub Projects is not set up yet: the `gh` login works for pull requests but lacks the project
 scope (`gh auth refresh -s project` adds it).
 Last updated Dec 10, 2026, after PR 167 merged.

@@ -1,9 +1,9 @@
-// Renders the Iteration 1 review page (site/iteration.html) from docs/KANBAN.md: one iteration's goal, swim lanes, statuses,
-// delivery phases and its review. The product level (goals, roadmap, backlog) is site/product.html, built from
+// Renders the iteration REVIEW page (site/iteration.html) from docs/KANBAN.md: one finished iteration's goal, swim lanes,
+// statuses, delivery phases and its review. It is an archive; the board people work from is the live one, board.html. The product level (goals, roadmap, backlog) is site/product.html, built from
 // docs/ROADMAP.md by build-product.mjs. Edit a card's Status cell on GitHub and the board follows at the next build.
 // A missing file or section, an unknown lane, status, phase, type, goal or iteration, or a duplicate card id fails
 // the build, so a typo cannot silently drop a card. Writes site/iteration.html (git-ignored); vite picks it up as an input.
-// The live board (site/board.html) reads GitHub Issues instead: see build-live-board.mjs.
+// The live board (site/board.html) reads GitHub Issues and is the only current board: see build-live-board.mjs.
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -54,11 +54,14 @@ export function render({ kanban, roadmap, merges = { dates: null, why: "no histo
     return `<li data-phase="${p}"${inPhase.length > finished ? ' class="active"' : ""}><span>${p}</span><b>${finished}<small>/${inPhase.length}</small></b><em>done</em></li>`;
   }).join("\n      ");
 
-  const head = STATUSES.map((s) => `<span data-status="${slug(s)}">${s}<b>${count(s)}</b></span>`).join("");
+  // A finished iteration shows only the columns its cards ended in, so no lane is a row of "nothing here".
+  const closed = iter.status === "Closed";
+  const shown = closed && cards.length ? STATUSES.filter((s) => count(s)) : STATUSES;
+  const head = shown.map((s) => `<span data-status="${slug(s)}">${s}<b>${count(s)}</b></span>`).join("");
   const lanes = LANES.map((lane) => {
     const mine = cards.filter((c) => c.lane === lane.name);
     const wip = mine.filter((c) => c.status === "In progress").length;
-    const cells = STATUSES.map((status) => {
+    const cells = shown.map((status) => {
       const here = mine.filter((c) => c.status === status);
       return `<div class="cell${here.length ? "" : " empty"}" data-status="${slug(status)}"><h4>${status}</h4>${here.length ? `<ul class="cards">\n          ${here.map(cardHtml(goals)).join("\n          ")}\n        </ul>` : `<p class="none">nothing here</p>`}</div>`;
     }).join("\n        ");
@@ -76,13 +79,15 @@ export function render({ kanban, roadmap, merges = { dates: null, why: "no histo
   const planning = ready.length
     ? `<ol class="candidates">${ready.map((c) => `<li><span class="cid">${esc(c.id)}</span> ${inline(((c.text.match(/\*\*(.+?)\*\*/) || [, c.text])[1]).replace(/\.$/, ""))}</li>`).join("")}</ol>`
     : `<p class="none">No Ready cards at the top of the product backlog.</p>`;
-  const closed = iter.status === "Closed";
 
   const main = `  <section class="bhero" aria-label="Introduction">
     <div class="eyebrow"><span><b>●</b> Iteration ${esc(iter.number)} · ${esc(iter.status)}</span><span>${esc(iter.dates)}</span>${updated ? `<span>Updated ${esc(updated)}</span>` : ""}</div>
-    <h1>Iteration <em>board</em></h1>
-    <p class="lede"><b>Iteration goal:</b> ${inline(iter.goal)}<br><span class="next">This board is one iteration. For the product goal, roadmap and backlog, see the <a href="product.html">product dashboard</a>.</span></p>
+    <h1>Iteration ${esc(iter.number)} <em>${closed ? "review" : "board"}</em></h1>
+    <p class="lede"><b>Iteration goal:</b> ${inline(iter.goal)}<br><span class="next">For the product goal, roadmap and backlog, see the <a href="product.html">product dashboard</a>.</span></p>
   </section>
+  <aside class="archive" aria-label="${closed ? "Archive notice" : "Where the live board is"}">
+    <p>${closed ? `<b>This is an archive.</b> Iteration ${esc(iter.number)} is closed and these cards will not change. Current work is on the <a href="board.html">live board</a>, which reads GitHub Issues.` : `The <a href="board.html">live board</a> reads GitHub Issues and is where current work moves.`}</p>
+  </aside>
 
   <section aria-label="Iteration dashboard">
     <ul class="tiles">
@@ -99,7 +104,7 @@ export function render({ kanban, roadmap, merges = { dates: null, why: "no histo
     </ol>
   </section>
 
-  <section class="boardwrap" id="board" aria-labelledby="board-h">
+  <section class="boardwrap" id="board" style="--cols:${shown.length}" aria-labelledby="board-h">
     <h2 class="sr" id="board-h">Swim lane board</h2>
     <div class="lanehead" aria-hidden="true"><span class="corner">Lane</span>${head}</div>
 ${lanes}
@@ -134,9 +139,9 @@ ${lanes}
   <p class="boardfoot">Edited as markdown: <a href="${REPO}/blob/main/docs/KANBAN.md">docs/KANBAN.md</a> (this iteration's cards). Product level: <a href="${REPO}/blob/main/docs/ROADMAP.md">docs/ROADMAP.md</a>. Rendered here at build time.</p>`;
 
   return shell({
-    title: `Iteration ${iter.number} board`,
-    description: "Homeport's iteration board: one iteration's goal, swim lanes, statuses and delivery phases, rendered from the repo's markdown.",
-    active: "board.html", skipTo: "board", main,
+    title: `Iteration ${iter.number} ${closed ? "review (archive)" : "board"}`,
+    description: "Homeport's iteration review: one iteration's goal, swim lanes, statuses and delivery phases, rendered from the repo's markdown. Archived once the iteration closes.",
+    active: "iteration.html", skipTo: "board", main,
   });
 }
 

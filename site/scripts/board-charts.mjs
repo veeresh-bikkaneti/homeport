@@ -45,7 +45,8 @@ export function mergesBetween(merges, start, end) {
 }
 
 // Delivery: one bar per day for the last six weeks, merged pull requests only (real dates, nothing invented).
-export function tideTable({ merges, now, iteration, days = 42 }) {
+// iteration is { start, end, label } to outline one window of days, or null for no outline.
+export function tideTable({ merges, now, iteration = null, days = 42 }) {
   if (!merges || !merges.dates) {
     return `<p class="tide-none">The delivery chart needs the full git history (${esc((merges && merges.why) || "unavailable")}). The deployed site builds from a full clone.</p>`;
   }
@@ -57,19 +58,21 @@ export function tideTable({ merges, now, iteration, days = 42 }) {
   const total = [...counts.values()].reduce((a, b) => a + b, 0);
   const peak = Math.max(1, ...counts.values());
   const peakDay = [...counts].find(([, n]) => n === peak && n > 0);
-  const inIteration = span.filter((d) => d >= iteration.start && d <= iteration.end).reduce((a, d) => a + counts.get(d), 0);
+  const inWindow = (d) => iteration && d >= iteration.start && d <= iteration.end;
+  const label = iteration?.label || "this iteration";
+  const inIteration = span.filter(inWindow).reduce((a, d) => a + counts.get(d), 0);
   const avg = total / days;
   const bars = span.map((d) => {
     const n = counts.get(d);
     const monday = new Date(`${d}T00:00:00Z`).getUTCDay() === 1;
-    const flag = d >= iteration.start && d <= iteration.end ? ' data-iter="1"' : "";
+    const flag = inWindow(d) ? ' data-iter="1"' : "";
     return `<li class="day"${flag} data-n="${n}" style="--h:${(n / peak).toFixed(3)}" title="${pretty(d)}: ${plural(n, "pull request")} merged">${monday ? `<b>${pretty(d)}</b>` : ""}</li>`;
   }).join("");
   const summary = `${plural(total, "pull request")} merged in ${days / 7} weeks`
-    + (peakDay ? `, busiest day ${peak} on ${pretty(peakDay[0])}` : "") + `, ${inIteration} in this iteration`;
+    + (peakDay ? `, busiest day ${peak} on ${pretty(peakDay[0])}` : "") + (iteration ? `, ${inIteration} in ${label}` : "");
   return `<figure class="tide" aria-label="${esc(summary)}">
         <div class="tide-plot" style="--avg:${(avg / peak).toFixed(3)}"><ol>${bars}</ol><span class="mean" title="Average per day over the window">avg ${avg.toFixed(1)}/day</span></div>
-        <figcaption>${esc(summary)}. The outlined bars are this iteration. Source: <code>git log --merges</code>.</figcaption>
+        <figcaption>${esc(summary)}. ${iteration ? `The outlined bars are ${esc(label)}. ` : ""}Source: <code>git log --merges</code>.</figcaption>
       </figure>`;
 }
 

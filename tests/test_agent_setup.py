@@ -646,6 +646,14 @@ class ClaudeRun(Home):
         self.assertIn(f"Update {handoff} before you stop", prompt)
         self.assertRegex("\n".join(lines), r"Continue\s*: .*" + r"HANDOFF\.md")
 
+    def test_a_repo_path_from_git_with_forward_slashes_still_finds_the_file(self):
+        repo = Path(os.path.abspath(self.home / "repo"))
+        work = repo / "app"
+        work.mkdir(parents=True)
+        (repo / "HANDOFF.md").write_text("notes", encoding="utf-8")
+        argv = self.run_continue("opencode", work, repo.as_posix())  # git prints C:/x/y on Windows
+        self.assertIn(str(repo / "HANDOFF.md"), argv[argv.index("--prompt") + 1])
+
     def test_a_missing_handoff_says_so_and_starts_without_the_prompt(self):
         repo = Path(os.path.abspath(self.home / "repo"))
         work = repo / "src"

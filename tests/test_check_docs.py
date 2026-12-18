@@ -41,6 +41,15 @@ class CheckDocs(unittest.TestCase):
     def test_em_dash_fails(self):
         self.assertEqual(run("# Title\n\nOne — two.\n").returncode, 1)
 
+    def test_saying_64k_is_wanted_fails(self):
+        for line in ("Coding apps want a context window of 64k.", "The agent needs a 64k window.", "It requires 64k tokens."):
+            r = run(f"# Title\n\n{line}\n")
+            self.assertEqual(r.returncode, 1, line)
+            self.assertIn("64k", r.stdout)
+
+    def test_saying_64k_is_best_but_not_required_passes(self):
+        self.assertEqual(run("# Title\n\nCoding apps do best with a 64k window, on a card that can hold it.\n").returncode, 0)
+
     def test_emoji_heading_fails(self):
         self.assertEqual(run("# \U0001F680 Title\n").returncode, 1)
 

@@ -15,6 +15,18 @@ CHOICES = (
     ("claude", "Claude Code"),
 )
 NAMES = tuple(name for name, _ in CHOICES)
+# Flags that only mean something with a coding app (pi, opencode, codex, claude). The shell has no use for them.
+APP_ONLY_FLAGS = (("--workspace", "workspace"), ("--agent-config-only", "agent_config_only"),
+                  ("--continue-local", "continue_local"))
+
+
+def refused_flag(args):
+    """The first coding-app-only flag the user gave, or None. Call it once the app is known to be the shell."""
+    return next((flag for flag, attr in APP_ONLY_FLAGS if getattr(args, attr, None)), None)
+
+
+def refusal(flag):
+    return f"{flag} needs --agent pi, opencode, codex or claude"
 
 
 def chosen_app(flag, saved, interactive, *, input_fn=None, out=print, save=None):

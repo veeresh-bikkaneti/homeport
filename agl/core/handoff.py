@@ -168,6 +168,20 @@ def checkpoint_folder(cwd, repo, homeport_dir, workspace=None, *, is_file):
     return here
 
 
+def find_handoff(workspace, repo, *, is_file):
+    """The HANDOFF.md a hand-off wrote for this workspace, as an absolute path, or None.
+
+    It sits at the repo root, which can be a parent of the workspace. So look in the workspace and each parent up to
+    and including `repo`. A workspace outside `repo` is checked alone: a file further up is not ours."""
+    here = Path(os.path.abspath(workspace))
+    for folder in (here, *here.parents) if inside(here, repo) else (here,):
+        if is_file(folder / "HANDOFF.md"):
+            return folder / "HANDOFF.md"
+        if same(folder, repo):
+            break
+    return None
+
+
 # ---------- HANDOFF.md ----------
 
 def _no_git(args, repo):

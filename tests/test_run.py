@@ -1057,7 +1057,7 @@ class SharedMemory(unittest.TestCase):
 
     def test_hand_off_prompt_has_project_memory_and_stays_small(self):
         import agent_setup
-        prompt = agent_setup.CONTINUE_PROMPT
+        prompt = agent_setup.continue_prompt(Path(os.path.abspath("HANDOFF.md")))
         self.assertIn("Project memory", prompt)
         self.assertIn("memory.py search", prompt)
         self.assertLess(len(prompt), 6000)

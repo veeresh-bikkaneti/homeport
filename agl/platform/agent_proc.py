@@ -12,6 +12,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from agl.core import handoff as core_handoff
 from agl.core.agent_config import AgentSetupError, agent_command
 from agl.platform.setup_record import record_setup  # noqa: F401  (setup writes go through this port)
 
@@ -127,6 +128,11 @@ def repo_root(cwd, run_fn=None):
     except Exception:
         pass
     return Path(cwd)
+
+
+def find_handoff(workspace, run_fn=None):
+    """The HANDOFF.md written for this workspace (absolute path) or None. It sits at the repo root git reports."""
+    return core_handoff.find_handoff(workspace, repo_root(workspace, run_fn), is_file=lambda p: p.is_file())
 
 
 def is_tracked(repo, run_fn=None):

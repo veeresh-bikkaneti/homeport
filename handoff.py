@@ -117,10 +117,12 @@ def ensure_ignored(repo, git_run=None, out=print):  # stays here: this module's 
         path = Path(raw) if Path(raw).is_absolute() else Path(repo) / raw
         path.parent.mkdir(parents=True, exist_ok=True)
         existing = path.read_text(encoding="utf-8") if path.exists() else ""
-        if "/HANDOFF.md*" not in existing.splitlines():
+        prefix = run(["git", "rev-parse", "--show-prefix"], cwd=str(repo), capture_output=True, text=True, timeout=30)
+        line = "/" + ((prefix.stdout or "").strip() if prefix.returncode == 0 else "") + "HANDOFF.md*"
+        if line not in existing.splitlines():
             with open(path, "a", encoding="utf-8", newline="\n") as f:
-                f.write(("" if existing.endswith("\n") or not existing else "\n") + "/HANDOFF.md*\n")
-        out(f"Added /HANDOFF.md* to {path}, so git ignores it in this project (a local file, never committed).")
+                f.write(("" if existing.endswith("\n") or not existing else "\n") + line + "\n")
+        out(f"Added {line} to {path}, so git ignores it in this project (a local file, never committed).")
         return str(path)
     except Exception as e:
         out(f"WARNING: could not make sure git ignores HANDOFF.md ({e.__class__.__name__}: {e}). It can hold "
@@ -149,7 +151,8 @@ def write_from_checkpoint(repo, now=None, git_run=None, out=print):  # same guar
     """Write HANDOFF.md from <repo>/.agl/checkpoint.md. Refuses when there is no checkpoint yet."""
     source = Path(repo) / ".agl" / "checkpoint.md"
     if not source.is_file():
-        raise HandoffError(f"No checkpoint at {source}. Run a task with /steps first, or use --transcript.")
+        raise HandoffError(f"No checkpoint at {source}. Run a task with /steps first, pass --workspace <your "
+                           "project folder>, or use --transcript.")
     return agent_session.write_handoff(
         source, repo, now=now, git_run=git_run, out=out, is_tracked=agent_proc.is_tracked,
         read_records=lambda p: agent_files.read_text_or(p, ""), summarize=lambda text: text,
@@ -187,6 +190,9 @@ def main(argv=None, stdin=None, input_fn=None, home=None, environ=None, cwd=None
     ap.add_argument("--session", metavar="ID", help="a session id, or 'latest' (the default)")
     ap.add_argument("--from-checkpoint", action="store_true",
                     help="build HANDOFF.md from .agl/checkpoint.md (works for every coding app)")
+    ap.add_argument("--workspace", metavar="PATH",
+                    help="with --from-checkpoint: the project folder that holds .agl/checkpoint.md (default: the "
+                         "folder the coding app works in)")
     ap.add_argument("--install-hook", action="store_true",
                     help="add rate-limit and pre-compact hooks to this project's .claude/settings.local.json")
     args = ap.parse_args(argv)
@@ -197,9 +203,12 @@ def main(argv=None, stdin=None, input_fn=None, home=None, environ=None, cwd=None
             install_hook(repo, input_fn=input_fn, out=out)
             return 0
         if args.from_checkpoint:
-            target = write_from_checkpoint(repo, git_run=git_run, out=out)
+            folder = core_handoff.checkpoint_folder(cwd, repo, RUN_PY.parent, args.workspace, is_file=Path.is_file)
+            if args.workspace and not folder.is_dir():
+                raise HandoffError(f"The --workspace folder was not found: {folder}")
+            target = write_from_checkpoint(folder, git_run=git_run, out=out)
             out(f"Wrote {target} from .agl/checkpoint.md")
-            ensure_ignored(repo, git_run=git_run, out=out)
+            ensure_ignored(folder, git_run=git_run, out=out)
             return 0
         payload = {} if (args.transcript or args.session) else read_hook_stdin(stdin if stdin is not None else sys.stdin)
         if payload.get("cwd") and not args.transcript:

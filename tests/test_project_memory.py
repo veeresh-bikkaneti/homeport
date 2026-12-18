@@ -61,6 +61,70 @@ class FromCheckpoint(Temp):
         self.assertFalse((self.repo / "HANDOFF.md").exists())
 
 
+class CheckpointFolder(Temp):
+    """Row 6.3 of the Dec 17 re-check: the checkpoint sits in the folder the coding app worked in, not at the git root."""
+
+    def setUp(self):
+        super().setUp()
+        self.project = self.repo / "workspace"
+        (self.project / ".agl").mkdir(parents=True)
+        (self.project / ".agl" / "checkpoint.md").write_text("## Next\n\n- [ ] step 2\n", encoding="utf-8")
+
+    def git(self, cmd, **kw):
+        """git for a repo at self.repo: toplevel is the repo, the prefix is the folder's path under it."""
+        here = Path(kw.get("cwd", self.repo)).resolve()
+        if cmd[1] == "rev-parse" and "--show-toplevel" in cmd:
+            return SimpleNamespace(stdout=str(self.repo) + "\n", returncode=0)
+        if cmd[1] == "rev-parse" and "--show-prefix" in cmd:
+            rel = here.relative_to(self.repo).as_posix()
+            return SimpleNamespace(stdout=("" if rel == "." else rel + "/") + "\n", returncode=0)
+        if cmd[1] == "rev-parse" and "--git-path" in cmd:
+            return SimpleNamespace(stdout=str(self.repo / ".git" / "info" / "exclude") + "\n", returncode=0)
+        return SimpleNamespace(stdout="", returncode=1)  # ls-files: not tracked; check-ignore: not ignored
+
+    def go(self, *argv, cwd):
+        lines = []
+        code = handoff.main(["--from-checkpoint", *argv], cwd=cwd, git_run=self.git, out=lines.append)
+        return code, "\n".join(lines)
+
+    def test_run_from_a_folder_under_the_project_it_finds_the_project_checkpoint(self):
+        (self.project / "src").mkdir()
+        code, out = self.go(cwd=self.project / "src")
+        self.assertEqual(code, 0, out)
+        self.assertIn("- [ ] step 2", (self.project / "HANDOFF.md").read_text(encoding="utf-8"))
+        self.assertFalse((self.repo / "HANDOFF.md").exists())
+
+    def test_the_exclude_line_names_the_project_folder(self):
+        code, out = self.go(cwd=self.project)
+        self.assertEqual(code, 0, out)
+        exclude = (self.repo / ".git" / "info" / "exclude").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(exclude, ["/workspace/HANDOFF.md*"])
+
+    def test_workspace_flag_wins(self):
+        code, out = self.go("--workspace", str(self.project), cwd=self.repo)
+        self.assertEqual(code, 0, out)
+        self.assertTrue((self.project / "HANDOFF.md").exists())
+
+    def test_a_missing_workspace_folder_is_an_error_and_writes_nothing(self):
+        code, out = self.go("--workspace", str(self.repo / "nope"), cwd=self.repo)
+        self.assertEqual(code, 1)
+        self.assertIn("--workspace folder was not found", out)
+        self.assertFalse((self.repo / "nope").exists())
+
+    def test_inside_homeport_it_is_the_workspace_folder(self):
+        got = core_handoff.checkpoint_folder(self.repo, self.repo, self.repo, is_file=Path.is_file)
+        self.assertEqual(got, self.repo / "workspace")
+
+    def test_it_never_looks_above_the_git_root(self):
+        outer = self.repo / "outer"
+        inner = outer / "repo"
+        inner.mkdir(parents=True)
+        (outer / ".agl").mkdir()
+        (outer / ".agl" / "checkpoint.md").write_text("x", encoding="utf-8")
+        got = core_handoff.checkpoint_folder(inner, inner, self.repo / "elsewhere", is_file=Path.is_file)
+        self.assertEqual(got, inner)
+
+
 class ProjectRoot(Temp):
     def setUp(self):
         super().setUp()

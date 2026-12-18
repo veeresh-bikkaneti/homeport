@@ -139,6 +139,35 @@ def same(a, b):
     return os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b))
 
 
+def inside(child, parent):
+    """True when `child` is `parent` or a folder under it (real paths, case as the OS compares it)."""
+    child, parent = (Path(os.path.normcase(os.path.realpath(x))) for x in (child, parent))
+    return child == parent or parent in child.parents
+
+
+def checkpoint_folder(cwd, repo, homeport_dir, workspace=None, *, is_file):
+    """The project folder whose .agl/checkpoint.md hand-off reads, by the rule the coding apps use for their folder.
+
+    --workspace wins. Run from inside homeport's own folder, it is <homeport>/workspace, where the agent worked.
+    Otherwise it is the nearest folder from `cwd` up to the git root that holds .agl/checkpoint.md, and `cwd` when
+    none does, so the "No checkpoint" message names the folder the user is in.
+    """
+    here = Path(cwd)
+    if workspace:
+        path = Path(workspace).expanduser()
+        return path if path.is_absolute() else here / path
+    if same(here, homeport_dir):
+        return Path(homeport_dir) / "workspace"
+    if not inside(here, repo):
+        return here
+    for folder in (here, *here.parents):
+        if is_file(folder / ".agl" / "checkpoint.md"):
+            return folder
+        if same(folder, repo):
+            break
+    return here
+
+
 # ---------- HANDOFF.md ----------
 
 def _no_git(args, repo):

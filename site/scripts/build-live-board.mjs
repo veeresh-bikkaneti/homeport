@@ -20,7 +20,7 @@ export function render({ snapshot, now = new Date() }) {
   const main = `  <section class="bhero" aria-label="Introduction">
     <div class="eyebrow"><span><b>●</b> Live from GitHub Issues</span><span id="board-at">${snapshot ? `Snapshot ${esc(new Date(snapshot.at).toUTCString())}` : "Loading"}</span></div>
     <h1>Scrum <em>board</em></h1>
-    <p class="lede">Stories move across the board; their tasks move on the taskboard. A story reaches Closed only when every task under it is done.</p>
+    <p class="lede">Laid out like Azure Boards: stories move across state columns in swim lanes, their tasks move on the taskboard. A story reaches Closed only when every task and test under it is done.</p>
   </section>
   <div class="tabs" role="tablist" aria-label="Board views">
     <button role="tab" id="tab-board" aria-controls="view-board" aria-selected="true" data-view="board">Board</button>
@@ -40,7 +40,10 @@ export function render({ snapshot, now = new Date() }) {
       <p><b>Closed needs every task done.</b> A story closed with an open task shows in Resolved, flagged, and the board-rules workflow reopens it with a comment.</p>
       <p><b>Automation.</b> When a task gets <code>doing</code> or closes, its story becomes Active. When the last task closes, the workflow closes the story.</p>
       <p><b>Tasks close with their pull request.</b> Write <code>Closes #N</code> in the PR body and the task closes when the PR merges.</p>
-      <p><b>Swim lanes</b> come from the <code>lane:</code> label: Product, Quality, Platform, Debt, Docs. The sprint is the issue's milestone.</p>
+      <p><b>Swim lanes</b> come from the <code>lane:</code> label: Product, Quality, Platform, Debt, Docs. A story labelled <code>P0</code> rides in Expedite, on top. The sprint is the issue's milestone.</p>
+      <p><b>Children.</b> A story is the parent; its tasks and test cases are its sub-issues. A test case is a sub-issue labelled <code>test</code>: closed is Passed, <code>test: failed</code> is Failed, open is Not run. An open test keeps the story out of Closed, like an open task.</p>
+      <p><b>Assigned agent.</b> An <code>agent: name</code> label on the story or child, since agents are not GitHub accounts. With no label, the first assignee shows.</p>
+      <p><b>WIP limits</b> are soft, as in Azure Boards: Active 4, Resolved 3. The count turns red when a column runs over; nothing is blocked. Each column's info mark shows its Definition of Done.</p>
     </div>
   </section>
   <noscript><p class="status">This board needs JavaScript to read GitHub. The issues are at <a href="${REPO}/issues?q=label%3Astory">GitHub Issues</a>.</p></noscript>

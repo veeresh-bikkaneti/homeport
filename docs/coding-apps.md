@@ -7,7 +7,7 @@ Checked 2026-11-18. Confidence tags: High means three or more primary sources ag
 Two things before you start:
 
 - Start Ollama first, and pull your model (`ollama list` shows it).
-- Coding tools want a 64k context window. Ollama's default is 4k on a PC with under 24 GB of VRAM. On Windows, run `$env:OLLAMA_CONTEXT_LENGTH=65536; ollama serve`. On macOS or Linux, run `OLLAMA_CONTEXT_LENGTH=65536 ollama serve`. Or use the context slider in the Ollama app. Check with `ollama ps`. Source: [Ollama context length](https://docs.ollama.com/context-length) [Moderate]. Setup stage 4 says the window your model runs with and the largest one this GPU can hold, and offers to make a copy of the model with that window (no download).
+- Coding tools do best with a 64k context window, and Ollama's default is 4k on a PC with under 24 GB of VRAM. Setup stage 4 says the window your model runs with and the largest one (8K, 16K, 32K or 64K) this GPU can hold, often 16K under about 20 GB of VRAM, and offers to make a copy of the model with that window (no download). `/steps <task>` in the chat splits a long task to fit a small window. To set it yourself, on Windows run `$env:OLLAMA_CONTEXT_LENGTH=<size>; ollama serve`, on macOS or Linux run `OLLAMA_CONTEXT_LENGTH=<size> ollama serve`, or use the context slider in the Ollama app, with a size stage 4 said fits (65536 is the 64k size: use it only if your GPU holds it). Check with `ollama ps`. Source: [Ollama context length](https://docs.ollama.com/context-length) [Moderate].
 
 `python run.py --coding-apps` prints a short version of this page with your model filled in.
 

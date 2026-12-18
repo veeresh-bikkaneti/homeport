@@ -12,6 +12,7 @@ root = args.root
 FILES = ["README.md", "ZERO_TO_CODING.md"] + sorted(
     os.path.relpath(p, root).replace("\\", "/") for p in glob.glob(os.path.join(root, "docs", "*.md")) + glob.glob(os.path.join(root, ".wiki", "*.md")))
 errors = []
+WANTS_64K = re.compile(r"\b(?:want|wants|need|needs|require|requires|required)\b[^.\n]{0,40}\b64k\b", re.I)  # RC-15: no doc says 64k is required
 
 def read(rel):
     return open(os.path.join(root, rel), encoding="utf-8").read().replace("\r\n", "\n")
@@ -34,6 +35,8 @@ for rel in FILES:
     t = read(rel)
     if "—" in t:
         errors.append(f"{rel}: contains an em dash")
+    for m in WANTS_64K.finditer(prose(t)):  # every checked doc: README, ZERO_TO_CODING, docs/*.md, .wiki/*.md
+        errors.append(f"{rel}: says 64k is wanted or required (we run the largest window the GPU holds): {m.group(0)!r}")
     for line in prose(t).splitlines():
         if re.match(r"#{1,6} ", line) and re.search(r"[^\x00-\x7F]", line):
             errors.append(f"{rel}: non-ASCII in heading: {line.encode('ascii', 'replace').decode()}")

@@ -6,9 +6,11 @@ Standard library only. No I/O. The caller passes in free graphics memory, the we
 
 import re
 
+from agl.core import context_guard
 from agl.core.menu import FIT_HEADROOM
 
 GIB = 2 ** 30
+MAX_KV_SHOWS = 30  # one /api/show per installed file, no more than this many (each has a 3 s timeout, so a hung server costs at most 90 s)
 RUNGS = (8192, 16384, 32768, 65536)  # windows we offer, smallest first
 WRITE_CAP = 64000  # Ollama's docs want at least 64000 for coding tools; we never write more
 BYTES_PER_VALUE = {"f16": 2.0, "q8_0": 1.0625, "q4_0": 0.5625}  # llama.cpp block sizes per cached value
@@ -58,6 +60,14 @@ def menu_kv_gib(model_info, tokens, source, kv_type=None):
         return None
     window = RUNGS[0] if source == "default" or not tokens else tokens
     return per_token * window / GIB
+
+
+def kv_gib_for(tag, shown, env_get):
+    """GiB of KV cache the model menu and the deck count for one installed model, from its /api/show dict `shown`
+    and `env_get` (a name -> value reader). The window is the model's own num_ctx, else OLLAMA_CONTEXT_LENGTH, else
+    our smallest rung. None when the shape is missing. One rule, so the menu and the deck say the same fit word."""
+    tokens, source = context_guard.real_window([], tag, env_get("OLLAMA_CONTEXT_LENGTH"), None, shown)
+    return menu_kv_gib((shown or {}).get("model_info"), tokens, source, env_get("OLLAMA_KV_CACHE_TYPE"))
 
 
 def room_gib(free_gib, weight_bytes, loaded_vram_bytes=0):

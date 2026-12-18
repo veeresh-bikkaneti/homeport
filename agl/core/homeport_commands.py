@@ -50,14 +50,14 @@ def choices(installed, agents):
             "rewire": list(agents), "get": []}
 
 
-def fit_of(size_gb, vram_gb, ram_gb=None):
+def fit_of(size_gb, vram_gb, ram_gb=None, kv_gb=None):
     """'gpu', 'split' or 'too big' by the picker's own rule, or None when a reading is missing (or the model does
-    not fit the card and the free RAM is unknown)."""
+    not fit the card and the free RAM is unknown). `kv_gb` is the cache for the window the model runs with
+    (window_fit.kv_gib_for), counted the way the model menu counts it; None keeps size x headroom alone."""
     if size_gb is None or vram_gb is None:
         return None
-    if ram_gb is None and size_gb * menu.FIT_HEADROOM > vram_gb:
-        return None
-    return menu.fit_label(size_gb, vram_gb, ram_gb or 0, headroom=menu.FIT_HEADROOM)
+    fit = menu.fit_label(size_gb, vram_gb, ram_gb or 0, headroom=menu.FIT_HEADROOM, kv_gb=kv_gb)
+    return fit if fit == "gpu" or ram_gb is not None else None
 
 
 def _msg(text):

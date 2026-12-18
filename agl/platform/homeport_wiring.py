@@ -99,6 +99,11 @@ class Wiring:
         return self._gpu.result()
 
 
+def _show(base, tag):
+    """The /api/show dict for one installed model, read from this process's Ollama, or None."""
+    return ollama.show(tag, base)
+
+
 def wire(*, base=None, get_json=None, read_gpu=None, store=None, clock=None, gpu_ttl=None):
     """The `ports` namespace the snapshot reads. Call ports.begin() before each snapshot."""
     w = Wiring(base=base, get_json=get_json, read_gpu=read_gpu, clock=clock, gpu_ttl=gpu_ttl)
@@ -106,6 +111,7 @@ def wire(*, base=None, get_json=None, read_gpu=None, store=None, clock=None, gpu
     return types.SimpleNamespace(
         ollama=types.SimpleNamespace(check_service=w.check_service,
                                      installed_details=functools.partial(ollama.installed_details, w.base),
+                                     show=functools.partial(_show, w.base),
                                      loaded_models=w.loaded_models),
         gpu=types.SimpleNamespace(read_gpu=w.read_gpu),
         store=types.SimpleNamespace(load=saved.load, save=saved.save),

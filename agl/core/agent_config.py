@@ -127,8 +127,9 @@ def agent_command(name, model, exe=None, prompt=None):
 
 
 def context_hint():
-    return ("Heads up: coding agents want a 64k+ token window. Stage 4 says the window this model really "
-            "runs with and what this GPU can hold. We do not change your Ollama settings.")
+    return ("Heads up: coding apps do best with a 64k window, but Homeport runs the largest window this GPU holds "
+            "(often 16K under about 20 GB), and /steps <task> splits a long task to fit. Stage 4 says the window "
+            "this model really runs with. We do not change your Ollama settings.")
 
 
 def same_folder(a, b):

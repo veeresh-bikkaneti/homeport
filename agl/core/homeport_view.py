@@ -26,6 +26,7 @@ VERDICTS = {
 }
 NOTEBOOK_NUDGE_PCT = 55  # from this fill, a bigger notebook is offered (the mockup's threshold)
 SPILL_SENTENCE = "Part of the model spills into system memory, so answers are slower."
+NO_ROOM_SENTENCE = "This card cannot hold a bigger notebook. For a long job, /steps <task> splits it into small pieces."
 FIT_SENTENCE = "The model fits on your graphics card."
 HOT_SENTENCE = "It is running hot. Check the laptop's vents."
 _FRACTION = re.compile(r"(\.\d{6})\d+")  # Ollama may send nanoseconds; Python reads microseconds
@@ -88,13 +89,27 @@ def _line(key, tone, plain, raw="", action=None):
     return {"key": key, "tone": tone, "plain": plain, "raw": raw, "action": action}
 
 
-def _notebook_action(fill, ctx_len, alert_pct):
-    """The one context command that fits the fill: a bigger notebook, or none."""
-    if fill >= alert_pct and ctx_len < 131072:
-        return _act("Bigger notebook", "context 128k")
-    if fill >= NOTEBOOK_NUDGE_PCT and ctx_len < 65536:
-        return _act("Give it a bigger notebook", "context 64k")
-    return None
+def _notebook_action(fill, ctx_len, alert_pct, ctx_max=None):
+    """The one context command that fits the fill: a bigger notebook, or none. Today's offer is 128k at the alert
+    and 64k from NOTEBOOK_NUDGE_PCT. `ctx_max`, the biggest window the card can hold (None: not known), lowers the
+    aim to the largest command window that fits and is bigger than the one running. 128k is offered only when the
+    same sum says it fits, even though the model menu stops at 64K."""
+    full = fill >= alert_pct
+    if not full and fill < NOTEBOOK_NUDGE_PCT:
+        return None
+    aim = 131072 if full else 65536
+    top = aim if ctx_max is None else min(aim, ctx_max)
+    fits = [(tokens, word) for word, tokens in homeport_commands.CONTEXT_TOKENS.items() if ctx_len < tokens <= top]
+    if not fits:
+        return None
+    word = max(fits)[1]
+    return _act("Bigger notebook" if full else "Give it a bigger notebook", f"context {word}")
+
+
+def _real_max(snapshot):
+    """The snapshot's context_max when it is a real window (a whole number, not a bool), else None: not known."""
+    value = snapshot.get("context_max")
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
 
 
 def _workshop(state, name, countdown):
@@ -115,16 +130,18 @@ def _workshop(state, name, countdown):
     return _line("workshop", "blue", "The workshop is ready for the next question.", raw, _act("Keep it loaded", "keep"))
 
 
-def _notebook(fill, ctx_len, alert_pct):
+def _notebook(fill, ctx_len, alert_pct, ctx_max=None):
     if fill is None:
         return _line("notebook", "muted", "How full the model's notebook is: not reported.")
     raw = f"{fill}% of {ctx_len} tokens" if ctx_len else f"{fill}%"
-    action = _notebook_action(fill, ctx_len or 0, alert_pct)
+    action = _notebook_action(fill, ctx_len or 0, alert_pct, ctx_max)
+    stuck = action is None and ctx_max is not None and _notebook_action(fill, ctx_len or 0, alert_pct) is not None
+    tail = f" {NO_ROOM_SENTENCE}" if stuck else ""
     if fill >= alert_pct:
-        return _line("notebook", "red", "The notebook is full, so the model may forget the start of the chat.",
+        return _line("notebook", "red", "The notebook is full, so the model may forget the start of the chat." + tail,
                      raw, action)
     return _line("notebook", "amber", "The model's notebook is filling up. Once it is full, "
-                 "the model forgets the start of the chat.", raw, action)
+                 "the model forgets the start of the chat." + tail, raw, action)
 
 
 def _gpu_raw(gpu):
@@ -240,7 +257,7 @@ def _budget(model, vram, fill, ctx_len, alert_pct):
     }
 
 
-def _needs(state, name, spills, fill, ctx_len, alert_pct):
+def _needs(state, name, spills, fill, ctx_len, alert_pct, ctx_max=None):
     out = []
     if state == "STOPPED":
         out.append({"text": "Everything is stopped.", "action": _act("Start", "start")})
@@ -253,7 +270,7 @@ def _needs(state, name, spills, fill, ctx_len, alert_pct):
             out.append({"text": "Part of the model runs on the CPU, so answers are slower.", "action": action})
         if fill is not None and fill >= NOTEBOOK_NUDGE_PCT:
             out.append({"text": "The notebook is filling up, so the model may forget the start of a long chat.",
-                        "action": _notebook_action(fill, ctx_len, alert_pct)})
+                        "action": _notebook_action(fill, ctx_len, alert_pct, ctx_max)})
     return out
 
 
@@ -271,6 +288,7 @@ def build(snapshot, now=None) -> dict:
     hot_at = settings.get("alert_gpu_c", 84)
     name = model.get("name") or None
     ctx_len = model.get("context_length") or 0
+    ctx_max = _real_max(snapshot)
     has_model = bool(model) and state != "UNLOADED" and state != "STOPPED"
     countdown = _countdown(model, now) if has_model else None
     temp = _real(gpu.get("temp_c"))
@@ -281,7 +299,7 @@ def build(snapshot, now=None) -> dict:
     pass_station = _pass_station(snapshot.get("pass_port"), snapshot.get("in_flight") or 0)
     lines = [_workshop(state, name, countdown if state == "IDLE" else None)]
     if has_model:
-        lines.append(_notebook(fill, ctx_len, alert_pct))
+        lines.append(_notebook(fill, ctx_len, alert_pct, ctx_max))
         lines.append(_card(spills, hot, ctx_len, gpu))
     lines.extend(_request_lines(rows))
     return {
@@ -291,7 +309,7 @@ def build(snapshot, now=None) -> dict:
         "lines": lines,
         "stations": _stations(state, name, model or None, countdown, vram, gpu, hot, spills, pass_station),
         "budget": _budget(model, vram, fill if has_model else None, ctx_len, alert_pct),
-        "needs": _needs(state, name, spills, fill, ctx_len, alert_pct),
+        "needs": _needs(state, name, spills, fill, ctx_len, alert_pct, ctx_max),
         "events": _events(rows),
         "requests": _requests(rows),
         "commands": list(homeport_commands.COMMANDS),

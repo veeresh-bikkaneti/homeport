@@ -1,9 +1,10 @@
 """Homeport snapshot: live Ollama, GPU and saved settings combined into one JSON-safe dict.
 
 All hardware/service/file facts arrive through `ports` (see agl.core.homeport_ports), so this
-module imports only agl.core and does no I/O itself.
+module imports only agl.core and agl.app.homeport_facts and does no I/O itself.
 """
 
+from agl.app import homeport_facts
 from agl.core import homeport_settings, usage
 
 
@@ -47,6 +48,9 @@ def snapshot(ports, requests=None, in_flight=0, pass_port=None) -> dict:
         "settings": settings,
         "in_flight": count,
     }
+    fits = homeport_facts.context_max(ports, loaded, gpu)
+    if fits is not None:  # the biggest window the card can hold; absent when any reading is missing
+        result["context_max"] = fits
     if requests is not None:
         result["requests"] = list(requests)
     if pass_port is not None:

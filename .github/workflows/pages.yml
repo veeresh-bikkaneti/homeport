@@ -7,6 +7,11 @@ on:
   pull_request:
     paths: ["site/**", "docs/diagrams/**", "README.md", "ZERO_TO_CODING.md", "docs/*.md", ".github/workflows/pages.yml"]
   workflow_dispatch:
+  # The board page reads GitHub Issues live; these rebuild its fallback snapshot when the issues change.
+  issues:
+    types: [opened, closed, reopened, labeled, unlabeled, milestoned, demilestoned]
+  schedule:
+    - cron: "17 * * * *"
 
 # Read-only by default. pages and id-token are granted only to the deploy job.
 permissions:
@@ -19,6 +24,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
@@ -34,6 +42,8 @@ jobs:
       - name: Build
         run: npm run build
         working-directory: site
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}  # read-only: the board's issue snapshot
       - name: Upload site
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa  # v3.0.1

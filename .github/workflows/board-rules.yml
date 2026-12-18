@@ -1,0 +1,36 @@
+name: board-rules
+
+# Keeps the scrum board's rules true on GitHub itself (site/scripts/board-rules.mjs):
+# a story closed with an open task is reopened, a story whose tasks are all done is closed,
+# and a story is marked active when one of its tasks starts. Changes made here with GITHUB_TOKEN
+# do not start new workflow runs, so the workflow cannot loop on its own edits.
+on:
+  issues:
+    types: [closed, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: board-rules
+  cancel-in-progress: false
+
+jobs:
+  enforce:
+    if: contains(github.event.issue.labels.*.name, 'story') || contains(github.event.issue.labels.*.name, 'task')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          sparse-checkout: site/scripts
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+        with:
+          node-version: 22
+      - name: Apply the board rules
+        run: node site/scripts/board-enforce.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}

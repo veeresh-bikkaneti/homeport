@@ -1,0 +1,60 @@
+// Wires the live board page: tabs, the first paint from the build-time snapshot, then a live read of GitHub
+// on open, on Refresh and every ten minutes. Does nothing on pages without the board (the iteration review).
+import { client } from "../scripts/board-github.mjs";
+import { boardHtml, taskboardHtml, dashboardHtml } from "../scripts/board-view.mjs";
+
+const REPO = "veeresh-bikkaneti/homeport";
+const EVERY = 10 * 60 * 1000; // about 18 anonymous requests an hour, well under GitHub's 60
+const $ = (id) => document.getElementById(id);
+const VIEWS = ["board", "tasks", "dash", "rules"];
+
+function paint(data) {
+  $("view-board").innerHTML = boardHtml(data);
+  $("view-tasks").innerHTML = taskboardHtml(data);
+  $("view-dash").innerHTML = dashboardHtml(data, new Date());
+}
+
+function show(view) {
+  for (const v of VIEWS) {
+    $(`tab-${v}`).setAttribute("aria-selected", String(v === view));
+    $(`view-${v}`).hidden = v !== view;
+  }
+  if (location.hash.slice(1) !== view) history.replaceState(null, "", `#${view}`);
+}
+
+function start() {
+  if (!$("view-board")) return;
+  const status = $("board-status");
+  const gh = client({ repo: REPO, fetch: (...a) => fetch(...a) });
+  let busy = false;
+  async function refresh() {
+    if (busy) return;
+    busy = true;
+    status.textContent = "Reading GitHub…";
+    try {
+      const data = await gh.load();
+      paint(data);
+      $("board-at").textContent = `Live, read ${new Date(data.at).toLocaleTimeString()}`;
+      status.textContent = "";
+    } catch (e) {
+      status.textContent = `Showing the last copy: ${e.message}.`;
+    } finally {
+      busy = false;
+    }
+  }
+  try {
+    const snap = JSON.parse($("board-data").textContent);
+    if (snap && !$("view-board").innerHTML.trim()) paint(snap);
+  } catch { /* a broken snapshot only means no first paint */ }
+  document.querySelector(".tabs").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-view]");
+    if (b) show(b.dataset.view);
+  });
+  $("board-refresh").addEventListener("click", refresh);
+  addEventListener("hashchange", () => show(VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "board"));
+  show(VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "board");
+  refresh();
+  setInterval(() => { if (!document.hidden) refresh(); }, EVERY);
+}
+
+start();

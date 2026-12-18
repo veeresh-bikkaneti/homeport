@@ -9,7 +9,7 @@ import os
 import pathlib
 import threading
 
-from agl.core import agent_config, homeport_commands, homeport_tiles, pull_gate, usage, window_fit
+from agl.core import agent_config, context_guard, homeport_commands, homeport_tiles, pull_gate, usage, window_fit
 
 HISTORY_KEEP = 50  # request rows the page and the deck read on each refresh
 
@@ -69,6 +69,44 @@ def _kv_gib(ports, name, size_gb, shows):
         except Exception:
             return None
     return _KV_SEEN[key]
+
+
+_SHAPE_SEEN = {}  # (name, cache env) -> (KV bytes a token, trained window) or None: one /api/show per loaded model
+
+
+def _shape(ports, name):
+    """The loaded model's KV bytes a token and trained window, read once and kept (failures too, so a dead server is
+    not asked on every refresh). None when ports cannot show a model, the call failed, or the shape is missing."""
+    show = getattr(ports.ollama, "show", None)
+    if show is None:
+        return None
+    kv_type = os.environ.get("OLLAMA_KV_CACHE_TYPE")
+    key = (name, kv_type)
+    if key not in _SHAPE_SEEN:
+        try:
+            shown = show(name)
+            per_token = window_fit.kv_bytes_per_token((shown or {}).get("model_info"), kv_type)
+            _SHAPE_SEEN[key] = (per_token, context_guard.trained_max(shown)) if per_token else None
+        except Exception:
+            _SHAPE_SEEN[key] = None
+    return _SHAPE_SEEN[key]
+
+
+def context_max(ports, loaded, gpu):
+    """The largest context window (a `context` command's tokens) the card can hold for the loaded model, or None when
+    any reading is missing. 0 means not even 16K. The same sum the model menu uses: free memory plus the model's own
+    share, less its weights x headroom, against the cache the window needs (window_fit.room_gib, largest_window)."""
+    name = (loaded or {}).get("name")
+    shape = _shape(ports, name) if name else None
+    if shape is None:
+        return None
+    per_token, trained = shape
+    size, now = loaded.get("size"), loaded.get("context_length")
+    total, used = (gpu or {}).get("vram_total_mb"), (gpu or {}).get("vram_used_mb")
+    if not all(isinstance(n, int) and not isinstance(n, bool) for n in (size, now, total, used)):
+        return None
+    room = window_fit.room_gib((total - used) / 1024, size - per_token * now, loaded.get("size_vram"))
+    return window_fit.largest_window(room, per_token, trained)
 
 
 def installed(ports, gb):

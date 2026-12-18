@@ -12,6 +12,7 @@ from agl.core.menu import FIT_HEADROOM
 GIB = 2 ** 30
 MAX_KV_SHOWS = 30  # one /api/show per installed file, no more than this many (each has a 3 s timeout, so a hung server costs at most 90 s)
 RUNGS = (8192, 16384, 32768, 65536)  # windows we offer, smallest first
+COMMAND_WINDOWS = (16384, 32768, 65536, 131072)  # the deck's `context 16k` to `context 128k`, smallest first
 WRITE_CAP = 64000  # Ollama's docs want at least 64000 for coding tools; we never write more
 BYTES_PER_VALUE = {"f16": 2.0, "q8_0": 1.0625, "q4_0": 0.5625}  # llama.cpp block sizes per cached value
 
@@ -92,6 +93,16 @@ def target_window(room, per_token, trained=None):
         if rung * per_token <= room * GIB:
             return min(rung, WRITE_CAP)
     return 0
+
+
+def largest_window(room, per_token, trained=None, windows=COMMAND_WINDOWS):
+    """The largest window in `windows` whose cache fits in `room` GiB and is at most `trained`. 0 when none does;
+    None when a reading is missing. Unlike target_window this has no 64K cap: it says what the card CAN hold, so the
+    deck may offer the `context 128k` command only when the same sum shows 128K fits."""
+    if room is None or per_token is None:
+        return None
+    fits = [w for w in windows if (not trained or w <= trained) and w * per_token <= room * GIB]
+    return max(fits, default=0)
 
 
 def wants_copy(tokens, target, trained=None):

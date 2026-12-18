@@ -190,6 +190,74 @@ class Trim(unittest.TestCase):
             messages.append(msg(role, rnd.randint(1, 40000)))
         return {"messages": messages, "tools": [{"type": "function"}]}
 
+    def test_a_big_tool_call_argument_after_the_latest_user_message_is_cut_keeping_name_and_id(self):
+        args = "S" * 100 + "m" * 50000 + "E" * 100
+        call = msg("assistant", 5, tool_calls=[{"id": "c1", "function": {"name": "write_file", "arguments": args}}])
+        body = chat(msg("user", 40), call, msg("tool", 20), tail=0)
+        new, cut = relay_trim.trim(body, 8192)
+        self.fits(new)
+        sent = next(m for m in new["messages"] if m.get("tool_calls"))
+        self.assertEqual(sent["tool_calls"][0]["id"], "c1")
+        self.assertEqual(sent["tool_calls"][0]["function"]["name"], "write_file")
+        got = sent["tool_calls"][0]["function"]["arguments"]
+        self.assertTrue(got.startswith("S" * 100) and got.endswith("E" * 100))
+        self.assertIn("cut by the relay", got)
+        self.assertEqual(new["messages"][new["messages"].index(sent) + 1]["role"], "tool")
+        self.assertGreater(cut.shortened, 0)
+
+    def test_an_ollama_object_argument_is_cut_and_becomes_a_string(self):
+        args = {"path": "a.py", "content": "c" * 50000}
+        call = msg("assistant", 5, tool_calls=[{"function": {"name": "write_file", "arguments": args}}])
+        small = msg("assistant", 5, tool_calls=[{"function": {"name": "read", "arguments": {"path": "a.py"}}}])
+        body = chat(msg("user", 40), small, msg("tool", 20), call, msg("tool", 20), tail=0)
+        new, _ = relay_trim.trim(body, 8192)
+        self.fits(new)
+        calls = [m["tool_calls"][0]["function"] for m in new["messages"] if m.get("tool_calls")]
+        big = next(f for f in calls if f["name"] == "write_file")
+        self.assertIsInstance(big["arguments"], str)  # an object that had to be cut can only go on as text
+        self.assertTrue(big["arguments"].startswith('{"path": "a.py"'))
+        self.assertEqual(next(f for f in calls if f["name"] == "read")["arguments"], {"path": "a.py"})
+
+    def test_old_images_become_a_marker_and_the_latest_user_message_keeps_its_images(self):
+        old = {"role": "user", "content": "look", "images": ["A" * 30000]}
+        listed = {"role": "user", "content": [{"type": "text", "text": "see"},
+                                              {"type": "image_url", "image_url": {"url": "data:image/png;base64," + "B" * 30000}}]}
+        latest = {"role": "user", "content": "now", "images": ["tiny"]}
+        body = {"messages": [msg("system", 100), old, listed, msg("assistant", 20), latest]}
+        new, cut = relay_trim.trim(body, 8192)
+        self.fits(new)
+        text = json.dumps(new)
+        self.assertNotIn("AAAA", text)
+        self.assertNotIn("BBBB", text)
+        self.assertIn(relay_trim.IMAGE_MARK, new["messages"][1]["content"])
+        self.assertNotIn("images", new["messages"][1])
+        self.assertIn({"type": "text", "text": relay_trim.IMAGE_MARK}, new["messages"][3]["content"])  # [2] is the relay note
+        self.assertEqual(new["messages"][-1], latest)
+        self.assertGreater(cut.shortened, 0)
+
+    def test_the_latest_user_message_alone_over_the_limit_is_cut_last_and_the_log_says_so(self):
+        body = {"messages": [msg("system", 100), msg("user", 40), msg("assistant", 20), msg("user", 60000)]}
+        new, cut = relay_trim.trim(body, 8192)
+        self.fits(new)
+        self.assertTrue(cut.last)
+        self.assertIn("latest user message", relay_trim.describe(cut, cut.shortened, cut.last))
+        self.assertIn("latest user message", new["messages"][2]["content"])
+        self.assertIn("cut by the relay", new["messages"][-1]["content"])
+        self.assertEqual(new["messages"][1], body["messages"][1])
+        self.assertFalse(relay_trim.trim(chat(msg("assistant", 9000)), 8192)[1].last)
+
+    def test_never_refuses_for_size_and_an_odd_role_does_not_crash(self):
+        huge = {"role": ["odd"], "content": "o" * 50000}
+        call = msg("assistant", 5, tool_calls=[{"function": {"name": "w", "arguments": "a" * 50000}}])
+        images = {"role": "user", "content": "see", "images": ["I" * 50000] * 3}
+        body = {"tools": [{"type": "function"}], "messages": [msg("system", 300), msg("user", 60000), huge, call,
+                                                              msg("tool", 50000), images]}
+        for window in (4096, 8192, 32768):
+            new, cut = relay_trim.trim(body, window)
+            self.fits(new, window)
+            self.assertIsNot(new, body)
+            self.assertEqual(new["messages"][-1]["role"], "user")
+
     def test_loopback_host_names(self):
         for ok in ("localhost", "LOCALHOST:11435", "127.0.0.1:11435", "[::1]:11435", "::1"):
             self.assertTrue(relay_trim.loopback_host(ok), ok)

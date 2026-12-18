@@ -200,7 +200,7 @@ class Relay(BaseHTTPRequestHandler):
         new, cut = self.trim(body, window)
         if new is body:  # nothing dropped and nothing shortened: forward the bytes as they came
             return data
-        what = relay_trim.describe(cut, getattr(cut, "shortened", 0))
+        what = relay_trim.describe(cut, getattr(cut, "shortened", 0), getattr(cut, "last", False))
         self.log(f"[relay] trimmed the request to fit the {window}-token window: {what}")
         return json.dumps(new, ensure_ascii=False).encode("utf-8")
 

@@ -5,11 +5,15 @@ When a chat request is bigger than the real window, the relay shrinks it until i
   1. drop the oldest middle turns, keeping the system messages, the first user message (the goal), the latest
      user message and the last few messages;
   2. if that is still too big, drop older turns from the tail too, down to the latest user message;
-  3. if it is still too big, cut the middle out of the longest texts: tool results first, then assistant text,
-     then the goal and older user messages, and the latest user message last. Each cut keeps the start and the end.
-An assistant turn and the tool results after it go together, so a tool call is never left without its result.
-System messages, `tools` and tool-call arguments are never cut, so a request whose system messages and tools alone
-are over the window goes out as small as it can get, not refused. The relay also reports the real window in
+  3. if it is still too big, cut the middle out of the longest texts and tool-call arguments: tool results first,
+     then assistant text and calls, then the goal and older user messages, and the latest user message last.
+     Each cut keeps the start and the end;
+  4. images in messages older than the latest user message become a short marker before any of this; the images
+     of the latest user message and later ones go only if the request still does not fit after every step.
+An assistant turn and the tool results after it go together, so a tool call is never left without its result,
+and a call keeps its name and id when its arguments are cut (an object argument becomes a cut string).
+System messages and `tools` are never cut, so a request whose system messages and tools alone are over the
+window goes out as small as it can get, not refused. The relay also reports the real window in
 /api/show, so the app budgets for the window that is loaded, not the model's trained maximum (inferred root
 cause, C2 doc).
 """
@@ -28,15 +32,17 @@ NOTE = "(To fit the {window}-token window, the relay {what}. Read .agl/checkpoin
 CUT_MARK = "\n[... {n} characters cut by the relay to fit the window ...]\n"
 CUT_SLACK = 80       # characters kept back for the cut marker
 FLOORS = (1500, 120)  # characters a cut text keeps: a gentle pass first, then a hard one
+IMAGE_MARK = "[image removed to fit the window]"
 LAST_GROUP = 3       # cut order: 0 tool results, 1 assistant, 2 other user messages, 3 the latest user message
 
 
 class Cut(int):
     """The messages dropped, as a number. `.shortened` is how many long messages lost their middle."""
 
-    def __new__(cls, dropped=0, shortened=0):
+    def __new__(cls, dropped=0, shortened=0, last=False):
         item = super().__new__(cls, dropped)
         item.shortened = shortened
+        item.last = last  # True when the latest user message itself had to be cut
         return item
 
 
@@ -45,13 +51,14 @@ def tokens(value):
     return len(json.dumps(value, ensure_ascii=False)) // CHARS_PER_TOKEN
 
 
-def describe(dropped, shortened):
+def describe(dropped, shortened, last=False):
     """What the relay did, in words: used by the note in the request and by the relay log line."""
     parts = []
     if dropped:
         parts.append(f"dropped {dropped} earlier message{'' if dropped == 1 else 's'}")
     if shortened:
-        parts.append(f"shortened {shortened} long message{'' if shortened == 1 else 's'}")
+        tail = " (the latest user message too, as a last resort)" if last else ""
+        parts.append(f"shortened {shortened} long message{'' if shortened == 1 else 's'}{tail}")
     return " and ".join(parts)
 
 
@@ -103,8 +110,13 @@ def _assemble(head, units, dropped, note):
     return head + ([note] if note else []) + kept
 
 
-def _note(dropped, shortened, window):
-    return {"role": "system", "content": NOTE.format(window=window, what="has " + describe(dropped, shortened))}
+def _note(dropped, shortened, window, last=False):
+    return {"role": "system", "content": NOTE.format(window=window, what="has " + describe(dropped, shortened, last))}
+
+
+def _fit_note(dropped, window):
+    """The note as the fit checks size it: the longest it can get, so the final note is never bigger."""
+    return _note(dropped, 10 ** 6, window, True)
 
 
 def _drop_least(body, parts, window, limit):
@@ -114,7 +126,7 @@ def _drop_least(body, parts, window, limit):
 
     def fits(k):
         gone = set(order[:k])
-        note = _note(sum(count[n] for n in gone), 1, window) if gone else None
+        note = _fit_note(sum(count[n] for n in gone), window) if gone else None
         return tokens({**body, "messages": _assemble(head, units, gone, note)}) <= limit
 
     low, high = 0, len(order)
@@ -124,27 +136,81 @@ def _drop_least(body, parts, window, limit):
     return low
 
 
+def _calls(msg):
+    """[(index, function dict)] of the tool calls an assistant message holds."""
+    calls = msg.get("tool_calls") if isinstance(msg, dict) else None
+    if not isinstance(calls, list):
+        return []
+    return [(j, c["function"]) for j, c in enumerate(calls) if isinstance(c, dict) and isinstance(c.get("function"), dict)]
+
+
+def _arguments(fn):
+    """The arguments of a call as text: a string as it is, an Ollama object or list serialised. None otherwise."""
+    args = fn.get("arguments")
+    if isinstance(args, (dict, list)):
+        return json.dumps(args, ensure_ascii=False)
+    return args if isinstance(args, str) else None
+
+
 def _texts(msg):
-    """[(part, text)] for the text a message holds. `part` is None for a plain string, else the index in a list."""
+    """[(part, text)] for what a message holds that can be cut. `part` is None for a plain string, an index for a
+    text in a content list, or ("call", n) for the arguments of tool call n."""
     content = msg.get("content") if isinstance(msg, dict) else None
+    found = []
     if isinstance(content, str):
-        return [(None, content)]
-    if isinstance(content, list):
-        return [(i, p["text"]) for i, p in enumerate(content) if isinstance(p, dict) and isinstance(p.get("text"), str)]
-    return []
+        found.append((None, content))
+    elif isinstance(content, list):
+        found += [(i, p["text"]) for i, p in enumerate(content) if isinstance(p, dict) and isinstance(p.get("text"), str)]
+    found += [(("call", j), text) for j, fn in _calls(msg) if (text := _arguments(fn)) is not None]
+    return found
 
 
 def _with_text(msg, part, text):
     if part is None:
         return {**msg, "content": text}
+    if isinstance(part, tuple):
+        calls = list(msg["tool_calls"])
+        calls[part[1]] = {**calls[part[1]], "function": {**calls[part[1]]["function"], "arguments": text}}
+        return {**msg, "tool_calls": calls}
     parts = list(msg["content"])
     parts[part] = {**parts[part], "text": text}
     return {**msg, "content": parts}
 
 
+def _is_image(part):
+    return isinstance(part, dict) and (part.get("type") in ("image_url", "image", "input_image") or "image_url" in part)
+
+
+def _without_images(msg):
+    """(message, changed): the message with each image replaced by IMAGE_MARK. An Ollama `images` entry is
+    removed from the list and the marker goes into the text instead, because a marker is not valid image data."""
+    content = msg.get("content") if isinstance(msg, dict) else None
+    images = msg.get("images") if isinstance(msg, dict) else None
+    out = msg
+    if isinstance(content, list) and any(_is_image(p) for p in content):
+        out = {**out, "content": [{"type": "text", "text": IMAGE_MARK} if _is_image(p) else p for p in content]}
+    if isinstance(images, list) and images:
+        out = {k: v for k, v in out.items() if k != "images"}
+        marks = "\n".join([IMAGE_MARK] * len(images))
+        text = out.get("content")
+        out["content"] = [*text, {"type": "text", "text": marks}] if isinstance(text, list) else f"{text or ''}\n{marks}".strip()
+    return out, out is not msg
+
+
+def _strip_images(messages, before=None):
+    """(messages, count): images removed from the messages before index `before` (all when None)."""
+    out, count = list(messages), 0
+    for i in range(len(out) if before is None else before):
+        out[i], gone = _without_images(out[i])
+        count += gone
+    return out, count
+
+
 def _group(messages, index, latest):
     """Cut order of a message, or None when it is never cut (system messages and anything else)."""
     role = messages[index].get("role") if isinstance(messages[index], dict) else None
+    if not isinstance(role, str):
+        return None  # an unknown role is never cut
     if role == "user":
         return LAST_GROUP if index == latest else 2
     return {"tool": 0, "assistant": 1}.get(role)
@@ -169,8 +235,9 @@ def _slots(messages, group):
 
 
 def _shorten(body, messages, limit):
-    """(messages, indexes): the same messages with the middle of long texts cut until the request fits."""
-    out, changed = list(messages), set()
+    """(messages, indexes, last): the same messages with the middle of long texts cut until the request fits.
+    `last` is True when the latest user message had to be cut."""
+    out, changed, last = list(messages), set(), False
     for floor in FLOORS:
         for group in range(LAST_GROUP + 1):
             for i, part, text in _slots(out, group):
@@ -178,37 +245,50 @@ def _shorten(body, messages, limit):
                     continue
                 over = tokens({**body, "messages": out}) - limit
                 if over <= 0:
-                    return out, changed
+                    return out, changed, last
                 new = _cut_text(text, over * CHARS_PER_TOKEN, floor)
                 if new is not None:
                     out[i] = _with_text(out[i], part, new)
                     changed.add(i)
-    return out, changed
+                    last = last or group == LAST_GROUP
+    return out, changed, last
+
+
+def _squeeze(body, kept, limit):
+    """(messages, shortened, last): `kept` made to fit by cutting texts, then by dropping the images that are left."""
+    if tokens({**body, "messages": kept}) <= limit:
+        return kept, 0, False
+    kept, changed, last = _shorten(body, kept, limit)
+    gone = 0
+    if tokens({**body, "messages": kept}) > limit:
+        kept, gone = _strip_images(kept)
+    return kept, len(changed) + gone, last
 
 
 def trim(body, window, *, reserve=RESERVE):
     """(new_body, cut). `body` is a parsed chat request. `cut` is the number of messages dropped, with `.shortened`
-    for the long ones that lost their middle. The body comes back as the same object when nothing was changed:
-    that is how a caller tells. It is unchanged too when it fits or has no messages."""
+    for the long ones that lost their middle (or their images) and `.last` for the latest user message cut as the
+    last step. The body comes back as the same object when nothing was changed: that is how a caller tells. It is
+    unchanged too when it fits or has no messages. A request is never refused for its size."""
     messages = body.get("messages") if isinstance(body, dict) else None
     limit = window - reserve
     if not isinstance(messages, list) or tokens(body) <= limit:
         return body, Cut()
+    latest = max((i for i, m in enumerate(messages) if _is_user(m)), default=0)
+    messages, pictures = _strip_images(messages, latest)
     head, middle, tail = _split(messages)
     units = _units(middle) + _units(tail)
     order = _droppable(units, len(_units(middle)))
     k = _drop_least(body, (head, units, order), window, limit)
     gone = set(order[:k])
     dropped = sum(len(units[n]) for n in gone)
-    kept = _assemble(head, units, gone, _note(dropped, len(messages), window))
-    if tokens({**body, "messages": kept}) > limit:
-        kept, changed = _shorten(body, kept, limit)
-    else:
-        changed = set()
-    if not (dropped or changed):
+    kept = _assemble(head, units, gone, _fit_note(dropped, window))
+    kept, shortened, last = _squeeze(body, kept, limit)
+    shortened += pictures
+    if not (dropped or shortened):
         return body, Cut()
-    kept[len(head)] = _note(dropped, len(changed), window)
-    return {**body, "messages": kept}, Cut(dropped, len(changed))
+    kept[len(head)] = _note(dropped, shortened, window, last)
+    return {**body, "messages": kept}, Cut(dropped, shortened, last)
 
 
 LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "::1")

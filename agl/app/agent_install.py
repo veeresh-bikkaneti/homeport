@@ -22,11 +22,15 @@ NODE_DOWNLOAD = "https://nodejs.org/en/download"
 PI_NODE_MIN = (22, 19)
 BACKUP_SUFFIX = ".bak-antigravity-local"  # historical: existing backups carry this name, do not rename
 OPENCODE_SCHEMA = "https://opencode.ai/config.json"
-CONTINUE_PROMPT = ("Read HANDOFF.md and AGENTS.md, then continue the task. Check git state before editing. "
-                   "Update HANDOFF.md before you stop. "
-                   "Project memory: this project keeps a local index of its code, docs and wiki pages. "
-                   "Before you guess, search it: python memory.py search \"<words>\" gives ranked hits. "
-                   "For a topic page, run python memory.py wiki <topic>. If results look stale, run python memory.py index.")
+def continue_prompt(handoff_path):
+    """The first message for --continue-local. It names the HANDOFF.md that exists, by absolute path: the file sits
+    at the repo root, which can be above the folder the agent starts in. AGENTS.md is named beside it, also absolute."""
+    agents_md = Path(handoff_path).parent / "AGENTS.md"
+    return (f"Read {handoff_path} and {agents_md}, then continue the task. Check git state before editing. "
+            f"Update {handoff_path} before you stop. "
+            "Project memory: this project keeps a local index of its code, docs and wiki pages. "
+            "Before you guess, search it: python memory.py search \"<words>\" gives ranked hits. "
+            "For a topic page, run python memory.py wiki <topic>. If results look stale, run python memory.py index.")
 # Letters, digits and . _ / - only, plus an optional :tag. Real tags such as hf.co/user/repo:Q4_K_M pass. Shell
 # characters (& | ; < > ^ % quotes $) do not: on Windows the agents are .cmd files that run through cmd.exe.
 MODEL_TAG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*(:[A-Za-z0-9._-]+)?$")

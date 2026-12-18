@@ -6,7 +6,7 @@ from pathlib import Path
 
 from agl.app import agent_claude, agent_install, agent_session
 from agl.app.agent_claude import CLAUDE_BANNER, LOCAL_CONFIG_NAME
-from agl.app.agent_install import (AGENTS, BACKUP_SUFFIX, CONTINUE_PROMPT, OPENCODE_SCHEMA, PACKAGES, Result,
+from agl.app.agent_install import (AGENTS, BACKUP_SUFFIX, OPENCODE_SCHEMA, PACKAGES, Result, continue_prompt,
                                    node_ok, validate_model_tag)
 from agl.core import agent_config as core_config, vscode_models
 from agl.core.agent_config import AgentSetupError
@@ -116,5 +116,5 @@ def _wiring():
         endpoint_of=lambda b: core_config.claude_base_url(b, BASE), context_of=claude_context,
         routing_warnings=claude_routing_warnings, child_env=claude_child_env, copy_settings_fn=copy_user_settings,
         hint=core_config.context_hint, cmdline=lambda argv: agent_proc.cmdline(argv, sys.platform), mkdir=agent_files.mkdir,
-        no_transcript=agent_session.no_transcript, continue_prompt=CONTINUE_PROMPT, backup_suffix=BACKUP_SUFFIX,
-        banner=CLAUDE_BANNER, local_config_name=LOCAL_CONFIG_NAME, shown=banner.shown_window())
+        no_transcript=agent_session.no_transcript, continue_prompt=continue_prompt, find_handoff=agent_proc.find_handoff,
+        backup_suffix=BACKUP_SUFFIX, banner=CLAUDE_BANNER, local_config_name=LOCAL_CONFIG_NAME, shown=banner.shown_window())

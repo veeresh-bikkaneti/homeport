@@ -83,6 +83,16 @@ def _claude_setup(model, base_url, home, env, out, *, config_only, copy_settings
     return child, argv, None
 
 
+def _handoff_prompt(workspace, find_handoff, continue_prompt, out):
+    """The --continue-local first message, naming the HANDOFF.md that exists. With none, say so and start bare."""
+    found = find_handoff(workspace)
+    if found is None:
+        out(f"       Continue : no HANDOFF.md found from {workspace} up to the repo root, so starting without the prompt.")
+        return None
+    out(f"       Continue : starting with the prompt that names {found}.")
+    return continue_prompt(found)
+
+
 def _context_line(window, source, shown):
     """The Context line of a setup run. `shown` is the stage 4 reading (tokens, source) or None. When the banner
     showed another window, say so, and name the window that is written (this run's second read)."""
@@ -98,7 +108,7 @@ def setup_run(name, model, base_url, workspace, *, config_only=False, home=None,
               launch=None, endpoint_of=None, context_of=None, routing_warnings=None, child_env=None,
               copy_settings_fn=None, hint=None, cmdline=None, no_transcript=None, mkdir=None,
               continue_prompt=None, backup_suffix=None, banner=None, local_config_name=None, window_of=None,
-              shown=None):
+              shown=None, find_handoff=None):
     """Install if the user agrees, write config, say what we did, then launch. Returns the exit code.
     The window is read again here, after any install, so it is never cached; `shown` (the stage 4 reading)
     is only compared with that second read, and a difference is printed."""
@@ -106,7 +116,6 @@ def setup_run(name, model, base_url, workspace, *, config_only=False, home=None,
     env = os.environ if environ is None else environ
     try:
         validate(model)
-        prompt = continue_prompt if continue_local else None
         if not config_only:
             ensure_agent(name, which=which, input_fn=input_fn, call=call, node_version=node_version, out=out)
         window = None
@@ -131,8 +140,7 @@ def setup_run(name, model, base_url, workspace, *, config_only=False, home=None,
         if config_only:
             out(f"       Config written. To start it: cd \"{workspace}\" && {cmdline(result.command)}")
             return 0
-        if prompt:
-            out("       Continue : starting with the HANDOFF.md prompt.")
+        prompt = _handoff_prompt(workspace, find_handoff, continue_prompt, out) if continue_local else None
         out(f"       Starting {name} in {workspace} ...\n")
         return launch(name, model, workspace, call=call, which=which, env=child,
                       prompt=None if argv else prompt, argv=argv)

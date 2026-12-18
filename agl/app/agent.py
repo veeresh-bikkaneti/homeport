@@ -503,6 +503,10 @@ def handle_agent(args, model, base_api, interactive, *, ports, out):
     args.agent = app_choice.chosen_app(getattr(args, "agent", None), saved, interactive, out=out,
                                        save=getattr(ports, "update_env_value", None))
     if args.agent == "shell":
+        flag = app_choice.refused_flag(args)
+        if flag:  # the app came from .env or the question, so parse_args could not catch it
+            print(app_choice.refusal(flag), file=ports.sys.stderr)  # an error, like parse_args' refusal
+            ports.sys.exit(2)
         return
     if hasattr(ports, "check_or_update_memory"):
         ports.check_or_update_memory(ports=ports, out=out)

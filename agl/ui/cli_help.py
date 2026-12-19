@@ -72,6 +72,13 @@ HELP = {
     "answers": (
         "answer each question from FILE, one line per question, in order, as if you typed it (not with --yes)"
     ),
+    "script": (
+        "type the chat's lines from FILE, one line per message, in order; "
+        "when the file ends the chat says goodbye (not with --yes)"
+    ),
+    "transcript": (
+        "write every prompt and reply, with a timestamp and tokens hidden, to FILE (needs --script)"
+    ),
     "uninstall": (
         "remove Homeport's own runtime state (venv, .env, logs, caches and the data folder), "
         "show the exact paths first and ask before deleting; your workspace/ projects are kept"
@@ -107,6 +114,8 @@ FLAGS = (
     (("--monitor",), {**_TRUE, "help": HELP["monitor"]}),
     (("--no-monitor",), {**_TRUE, "help": HELP["no_monitor"]}),
     (("--answers",), {"metavar": "FILE", "help": HELP["answers"]}),
+    (("--script",), {"metavar": "FILE", "help": HELP["script"]}),
+    (("--transcript",), {"metavar": "FILE", "help": HELP["transcript"]}),
     (("--uninstall",), {**_TRUE, "help": HELP["uninstall"]}),
     # hidden: setup.bat calls it to refuse a Windows system folder before any setup step
     (("--check-install-dir",), {**_TRUE, "help": argparse.SUPPRESS}),

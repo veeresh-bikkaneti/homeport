@@ -5,7 +5,8 @@ usage: run.py [-h] [--model TAG] [--serve] [--host HOST] [--port PORT]
               [--workspace PATH] [--continue-local] [--coding-apps] [--doctor]
               [--setup-doctor] [--copy-user-settings]
               [--resume-from ID|latest] [--monitor] [--no-monitor]
-              [--answers FILE] [--uninstall]
+              [--answers FILE] [--script FILE] [--transcript FILE]
+              [--uninstall]
               [model]
 
 Plug-and-play bootstrap for Homeport with a local Ollama model.
@@ -64,6 +65,11 @@ options:
   --no-monitor          do not start Homeport in the background for this run
   --answers FILE        answer each question from FILE, one line per question,
                         in order, as if you typed it (not with --yes)
+  --script FILE         type the chat's lines from FILE, one line per message,
+                        in order; when the file ends the chat says goodbye
+                        (not with --yes)
+  --transcript FILE     write every prompt and reply, with a timestamp and
+                        tokens hidden, to FILE (needs --script)
   --uninstall           remove Homeport's own runtime state (venv, .env, logs,
                         caches and the data folder), show the exact paths
                         first and ask before deleting; your workspace/

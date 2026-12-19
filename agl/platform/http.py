@@ -3,10 +3,14 @@ opens a request (open_url), and the same-host
 redirect opener. The Layer contract in docs/ARCHITECTURE.md puts HTTP here; the timeout is a
 keyword-only argument with no default so every caller keeps its own current default at the call site."""
 import http.client
+import ipaddress
 import json
+import os
 import urllib.error
 import urllib.parse
 import urllib.request
+
+from agl.core import flags
 
 # The most get_json and get_text will read. The biggest known reply, a Hugging Face search, is already capped
 # at 3,000,000 bytes by agl/platform/hub.py.
@@ -39,6 +43,31 @@ ANSWERED_ERRORS = (urllib.error.HTTPError, http.client.HTTPException)  # the ser
 NETWORK_ERRORS = (urllib.error.URLError, OSError, TimeoutError)       # nothing answered: refused, down, timeout
 
 
+class OfflineBlocked(urllib.error.URLError):
+    """Offline is on and the host is not this PC. A URLError, so callers read it as "could not reach"."""
+
+
+def _refuse_if_offline(url):
+    """Raise before any socket opens when offline is on and the URL's host is not loopback."""
+    if not flags.offline(os.environ):
+        return
+    host = urllib.parse.urlsplit(url).hostname or ""
+    if host == "localhost":
+        return
+    try:
+        if ipaddress.ip_address(host).is_loopback:
+            return
+    except ValueError:
+        pass
+    raise OfflineBlocked(f"offline: {host} was not contacted")
+
+
+def open_with(opener, url, *, timeout):
+    """open_url for a caller whose opener takes the bare url."""
+    _refuse_if_offline(url)
+    return opener.open(url, timeout=timeout)
+
+
 def open_url(url, *, timeout, method=None, headers=None, data=None, opener=None):
     """The one place a request is opened. A plain GET (no data, method, headers or opener) keeps urlopen's
     exact old call shape, a bare url, so a test or caller that watches urlopen sees what it saw before; the
@@ -47,6 +76,7 @@ def open_url(url, *, timeout, method=None, headers=None, data=None, opener=None)
     Only http and https URLs are opened; anything else is a ValueError."""
     if urllib.parse.urlsplit(url).scheme not in ("http", "https"):
         raise ValueError("only http and https URLs are opened")
+    _refuse_if_offline(url)
     if opener is None and data is None and method is None and not headers:
         return _urlopen(url, timeout=timeout)
     request = urllib.request.Request(url, data=data, method=method, headers=headers or {})

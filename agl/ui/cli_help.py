@@ -5,6 +5,9 @@ options and their validation, the sentences a user reads live here.
 """
 
 import argparse
+import os
+
+from agl.core.flags import OFFLINE_FLAG
 
 HELP = {
     "model": "Ollama model to use (pulled if missing)",
@@ -79,11 +82,23 @@ HELP = {
     "transcript": (
         "write every prompt and reply, with a timestamp and tokens hidden, to FILE (needs --script)"
     ),
+    "offline": "no online lookups and no model downloads (same as HOMEPORT_OFFLINE=1)",
     "uninstall": (
         "remove Homeport's own runtime state (venv, .env, logs, caches and the data folder), "
         "show the exact paths first and ask before deleting; your workspace/ projects are kept"
     ),
 }
+
+class _Offline(argparse.Action):
+    """Sets the variable as it parses, so the whole process and its children see it."""
+
+    def __init__(self, option_strings, dest, **kwargs):
+        super().__init__(option_strings, dest, nargs=0, default=False, **kwargs)
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        os.environ[OFFLINE_FLAG] = "1"
+        setattr(namespace, self.dest, True)
+
 
 _TRUE = {"action": "store_true"}
 _SHELL_AGENTS = ["shell", "pi", "opencode", "codex", "claude"]
@@ -102,6 +117,7 @@ FLAGS = (
     (("-y", "--yes"), {**_TRUE, "help": HELP["yes"]}),
     (("--sync-memory",), {**_TRUE, "help": HELP["sync_memory"]}),
     (("--plain",), {**_TRUE, "help": HELP["plain"]}),
+    (("--offline",), {"action": _Offline, "help": HELP["offline"]}),
     (("--agent",), {"choices": _SHELL_AGENTS, "default": None, "help": HELP["agent"]}),
     (("--agent-config-only",), {**_TRUE, "help": HELP["agent_config_only"]}),
     (("--workspace",), {"metavar": "PATH", "help": HELP["workspace"]}),

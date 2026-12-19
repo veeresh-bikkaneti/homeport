@@ -54,5 +54,14 @@ for rel in FILES:
         if gone:
             errors.append(f"{rel}: anchors renamed or removed versus {args.baseline}: {', '.join(gone)}")
 
+NOTHING_LEAVES = re.compile(r"nothing (ever )?leaves (your|this|the) (pc|machine|computer)", re.I)
+pages = [os.path.relpath(p, root).replace("\\", "/") for p in glob.glob(os.path.join(root, "site", "*.html"))]
+for rel in FILES + sorted(pages):
+    if not os.path.exists(os.path.join(root, rel)):
+        continue
+    text = read(rel)
+    if NOTHING_LEAVES.search(text) and "--offline" not in text:
+        errors.append(f"{rel}: says nothing leaves the machine without mentioning --offline")
+
 print("\n".join(errors) or "docs ok")
 sys.exit(1 if errors else 0)

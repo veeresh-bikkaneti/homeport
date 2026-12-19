@@ -4,8 +4,10 @@ Every effect goes through `ports` (facts, unload, preload, keep, test_model, res
 so tests use fakes. One
 command runs at a time; a second one gets a plain refusal instead of waiting.
 """
+import os
 import threading
 
+from agl.core import flags
 from agl.core import homeport_commands as commands
 
 BUSY_MSG = "Another action is still running."
@@ -110,6 +112,8 @@ def _log(arg, ports, facts):
 
 
 def _get(arg, ports, facts):
+    if flags.offline(os.environ):
+        return {"msg": flags.offline_pull_line(arg)}
     ports.pull(arg)
     return {"msg": f"Downloading {arg} in the background. It shows up under switch when it is done."}
 

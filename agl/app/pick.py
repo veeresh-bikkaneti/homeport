@@ -4,12 +4,14 @@ Nothing here writes to the terminal or reads the keyboard by itself: text leaves
 `out` callable, the menu choice arrives through `ask`, the progress banner through `stage`, and every run.py
 helper or root module through the one `ports` object.
 """
+import os
 import re
 
-from agl.core import window_fit
+from agl.core import flags, window_fit
 from agl.core import ledger as core_ledger
 from agl.core import menu
 
+OFFLINE_NOTE = "Offline: model sizes, upgrades and search are skipped. Nothing leaves this PC."
 _SAFE_TAG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/:@+-]*$")
 
 
@@ -155,13 +157,14 @@ def _installed_candidates(names, details, hw, entries, *, ports=None):
 
 def hf_menu_search(words=None, pipeline_tag="text-generation", limit=20, *, ports=None, out=None):
     """Hugging Face GGUF search for the menu. Cached 24 h; offline gives [] and one warning line for the whole run."""
+    if flags.offline(os.environ):
+        return []
     hf_search = getattr(ports, "hf_search", None)
     userdata = getattr(ports, "userdata", None)
     token = None
     if ports and hasattr(ports, "environ_get"):
         token = (ports.environ_get("HF_TOKEN") or "").strip() or None
     else:
-        import os
         token = (os.environ.get("HF_TOKEN") or "").strip() or None
     rows, source = hf_search.search_models(userdata.data_dir() / "cache", query=words, pipeline_tag=pipeline_tag,
                                            limit=limit, token=token)
@@ -226,7 +229,7 @@ def get_media_rows(backend="ollama", *, ports=None, out=None):
 
 def get_library_rows(scan=False, *, ports=None, out=None):
     """Extra models read off the Ollama library page. Only with --scan-library, because that page is read as HTML."""
-    if not scan:
+    if not scan or flags.offline(os.environ):
         return []
     ollama_library = getattr(ports, "ollama_library", None)
     rows = ollama_library.scan()
@@ -243,6 +246,8 @@ def offer_upgrade(installed, hw, free_vram, free_ram, now=None, *, ports=None):
     "current" (the installed model it would replace), or None. It never prompts: the model menu shows the row as
     "recommended upgrade", so there is one list and one question. Enter on that menu is a stay, remembered by
     _remember_upgrade_stay for UPGRADE_STAY_SECONDS per model."""
+    if flags.offline(os.environ):
+        return None
     best_fn = getattr(ports, "_best_installed", None)
     current = best_fn(installed) if best_fn else _best_installed(installed, ports=ports)
     if not current:
@@ -304,6 +309,10 @@ def _upgrade_candidates(installed, hw, free_vram, free_ram, *, ports):
 def run_check_upgrades(base_url=None, *, ports, out):
     """`python run.py --check-upgrades`: one line per better model that fits this PC. Never pulls. Always returns 0."""
     ports._load_env()
+    if flags.offline(os.environ):
+        out(OFFLINE_NOTE)
+        out("Upgrade check skipped (offline). Nothing was changed.")
+        return 0
     base_api = base_url or ports.config.llm_base_url()
     ollama_host = base_api.replace("/v1", "").rstrip("/")
     try:
@@ -383,6 +392,13 @@ def _plan_download(tag, hw, res, *, ports, out):
 def _pull_with_gate(tag, interactive, hw, res, *, ports, out):
     """The only way a model gets downloaded. Asks first, every time, whatever the size. Only a typed y pulls.
     --yes, piped input and CI never download: they print the exact command and return None."""
+    if flags.offline(os.environ):
+        text = str(tag or "")
+        if not text.isascii() or ".." in text or not menu.TAG_RE.fullmatch(text.lower()):
+            out(f"       {tag!r} is not a model tag. Nothing was downloaded.")
+        else:
+            out(f"\n🛑 {flags.offline_pull_line(text)}\n")
+        return None
     plan_fn = getattr(ports, "_plan_download", None)
     if plan_fn is not None:
         try:
@@ -508,6 +524,8 @@ def select_and_pull_model(base_url, requested_model=None, interactive=False, sca
 
     # Load .env if present
     ports._load_env()
+    if flags.offline(os.environ):
+        out(OFFLINE_NOTE)
     # Inspect hardware profile
     hw = ports.get_hardware_profile()
     res = ports.get_free_resources()

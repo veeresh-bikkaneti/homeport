@@ -9,7 +9,6 @@ there as shims until Phase 6.
 import json
 import os
 import tempfile
-import urllib.request
 
 from agl.core.menu import _norm
 from agl.platform import config, http
@@ -238,10 +237,8 @@ def lookup(details, name):
 def library_page(opener=None, timeout=6):
     """The https://ollama.com/library page HTML, or None when it cannot be read (moved from ollama_library.scan's
     fetch: the same Request headers, the same read(MAX_BYTES), any failure is None)."""
-    opener = http._urlopen if opener is None else opener
     try:
-        request = urllib.request.Request(LIBRARY_URL, headers={"Accept": "text/html"})
-        with opener(request, timeout=timeout) as resp:
+        with http.open_url(LIBRARY_URL, timeout=timeout, headers={"Accept": "text/html"}, opener=opener) as resp:
             return resp.read(MAX_BYTES).decode("utf-8", errors="replace")
     except Exception:
         return None
@@ -250,10 +247,9 @@ def library_page(opener=None, timeout=6):
 def chat_json(url, body, *, opener=None, timeout=60):
     """One POST to a chat-completions endpoint, parsed as JSON (probe._chat's body). `opener` is a
     urlopen-style callable; None resolves to the platform default (http._urlopen) at call time."""
-    opener = http._urlopen if opener is None else opener
-    request = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), method="POST",
-                                     headers={"Content-Type": "application/json", "Accept": "application/json"})
-    with opener(request, timeout=timeout) as resp:
+    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    with http.open_url(url, timeout=timeout, method="POST", headers=headers,
+                       data=json.dumps(body).encode("utf-8"), opener=opener) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 

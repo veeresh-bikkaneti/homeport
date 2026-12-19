@@ -3,9 +3,10 @@
 decide() turns a typed command and the facts about Homeport into one of three answers: a plain message,
 a question to ask first, or a command to run. Numbers never appear in these sentences.
 """
+import os
 import re
 
-from agl.core import menu
+from agl.core import flags, menu
 
 COMMANDS = ("switch", "unload", "context", "test", "keep", "reindex", "rewire", "restart", "log", "get", "stop",
             "start", "help")
@@ -214,6 +215,8 @@ def _get(arg, facts):
         return _msg("Name one model to download: type get and then its tag.")
     if any(m["name"] == arg for m in facts.get("installed") or []):
         return _msg(f"{arg} is already on this PC.")
+    if flags.offline(os.environ):
+        return _msg(flags.offline_pull_line(arg))
     if not callable(facts.get("plan")):
         return _msg("Downloads aren't available right now.")
     plan = facts["plan"](arg)

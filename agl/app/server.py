@@ -107,7 +107,9 @@ def setup_backend(args, *, ports, out):
     backend = detect_backend(base_api, ports=ports)
     stdin = getattr(ports.sys, "stdin", None) if hasattr(ports, "sys") else None
     stdout = getattr(ports.sys, "stdout", None) if hasattr(ports, "sys") else None
-    interactive = _is_tty(stdin) and _is_tty(stdout) and not getattr(args, "yes", False)
+    # --answers: the file stands in for the person, so the run is interactive without a terminal.
+    answers = getattr(args, "answers", None) is not None
+    interactive = (_is_tty(stdin) and _is_tty(stdout) or answers) and not getattr(args, "yes", False)
     if hasattr(ports, "_SETUP_ONLY"):
         ports._SETUP_ONLY = not interactive
     if backend == "openai":

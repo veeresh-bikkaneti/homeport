@@ -69,6 +69,9 @@ HELP = {
         "(no background Homeport this run, and the model picker is skipped)"
     ),
     "no_monitor": "do not start Homeport in the background for this run",
+    "answers": (
+        "answer each question from FILE, one line per question, in order, as if you typed it (not with --yes)"
+    ),
     "uninstall": (
         "remove Homeport's own runtime state (venv, .env, logs, caches and the data folder), "
         "show the exact paths first and ask before deleting; your workspace/ projects are kept"
@@ -103,6 +106,7 @@ FLAGS = (
     (("--resume-from",), {"metavar": "ID|latest", "help": HELP["resume_from"]}),
     (("--monitor",), {**_TRUE, "help": HELP["monitor"]}),
     (("--no-monitor",), {**_TRUE, "help": HELP["no_monitor"]}),
+    (("--answers",), {"metavar": "FILE", "help": HELP["answers"]}),
     (("--uninstall",), {**_TRUE, "help": HELP["uninstall"]}),
     # hidden: setup.bat calls it to refuse a Windows system folder before any setup step
     (("--check-install-dir",), {**_TRUE, "help": argparse.SUPPRESS}),

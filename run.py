@@ -6,7 +6,7 @@ import os
 import sys
 
 import app_roots, runlog
-from agl.app import agent, app_choice, bootstrap, doctor, pick, ports as app_ports
+from agl.app import agent, app_choice, bootstrap, doctor, pick, ports as app_ports, scripted_input
 from agl.app import probe as probe_app, server
 from agl.app import uninstall
 from agl.platform import uninstall_ops
@@ -143,6 +143,7 @@ def _main(argv=None):
         sys.exit(handoff.main(raw[1:]))
     args, ports = parse_args(argv), build_ports()
     banner.set_plain(args.plain)
+    scripted_input.apply(args, banner.out)  # --answers: no flag, no change
     if _dispatch_simple(args, ports):
         return
     ports.print_header()

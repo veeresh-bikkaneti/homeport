@@ -4,7 +4,7 @@ By default every shell command waits for a [y/N] answer. Only --autonomous
 or AGL_AUTONOMOUS=1 lets the agent run every tool without asking.
 """
 
-from agl.app import step_shell
+from agl.app import scripted_input, step_shell
 
 AUTONOMOUS_ENV = "AGL_AUTONOMOUS"
 WARNING = "Autonomous mode: the agent runs shell commands without asking."
@@ -28,8 +28,10 @@ def reset_warning():
     _shown = False
 
 
-def terminal_asker(input_fn=input, out=print):
-    """An SDK ask_user handler: show the command, read y or n. Closed input means no."""
+def terminal_asker(input_fn=None, out=print):
+    """An SDK ask_user handler: show the command, read y or n. Closed input means no.
+
+    With no input_fn the answer is read at call time: the --script file in a scripted run, else input() as it is then."""
 
     def ask(tool_call, reason=""):
         command = (tool_call.args or {}).get("CommandLine", "")
@@ -42,7 +44,7 @@ def terminal_asker(input_fn=input, out=print):
         if shown != str(command):
             out(f"  ! The command also holds control characters, hidden above. As written: {ascii(str(command))}")
         try:
-            answer = input_fn("Run it? [y/N] ")
+            answer = (input_fn or scripted_input.chat_input())("Run it? [y/N] ")
         except (EOFError, KeyboardInterrupt):
             return False
         return answer.strip().lower() in ("y", "yes")

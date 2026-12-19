@@ -535,6 +535,8 @@ python run.py --answers docs/examples/qa-answers.txt --script docs/examples/qa-c
 
 The sample chat ends with `/steps <task>`, `y` to accept the plan, an empty line to skip the test command, then `exit`. Exit codes: 0 when every line ran or an `exit` line ended it. Non-zero when a turn failed (the backend was down, say) or lines were left unread.
 
+Tool-command approvals come from the same file: when the agent asks `Run it? [y/N]`, the next line of the `--script` file is the answer. `y` runs the command, `n` declines it, and a file that has run out declines it, so a script never approves anything it did not spell out.
+
 **`--transcript FILE`: keep a record.** Needs `--script`. Every line the run prints is also written to FILE with a timestamp. Anything that looks like an `HF_TOKEN=` or a `Bearer` token is hidden. Only the path you give is written.
 
 ```

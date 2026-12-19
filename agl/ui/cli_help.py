@@ -82,7 +82,7 @@ HELP = {
     "transcript": (
         "write every prompt and reply, with a timestamp and tokens hidden, to FILE (needs --script)"
     ),
-    "offline": "skip online model lookups (same as HOMEPORT_OFFLINE=1); pulls not yet blocked",
+    "offline": "no online lookups and no model downloads (same as HOMEPORT_OFFLINE=1)",
     "uninstall": (
         "remove Homeport's own runtime state (venv, .env, logs, caches and the data folder), "
         "show the exact paths first and ask before deleting; your workspace/ projects are kept"

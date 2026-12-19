@@ -26,7 +26,7 @@
 ## 1. What can this agent do?
 
 Unlike web-based chat interfaces or API-metered plugins, this agent runs on your own hardware. Here is what that gets you:
-- Private inference: no telemetry and no cloud calls while the model runs, so your code stays on your SSD. Setup downloads packages, Ollama, and the model.
+- Private by default: no telemetry. Your chats, code and files stay on this PC. The model menu looks up model sizes, upgrades and search results online unless you use `--offline` (or `HOMEPORT_OFFLINE=1`), and a model downloads only when you say yes. If you set up the optional fact check, it sends the claim it checks, unless offline is on. Ollama is a separate program and may contact its own servers; Homeport does not make or control those connections. Setup downloads packages, Ollama, and the model.
 - Zero fees: No monthly subscription ($0/mo) and no token billing.
 - Real disk access: The agent inspects folders, reads your source code, writes new files, and applies changes directly in your project workspace.
 - Model freedom: swap models whenever you like. Use `qwen2.5-coder:14b` for coding on a big GPU; the quickstart's tier table picks it for that hardware. Use `qwen2.5:14b` for code reasoning, `llama3.1:8b` for lightweight laptops, or `gemma2:27b` for creative design. The examples in this guide and the `.env` default use `qwen2.5:14b`, which also runs the agent. Heads up: gemma2:27b holds only about 8K tokens at once, which is too small for coding apps, so use it for chat and ideas, not for editing files.
@@ -500,4 +500,4 @@ The shell can look a fact up before it repeats it. It tries a local SearXNG at `
 
 ---
 
-Run `python code_agent.py` to start your first session. The loop is simple: you ask, the agent reads and writes files in your workspace, and nothing leaves your machine. Happy coding.
+Run `python code_agent.py` to start your first session. The loop is simple: you ask, the agent reads and writes files in your workspace, and your code stays right there with you. Happy coding.

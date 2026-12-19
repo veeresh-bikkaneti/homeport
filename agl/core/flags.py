@@ -13,3 +13,8 @@ OFFLINE_FLAG = "HOMEPORT_OFFLINE"  # --offline sets it, the HTTP choke point rea
 def offline(environ):
     """True when the offline switch is on in this environment."""
     return str(environ.get(OFFLINE_FLAG, "")).strip().lower() in ("1", "true", "yes", "on")
+
+
+def offline_pull_line(tag):
+    """What every download path says instead of downloading."""
+    return f"Offline: nothing was downloaded. When you are online, run: ollama pull {tag}"

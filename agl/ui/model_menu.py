@@ -2,9 +2,10 @@
 
 Moved here from model_wizard.py, which re-exports these names: the render group, then the answer loop.
 """
+import os
 import re
 
-from agl.core import capabilities
+from agl.core import capabilities, flags
 from agl.ui import menu_cursor
 from agl.core.menu import (
     TAG_RE,
@@ -76,6 +77,8 @@ def _pick_rows(menu):
 
 
 def _size_text(m):
+    if not m.get("installed") and flags.offline(os.environ):
+        return "size not checked (offline)"
     if m.get("size_gb") is None:
         return "" if m.get("installed") else "size unknown"
     gb = float(m["size_gb"])

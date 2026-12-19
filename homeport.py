@@ -22,7 +22,7 @@ import download_size
 import probe
 import relay
 import runlog
-from agl.app import home_chat_http, homeport_actions, homeport_cli, homeport_facts, homeport_ops, homeport_serve
+from agl.app import home_chat_http, homeport_actions, homeport_cli, homeport_facts, homeport_ops, homeport_serve, scripted_input
 from agl.app import homeport_life as life_app
 from agl.platform import home_chat_model, home_chat_store, homeport_exit, homeport_life as life, homeport_log, homeport_server, homeport_wiring, ollama, relay_server
 from agl.platform.home_chat_store import PersonaStore
@@ -77,6 +77,7 @@ def _parser():
     ap.add_argument("--port", type=int, default=None, help="the first port to try (default: the saved port, else 11436)")
     ap.add_argument("--once", action="store_true", help="print the verdict and the readings once, then exit")
     ap.add_argument("--deck", action="store_true", help="draw the terminal deck and refresh it until Ctrl+C")
+    ap.add_argument("--commands", metavar="FILE", default=None, help="with --deck: run each line of FILE as a deck command, in order")
     ap.add_argument("--plain", action="store_true", help="no colour, ASCII only (NO_COLOR also sets this)")
     ap.add_argument("--drawer", type=int, choices=range(6), default=0, metavar="N", help="deck drawer 0-5 (default 0)")
     ap.add_argument("command", nargs="?", choices=["stop"], help="stop: end the Homeport that is running")
@@ -91,7 +92,7 @@ def main(argv=None, out=print, wait=None, sleep=None, commands=None, ask=None, e
     args = _parser().parse_args(argv)
     if env_file:  # only the command line passes it, so tests never read a real .env
         ledger.load_env(env_file)
-    typed = commands or (_stdin_lines() if args.deck and sys.stdin.isatty() else None)
+    typed = commands or scripted_input.deck_commands(args) or (_stdin_lines() if args.deck and sys.stdin.isatty() else None)
     return homeport_cli.run(args, _ports(), _host(), out=out, wait=wait, sleep=sleep, typed=typed, ask=ask,
                             render=homeport_deck.render)
 

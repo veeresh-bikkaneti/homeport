@@ -205,6 +205,7 @@ async def _run_shell(model, agent_config, leave, *, ports, out, input_fn=None, w
             except Exception as exc:
                 out(f"\n❌ Error during response: {exc}\n")
                 failures += 1
+                getattr(_input, "failed", lambda: None)()  # --script counts failed turns for its exit code
                 if failures >= ports.MAX_SHELL_FAILURES:
                     out(f"Stopping after {failures} errors in a row. Check that Ollama is running.\n")
                     break

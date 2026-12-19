@@ -13,7 +13,7 @@ import re
 
 from agl.app import agent_policy, agent_state, app_choice, big_prompt, step_shell
 from agl.app.verifier import bind_verify_claims
-from agl.core import paths, prompt_fit, shell_detect
+from agl.core import checkpoint, paths, prompt_fit, shell_detect
 from agl.core.agent_config import receives_window
 from agl.core.verification_prompts import MAIN_SYSTEM_PROMPT
 
@@ -154,7 +154,8 @@ async def _run_demo(agent, workspace_dir, *, ports, out, model):
             out(f"  {tool_call_hint(raw_name, model)}\n")
 
 
-async def _run_shell(model, agent_config, leave, *, ports, out, input_fn=None, workspace=None, window=None):
+async def _run_shell(model, agent_config, leave, *, ports, out, input_fn=None, workspace=None, window=None,
+                     fixed=None):
     """Interactive Agent Shell. `/steps <task>` runs step mode (agl/app/step_shell.py)."""
     sdk = _get_sdk(ports)
     Agent = getattr(sdk, "Agent")
@@ -173,7 +174,7 @@ async def _run_shell(model, agent_config, leave, *, ports, out, input_fn=None, w
                 "window": step_shell.window_from(window), "ports": ports, "out": out, "input_fn": _input}
     await _resume(steps_kw, out)
 
-    failures = 0  # consecutive per-turn errors; a dead backend must not loop forever
+    failures = history = 0  # errors in a row (a dead backend must not loop forever); tokens in this chat
     stack = contextlib.AsyncExitStack()
     agent = await _open_shell_session(stack, Agent, agent_config, ports=ports, out=out)
     if agent is None:
@@ -194,10 +195,10 @@ async def _run_shell(model, agent_config, leave, *, ports, out, input_fn=None, w
                 if step_shell.is_steps(user_input):
                     await step_shell.handle(user_input, **steps_kw)
                     continue
-                if not await _big_prompt_sent(user_input, window, steps_kw):
+                held = await _send_turn(agent, user_input, model, steps_kw, window=window, fixed=fixed, history=history)
+                if held is None:
                     continue
-                await _stream_reply(agent, user_input, model, out=out)
-                failures = 0
+                history, failures = held, 0
             except (KeyboardInterrupt, EOFError):
                 out("\n\n👋 Goodbye!\n")
                 leave["left"] = True
@@ -244,9 +245,11 @@ async def _stream_reply(agent, user_input, model, *, out):
         chunks.append(chunk)
         out(step_shell.plain_text(str(chunk), keep_newlines=True), end="", flush=True)
     out("\n")
-    raw_name = raw_tool_call_name("".join(str(c) for c in chunks))
+    reply = "".join(str(c) for c in chunks)
+    raw_name = raw_tool_call_name(reply)
     if raw_name:
         out(f"  {tool_call_hint(raw_name, model)}\n")
+    return reply
 
 
 async def _open_shell_session(stack, Agent, agent_config, *, ports, out):
@@ -263,13 +266,17 @@ async def _open_shell_session(stack, Agent, agent_config, *, ports, out):
         return None
 
 
-async def _big_prompt_sent(user_input, window, steps_kw):
-    """True when the prompt goes to the chat. Over the window the shell asks first (big_prompt.ask)."""
-    choice = big_prompt.ask(user_input, big_prompt.known_window(window),
+async def _send_turn(agent, user_input, model, steps_kw, *, window, fixed, history):
+    """Send one typed prompt to the chat. Over the window the shell asks first (big_prompt.ask).
+    Returns the tokens the chat holds afterwards, or None when nothing was sent."""
+    choice = big_prompt.ask(user_input, big_prompt.known_window(window), fixed=fixed, history=history,
                             input_fn=steps_kw["input_fn"], out=steps_kw["out"])
     if choice == big_prompt.STEPS:
         await step_shell.handle(f"{step_shell.COMMAND} {user_input}", **steps_kw)
-    return choice == big_prompt.SEND
+    if choice != big_prompt.SEND:
+        return None
+    reply = await _stream_reply(agent, user_input, model, out=steps_kw["out"])
+    return history + checkpoint.tokens(user_input) + checkpoint.tokens(reply)
 
 
 async def _resume(steps_kw, out):
@@ -434,7 +441,8 @@ async def _run_agent_session(model, base_url, leave, *, ports, out, input_fn=Non
             model, base_url, workspace_dir, policy, capabilities, ports, custom_tools=with_tools))
 
     tools = _custom_tools(capabilities, ports)
-    warning = prompt_fit.fit_warning(prompt_fit.fixed_tokens(MAIN_SYSTEM_PROMPT, tools), _known_window(checked))
+    fixed = prompt_fit.fixed_tokens(MAIN_SYSTEM_PROMPT, tools)
+    warning = prompt_fit.fit_warning(fixed, _known_window(checked))
     if warning:
         out(f"  {warning}")
 
@@ -453,7 +461,7 @@ async def _run_agent_session(model, base_url, leave, *, ports, out, input_fn=Non
         logging.getLogger("agl.session").exception("Demo did not finish")
         out(f"\n⚠️ Demo notice: {_short_cause(exc)}\n")
     await _run_shell(model, agent_config, leave, ports=ports, out=out, input_fn=input_fn,
-                     workspace=workspace_dir, window=checked)
+                     workspace=workspace_dir, window=checked, fixed=fixed)
 
 
 async def run_agent(model, base_url, *, ports, out, input_fn=None):

@@ -496,5 +496,5 @@ LEVEL CLEAR does not print the coding-apps block. `python run.py --coding-apps` 
   [x] Ollama is answering on this PC
 ```
 
-In the shell, a typed prompt over that window (`checkpoint.tokens`) is never cut. It prints `Over the <window> window, so the model may forget the start.` and asks `Send anyway? [Y/n] (or type /steps)`. Enter, `y`, or `yes` sends it unchanged. `n`, `no`, or end of input prints `Not sent. Nothing was cut, and the model was not changed.` `/steps` runs step mode with the prompt as its task.
+In the shell, a prompt is never cut. When the typed text alone is over that window (`checkpoint.tokens`), it prints `Over the <window> window, so the model may forget the start.` When it only goes over once the instructions and tools (`prompt_fit.fixed_tokens`), the earlier turns and the reply reserve (`relay_trim.RESERVE`) are added, it prints `With the instructions and tools, this is over the <window> window, so the model may forget the start.` (`instructions, tools and chat so far` after the first turn). If the instructions, tools and reserve alone do not fit, only the typed text is compared. Either way it asks `Send anyway? [Y/n] (or type /steps)`. Enter, `y`, or `yes` sends it unchanged. `n`, `no`, or end of input prints `Not sent. Nothing was cut, and the model was not changed.` `/steps` runs step mode with the prompt as its task.
 

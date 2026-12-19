@@ -500,6 +500,57 @@ Add `--config` to set an app up without starting it, for example `ollama launch 
 
 Big task, small model? Type `/steps <task>` and the shell splits it into 2 to 8 steps. You type `y` to accept the plan. Each step runs in a fresh chat, so the model sees only the checkpoint and that one step. Quit any time: the next start offers to resume at the first open step. Optional: type a test command after the plan, and a step passes only when the model says yes and the test exits 0. The test command is kept for that run only and is asked again on resume. A prompt bigger than the window is never cut. The shell says so and asks `Send anyway? [Y/n]`: Enter sends it unchanged, `n` or end of input holds it, and `/steps` turns it into a step-mode task.
 
+## Run without a terminal
+
+Picture the release QA: you want the same setup and the same chat questions every time, and nobody at the keyboard. Four flags let a plain text file do the typing. We'll go one at a time.
+
+**The rules every file follows.** One line is one thing typed. The file must be plain UTF-8 text, at most 1 MB and 2,000 lines. A missing, binary or oversize file is refused before anything runs: one plain message on stderr, exit code 2. Nothing is typed from a file that was never checked. The path comes only from the command line, never from anywhere else.
+
+**`--answers FILE`: answer the setup questions.** Each question setup would ask you takes the next line of the file, in order.
+
+```
+python run.py --answers docs/examples/qa-answers.txt
+```
+
+The file has no comments, because every line is an answer. A file for a card that needs no download looks like this (the real one is [docs/examples/qa-answers.txt](docs/examples/qa-answers.txt)):
+
+```
+shell
+1
+n
+n
+n
+```
+
+That is the app (`shell`), the model (row 1), then `n` for any `Download it now? [y/N]` style question. Two things to know:
+
+- **A `y` downloads, same as typing it.** `Download it now? [y/N]` with a `y` pulls the model, however big it is. In an unattended file, say `n`.
+- **Running out stops the run.** When the file has no line left for a question, the run prints `answers file ran out at: <the question>` and exits with code 3. A missing answer never means yes.
+
+**`--script FILE`: type the chat for you.** Each line is what you would type at the `You >` prompt (and at the questions that `/steps` asks). The end of the file is the end of the chat. Pair it with `--answers`, or run it from a terminal so setup can still ask.
+
+```
+python run.py --answers docs/examples/qa-answers.txt --script docs/examples/qa-chat.txt
+```
+
+The sample chat ends with `/steps <task>`, `y` to accept the plan, an empty line to skip the test command, then `exit`. Exit codes: 0 when every line ran or an `exit` line ended it. Non-zero when a turn failed (the backend was down, say) or lines were left unread.
+
+Tool-command approvals come from the same file: when the agent asks `Run it? [y/N]`, the next line of the `--script` file is the answer. `y` runs the command, `n` declines it, and a file that has run out declines it, so a script never approves anything it did not spell out.
+
+**`--transcript FILE`: keep a record.** Needs `--script`. Every line the run prints is also written to FILE with a timestamp. Anything that looks like an `HF_TOKEN=` or a `Bearer` token is hidden. Only the path you give is written.
+
+```
+python run.py --answers docs/examples/qa-answers.txt --script docs/examples/qa-chat.txt --transcript qa-run.log
+```
+
+**`--commands FILE`: drive the deck.** For `python homeport.py --deck` only (without `--deck` it is refused, exit 2). Each line is a deck command, run in order, once. The sample [docs/examples/qa-deck.txt](docs/examples/qa-deck.txt) runs `help`, then `stop` so the deck closes by itself.
+
+```
+python homeport.py --deck --plain --commands docs/examples/qa-deck.txt
+```
+
+**Two hang traps.** `--yes` cannot be combined with `--answers` or `--script`: `--yes` skips the questions and these flags answer them, so the run is refused with exit 2. And a deck keeps refreshing until a `stop` line or Ctrl+C, so end a `--commands` file with `stop`. When a script runs in CI or from a scheduler, put a timeout around the whole command so a stuck model cannot hold the job forever.
+
 ## Web check (optional)
 
 Want a fact checked before you quote it? The shell asks a local SearXNG at `AGL_SEARXNG_URL` first. If that address is unset or SearXNG does not answer, Tavily is used only when `TAVILY_API_KEY` is set. If neither is available, every claim comes back as "Data not available." No model is pulled. Setup notes: [docs/mockups/verifier.md](docs/mockups/verifier.md).
@@ -509,7 +560,8 @@ Want a fact checked before you quote it? The shell asks a local SearXNG at `AGL_
 0. [Play the setup as a game](#play-the-setup-as-a-game)
 1. [Use your local model from Antigravity or VS Code](#use-your-local-model-from-antigravity-or-vs-code)
 2. [Use your model in a coding app](#use-your-model-in-a-coding-app)
-2a. [Web check (optional)](#web-check-optional)
+2a. [Run without a terminal](#run-without-a-terminal)
+2b. [Web check (optional)](#web-check-optional)
 3. [Run it with one command](#run-it-with-one-command)
 4. [What is Homeport?](#what-is-this)
 5. [Prerequisites & model selection](#prerequisites-checklist)

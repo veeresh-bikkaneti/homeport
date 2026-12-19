@@ -6,9 +6,8 @@ import os
 import sys
 
 import app_roots, runlog
-from agl.app import agent, app_choice, bootstrap, doctor, pick, ports as app_ports
-from agl.app import probe as probe_app, server
-from agl.app import uninstall
+from agl.app import agent, app_choice, bootstrap, doctor, pick, ports as app_ports, scripted_input
+from agl.app import probe as probe_app, server, uninstall
 from agl.platform import uninstall_ops
 from agl.platform import config, hardware, homeport_life, http, ollama, process, state, userdata
 from agl.ui import banner, pick_menu
@@ -127,9 +126,9 @@ def _run_serve(args):
 
 def _run_shell(model, base_api, ports):
     import asyncio
-
     try:
-        result = agent.run_agent(model, base_api, ports=ports, out=banner.out, input_fn=input)
+        result = agent.run_agent(model, base_api, ports=ports, out=banner.out,
+                                 input_fn=scripted_input.chat_input())
         if asyncio.iscoroutine(result):
             asyncio.run(result)
     except KeyboardInterrupt:
@@ -143,6 +142,7 @@ def _main(argv=None):
         sys.exit(handoff.main(raw[1:]))
     args, ports = parse_args(argv), build_ports()
     banner.set_plain(args.plain)
+    scripted_input.apply(args, banner.out)  # --answers: no flag, no change
     if _dispatch_simple(args, ports):
         return
     ports.print_header()
@@ -187,12 +187,13 @@ def _main(argv=None):
 def main(argv=None):
     state.load_env(os.path.join(PROJECT_DIR, ".env"))
     # Raw scan: the log tee would recreate logs/ (uninstall deletes it); the parser runs later.
-    if "--uninstall" in (sys.argv[1:] if argv is None else argv):
-        return _main(argv)  # no log tee: uninstall deletes logs/, so it must not recreate it
-    if os.environ.get("HOMEPORT_NO_RUN_LOG") or os.environ.get("ANTIGRAVITY_NO_RUN_LOG"):
-        return _main(argv)
-    with runlog.tee(os.path.join(PROJECT_DIR, "logs")):
-        return _main(argv)
+    off = os.environ.get("HOMEPORT_NO_RUN_LOG") or os.environ.get("ANTIGRAVITY_NO_RUN_LOG")
+    no_log = off or "--uninstall" in (sys.argv[1:] if argv is None else argv)
+    with scripted_input.guard():  # input() and stdout come back however the run ends
+        if no_log:
+            return _main(argv)  # no log tee: uninstall deletes logs/, so it must not recreate it
+        with runlog.tee(os.path.join(PROJECT_DIR, "logs")):
+            return _main(argv)
 
 if __name__ == "__main__":
     main()

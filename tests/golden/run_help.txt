@@ -1,6 +1,6 @@
 usage: run.py [-h] [--model TAG] [--serve] [--host HOST] [--port PORT]
               [--check-upgrades] [--probe] [--scan-library] [-y]
-              [--sync-memory] [--plain]
+              [--sync-memory] [--plain] [--offline]
               [--agent {shell,pi,opencode,codex,claude}] [--agent-config-only]
               [--workspace PATH] [--continue-local] [--coding-apps] [--doctor]
               [--setup-doctor] [--copy-user-settings]
@@ -32,6 +32,8 @@ options:
                         command. Never downloads
   --sync-memory         re-index the memory fabric and exit
   --plain               no colour, no art, ASCII only (NO_COLOR does the same)
+  --offline             skip online model lookups (same as
+                        HOMEPORT_OFFLINE=1); pulls not yet blocked
   --agent {shell,pi,opencode,codex,claude}
                         coding agent to land in: shell (Antigravity SDK), or
                         pi / opencode / codex / claude pre-configured for your

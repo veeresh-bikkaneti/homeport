@@ -35,7 +35,7 @@ def _hf_api_model(user, repo, timeout=4, opener=None):
     if opener is None:
         opener = _HF_OPENER
     try:
-        with opener.open(f"https://huggingface.co/api/models/{user}/{repo}", timeout=timeout) as resp:
+        with http.open_with(opener, f"https://huggingface.co/api/models/{user}/{repo}", timeout=timeout) as resp:
             data = json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         return ("missing", None) if e.code == 404 else ("unknown", None)
@@ -95,7 +95,7 @@ def hf_tree_files(user, repo, timeout=6, max_pages=5, opener=None, state=None):
     files = []
     for _ in range(max_pages):
         try:
-            with opener.open(url, timeout=timeout) as resp:
+            with http.open_with(opener, url, timeout=timeout) as resp:
                 rows = json.loads(resp.read().decode("utf-8"))
                 link = resp.headers.get("Link", "") if getattr(resp, "headers", None) else ""
         except urllib.error.HTTPError:

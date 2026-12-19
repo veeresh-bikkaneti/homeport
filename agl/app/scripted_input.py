@@ -32,6 +32,7 @@ YES_SCRIPT = ("--yes and --script do opposite things: --yes skips the questions,
 NO_TERMINAL = ("--script needs a terminal for the setup questions when there is no --answers FILE. "
                "Add --answers FILE, or run it from a terminal.")
 NEEDS_SCRIPT = "--transcript needs --script: it logs a scripted chat. Add --script FILE."
+NEEDS_DECK = "--commands needs --deck: it types commands into the terminal deck. Add --deck."
 CHAT_PROMPT = "You >"
 SCRIPT_FAILED_EXIT = 1
 
@@ -181,6 +182,17 @@ def _load_or_refuse(path, label):
         return load_lines(path, label)
     except ScriptFileError as exc:
         _refuse(str(exc))
+
+
+def deck_commands(args):
+    """--commands FILE for --deck: a getter that hands over every line on its first call, then nothing. None when the flag is off."""
+    path = getattr(args, "commands", None)
+    if path is None:
+        return None
+    if not getattr(args, "deck", False):
+        _refuse(NEEDS_DECK)
+    waiting = _load_or_refuse(path, "--commands")
+    return lambda: [waiting.pop(0) for _ in range(len(waiting))]
 
 
 def _open_transcript(path):

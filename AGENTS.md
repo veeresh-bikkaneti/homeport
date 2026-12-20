@@ -1,18 +1,18 @@
 # AGENTS.md - the rule registry
 
 Short on purpose. Every rule below can be checked by a command, a hook, a CI job, or a named human or reviewer agent. If a rule can't be checked, it lives in the Cut table, not here.
-Start every session by reading `CONTEXT_MEMORY.md` (rule R1). Python/Docker repo; the site has `site/package.json`; no Makefile.
+Start every session by reading `CONTEXT_MEMORY.md` if it exists (rule R1). It is local agent notes that git ignores; the last tracked copy is `docs/archive/CONTEXT_MEMORY-2026-12-20.md`. Python/Docker repo; the site has `site/package.json`; no Makefile.
 
 ## Rules
 
 | ID | Rule | How it is checked | Enforced by |
 |----|------|-------------------|-------------|
-| R1 | Read `CONTEXT_MEMORY.md` before acting. | judgment: reviewer agent confirms the first tool call of the transcript read it | none |
-| R2 | The coordinator (the top-level agent talking to the user) updates `CONTEXT_MEMORY.md` when a task finishes, a gate changes, or a quirk is found, and before the final reply. | judgment: reviewer agent compares `git diff` of the file against the task | none |
-| R3 | `CONTEXT_MEMORY.md` stays at or under 300 lines (ratchet to 200 once pruned). | `python scripts/check_agents_md.py` | CI: `.github/workflows/docker.yml` |
-| R4 | Subagents never edit `CONTEXT_MEMORY.md`. They report back and the coordinator writes; two writers at once lose notes. | `git log --format=%an%x09%s -- CONTEXT_MEMORY.md` shows only coordinator commits; judgment: reviewer | none |
+| R1 | Read `CONTEXT_MEMORY.md` (local, not in git) before acting, when it exists. | judgment: reviewer agent confirms the first tool call of the transcript read it | none |
+| R2 | The coordinator (the top-level agent talking to the user) updates `CONTEXT_MEMORY.md` when a task finishes, a gate changes, or a quirk is found, and before the final reply. | judgment: reviewer agent compares the file before and after the task | none |
+| R3 | `CONTEXT_MEMORY.md` stays at or under 300 lines (ratchet to 200 once pruned). | `python scripts/check_agents_md.py`, run locally (CI has no copy) | none |
+| R4 | Subagents never edit `CONTEXT_MEMORY.md`. They report back and the coordinator writes; two writers at once lose notes. | judgment: reviewer agent finds no subagent write to the file in the transcript | none |
 | R5 | `AGENTS.md` stays at or under 100 lines, ASCII only (no emoji, no em-dashes). | `python scripts/check_agents_md.py` | CI: `.github/workflows/docker.yml` |
-| R6 | Every file path this file or `CONTEXT_MEMORY.md` points at exists. | `python scripts/check_agents_md.py` | CI: `.github/workflows/docker.yml` |
+| R6 | Every file path this file, or `CONTEXT_MEMORY.md` when present, points at exists. | `python scripts/check_agents_md.py` | CI: `.github/workflows/docker.yml` |
 | R7 | Never commit or push to `main`. One branch per task, named `feat/`, `fix/`, `docs/`, `refactor/` or `test/` plus a slug. | `git branch --show-current` is not `main`; judgment: reviewer | none |
 | R8 | Open a PR when a remote exists. No remote: say so and stop at a clean branch with the diff reviewed. | `gh pr list --head <branch>` returns one row | none |
 | R9 | Merge only after the user says the merge word for that exact head SHA (see Merge-word gate). | judgment: user, in the chat transcript | none |

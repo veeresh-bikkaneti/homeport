@@ -126,3 +126,6 @@ workspace/
 .agents/skills/archify/
 docs/handover/
 docs/swarm-dec04.zip
+
+# Local agent notes (AGENTS.md R1-R4); the last tracked copy is docs/archive/CONTEXT_MEMORY-2026-12-20.md
+/CONTEXT_MEMORY.md

@@ -805,7 +805,7 @@ graph TB
 
         subgraph Sandbox["Workspace Storage Boundary"]
             Workspace["./workspace/*<br/>(Isolated Code & Artifacts)"]
-            Memory["CONTEXT_MEMORY.md<br/>(Persistent State & Session Log)"]
+            Memory["CONTEXT_MEMORY.md<br/>(local agent notes, not in git)"]
         end
     end
 

@@ -12,5 +12,5 @@ This repository runs Google Antigravity autonomous coding agents on local, air-g
 ## 3. Session Topology
 - **Antigravity IDE UI Session**: The upper chat panel in the Antigravity IDE runs on Google Cloud (Gemini Flash/Pro).
 - **Local Agent Terminal Session**: The integrated terminal runs the local agent scripts (`run.py`, `code_agent.py`, `agent_with_workspace.py`) against Ollama.
-- **Shared Memory Bridge**: Both environments read the same file-backed state (`CONTEXT_MEMORY.md`, `.wiki/`, `graphify-out/graph.json`, and `.memory/index.sqlite`).
+- **Shared Memory Bridge**: Both environments read the same file-backed state (the local, untracked `CONTEXT_MEMORY.md` when it exists, `.wiki/`, `graphify-out/graph.json`, and `.memory/index.sqlite`).
 

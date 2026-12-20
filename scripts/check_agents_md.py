@@ -4,12 +4,14 @@ from pathlib import Path
 
 root = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
 CAPS = {"AGENTS.md": 100, "CONTEXT_MEMORY.md": 300}  # R5, R3
+LOCAL_ONLY = {"CONTEXT_MEMORY.md"}  # agent notes git ignores: checked when present, never required
 errors = []
 
 for name, cap in CAPS.items():
     p = root / name
     if not p.exists():
-        errors.append(f"{name}: missing")
+        if name not in LOCAL_ONLY:
+            errors.append(f"{name}: missing")
         continue
     text = p.read_text(encoding="utf-8")
     n = len(text.splitlines())
@@ -22,7 +24,7 @@ for name, cap in CAPS.items():
                 errors.append(f"{name}:{i}: non-ASCII {bad[:3]}")
     # R6: backticked repo paths must exist (bare names only checked in AGENTS.md; CONTEXT_MEMORY uses wiki-relative names)
     for tok in set(re.findall(r"`([^`\s]+)`", text)):
-        if tok.startswith(("~", "<")) or tok.endswith("/") or "<" in tok or "..." in tok:
+        if tok in LOCAL_ONLY or tok.startswith(("~", "<")) or tok.endswith("/") or "<" in tok or "..." in tok:
             continue
         if "/" not in tok and name != "AGENTS.md":
             continue

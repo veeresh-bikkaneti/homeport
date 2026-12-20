@@ -6,6 +6,7 @@ SKIPPED = "(skipped) "
 STEP_PROMPT = (
     "You are doing one step of a larger task. Do only this step.\n"
     "Checkpoint so far:\n{checkpoint}\n\nThis step: {step}\n"
+    "{workspace_line}"
     + tool_prompts.step_instructions() + "\n"
 )
 EMPTY = "(none yet)"
@@ -75,9 +76,10 @@ def mark_done(text, step, now, *, skipped=False):
     return checkpoint.capped(checkpoint.render(sections, now), now)
 
 
-def step_prompt(text, step, *, window, system_tokens, reply_reserve=1024):
+def step_prompt(text, step, *, window, system_tokens, reply_reserve=1024, workspace=""):
     """The prompt for one step, or None when it would not fit in `window`. Nothing is trimmed to make it fit."""
-    prompt = STEP_PROMPT.format(checkpoint=text, step=step)
+    ws_line = f"Workspace Directory: {workspace}\n" if workspace else ""
+    prompt = STEP_PROMPT.format(checkpoint=text, step=step, workspace_line=ws_line)
     if system_tokens + checkpoint.tokens(prompt) + reply_reserve > window:
         return None
     return prompt

@@ -61,6 +61,18 @@ class StepsTest(unittest.TestCase):
         self.assertIn(STEP_LIST[0], prompt)
         self.assertIsNone(steps.step_prompt(text, STEP_LIST[0], window=1000, system_tokens=665))
 
+    def test_step_prompt_names_workspace_directory_and_counts_its_tokens(self):
+        text = _planned()
+        ws = r"C:\Users\demo\project"
+        prompt = steps.step_prompt(text, STEP_LIST[0], window=8192, system_tokens=665, workspace=ws)
+        self.assertIn(f"Workspace Directory: {ws}", prompt)
+        self.assertIn("inside the workspace", prompt)
+        # Fit check counts the workspace line's tokens too.
+        short = steps.step_prompt(text, STEP_LIST[0], window=8192, system_tokens=665)
+        tight = 665 + checkpoint.tokens(short) + 1024
+        self.assertIsNotNone(steps.step_prompt(text, STEP_LIST[0], window=tight, system_tokens=665))
+        self.assertIsNone(steps.step_prompt(text, STEP_LIST[0], window=tight, system_tokens=665, workspace=ws))
+
     def test_string_results_fit_the_cap(self):
         text = _planned()
         results = [

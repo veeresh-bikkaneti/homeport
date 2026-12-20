@@ -5,22 +5,23 @@ Standard library plus agl.core only. The shell owns the terminal; this module wr
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass
 from typing import Any
 
-from agl.core import steps, task_report
+from agl.core import step_check, steps, task_report
 
 PLAN_PROMPT = ("Split this task into 2 to 8 short steps, one per line, numbered 1. 2. 3.\n"
                "Reply with the numbered list only.\nTask: {task}\n")
-CHECK_PROMPT = ("Answer yes or no only. Is this step done?\n"
-                "Step: {step}\nFiles created or changed: {files}\n")
+CHECK_PROMPT = step_check.CHECK_PROMPT
 ACCEPT_QUESTION = "Accept this plan? [y/N] "
 RETRY_QUESTION = "Retry, skip or stop? [r/s/q] "
 PLAN_DROPPED = "Plan dropped. Nothing was written."
 TOO_BIG = "This step does not fit the window. It was not sent."
-NO_FILES = "(none)"
+NO_FILES = step_check.NO_FILES
 NO_FILE_CHANGE = "No file was created or changed."
+CHECK_TRIMMED = "Check prompt sent names only (file content did not fit the window)."
 TEST_QUESTION = "Test command (empty skips it): "
 MIN_STEPS, MAX_STEPS = 2, 8
 _STEP_LINE = re.compile(r"^\s*\d+[.)]\s+(.+?)\s*$")
@@ -113,12 +114,46 @@ async def _plan(run: _Run, task: str) -> bool:
     return True
 
 
-async def _check(run: _Run, step: str, before: dict, after: dict) -> tuple[bool, list[str], list[str]]:
-    """Ask a fresh chat whether the step is done. Returns (passed, created, changed)."""
+def _read_workspace_contents(workspace: str, names: list[str]) -> dict[str, str]:
+    """Read up to MAX_FILES created/changed files strictly inside `workspace`."""
+    if not workspace or not names:
+        return {}
+    ws_real = os.path.realpath(workspace)
+    contents: dict[str, str] = {}
+    for name in names:
+        if len(contents) >= step_check.MAX_FILES:
+            break
+        target = os.path.realpath(os.path.join(ws_real, name))
+        try:
+            inside = os.path.commonpath([ws_real, target]) == ws_real
+        except ValueError:
+            inside = False
+        if not inside or not os.path.isfile(target):
+            continue
+        try:
+            with open(target, encoding="utf-8", errors="replace") as fh:
+                contents[name] = fh.read()
+        except OSError:
+            continue
+    return contents
+
+
+async def _check(run: _Run, step: str, before: dict, after: dict) -> tuple[bool, list[str], list[str], str]:
+    """Check hard facts, then ask a fresh chat with file evidence. Returns (passed, created, changed, reason)."""
     created, changed = task_report.summarize(before, after)
-    files = ", ".join(created + changed) or NO_FILES
-    reply = await _ask(run.new_agent, CHECK_PROMPT.format(step=step, files=files))
-    return reply.strip().lower().startswith("yes"), created, changed
+    touched = created + changed
+    evidence_names = list(dict.fromkeys(touched + [n for n in step_check.named_files(step) if n in after]))
+    contents = _read_workspace_contents(run.workspace, evidence_names)
+    reason = step_check.hard_fail_reason(step, created, changed, contents, existing=list(after))
+    if reason is not None:
+        return False, created, changed, reason
+    prompt, trimmed = step_check.build_check_prompt(
+        step, created, changed, contents, window=run.window, system_tokens=run.system_tokens
+    )
+    if trimmed:
+        run.say(CHECK_TRIMMED)
+    reply = await _ask(run.new_agent, prompt)
+    return step_check.parse_verdict(reply), created, changed, ""
 
 
 async def _attempt(run: _Run, step: str) -> str:
@@ -131,10 +166,11 @@ async def _attempt(run: _Run, step: str) -> str:
     before = run.snapshot()
     await _ask(run.new_agent, prompt, run.out)
     after = run.snapshot()
-    passed, created, changed = await _check(run, step, before, after)
+    passed, created, changed, reason = await _check(run, step, before, after)
     if not passed:
         nothing = not (created or changed)
-        run.say("Check failed. " + NO_FILE_CHANGE if nothing else "Check failed.")
+        detail = reason or (NO_FILE_CHANGE if nothing else "")
+        run.say("Check failed. " + detail if detail else "Check failed.")
         return "failed"
     if not _test_passed(run):
         return "failed"

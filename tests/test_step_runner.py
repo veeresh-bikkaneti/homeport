@@ -113,12 +113,19 @@ def make_input(answers):
 def go(factory, store, answers, *, window=8192, input_fn=None):
     out = io.StringIO()
     asker = input_fn or make_input(answers)
+    calls = [0]
+    after = {name: (1, name) for name in ("health.html", "test_health.py", "index.html")}
+
+    def snap():
+        calls[0] += 1
+        return {} if calls[0] % 2 == 1 else after
+
     result = asyncio.run(run_steps(
         TASK,
         new_agent=factory,
         read_ck=store.read,
         write_ck=store.write,
-        snapshot=lambda: {},
+        snapshot=snap,
         window=window,
         system_tokens=665,
         input_fn=asker,
@@ -226,20 +233,20 @@ class StepRunnerTests(unittest.TestCase):
 
     def test_pass_line_two_changed_files(self):
         factory, store = FakeFactory(), Store(SEED)
-        with touched(changed=["a.py", "b.py"]):
+        with touched(changed=["health.html", "test_health.py", "index.html"]):
             _, out, _ = go(factory, store, ["y"])
-        self.assertIn("Check passed. a.py, b.py changed.", out.splitlines())
+        self.assertIn("Check passed. health.html, test_health.py, index.html changed.", out.splitlines())
 
     def test_pass_line_no_files(self):
         factory, store = FakeFactory(), Store(SEED)
-        with touched():
+        with mock.patch("agl.core.step_check.hard_fail_reason", return_value=None), touched():
             _, out, _ = go(factory, store, ["y"])
         self.assertIn("Check passed.", out.splitlines())
 
     def test_fail_line_with_files_is_bare(self):
         factory = FakeFactory(Script(checks=["no"]))
         store = Store(SEED)
-        with touched(changed=["a.py"]):
+        with mock.patch("agl.core.step_check.hard_fail_reason", return_value=None), touched(changed=["a.py"]):
             _, out, _ = go(factory, store, ["y"])
         lines = out.splitlines()
         self.assertIn("Check failed.", lines)
@@ -248,7 +255,7 @@ class StepRunnerTests(unittest.TestCase):
     def test_fail_line_without_files_says_nothing_changed(self):
         factory = FakeFactory(Script(checks=["no"]))
         store = Store(SEED)
-        with touched():
+        with mock.patch("agl.core.step_check.hard_fail_reason", return_value=None), touched():
             _, out, _ = go(factory, store, ["y"])
         self.assertIn("Check failed. No file was created or changed.", out.splitlines())
 

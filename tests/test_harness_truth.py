@@ -82,6 +82,87 @@ class TestOneFitAnswer(unittest.TestCase):
         self.assertEqual(row["ps_size"], 12_000_000_000)
         self.assertEqual(row["ps_vram"], 12_000_000_000)
 
+    def test_pick_model_passes_live_ps_info_to_menu(self):
+        seen = {}
+        ports = types.SimpleNamespace(
+            _load_env=lambda: None,
+            get_hardware_profile=lambda: {"ram_gb": 128.0, "vram_gb": 16.0, "gpu_name": "GPU"},
+            get_free_resources=lambda: {"free_vram_gb": 5.0, "gpu_known": True, "free_ram_gb": 90.0,
+                                        "free_disk_gb": 100.0, "disk_total_gb": 500.0},
+            get_installed_ollama_models=lambda url: ["qwen2.5:14b"],
+            get_installed_details=lambda url: {"qwen2.5:14b": {"caps": ["tools"], "size_gb": 9.0, "modified_at": ""}},
+            get_installed_info=lambda url: {"qwen2.5:14b": {"size_gb": 9.0, "digest": "abc"}},
+            get_ledger_entries=lambda: [],
+            environ_get=lambda key: "qwen2.5:14b" if key == "LOCAL_LLM_MODEL" else None,
+            ollama_models=types.SimpleNamespace(lookup=lambda d, n: d.get(n)),
+            ledger=types.SimpleNamespace(status=lambda n, e: "pass"),
+            capabilities=types.SimpleNamespace(
+                ollama_badges=lambda c: ("tools",),
+                confirm_tools=lambda b: b,
+                kind_from_ollama=lambda c: "chat",
+                format_badges=lambda b: "tools",
+            ),
+            ranking=types.SimpleNamespace(
+                best_for_agent=lambda pool: pool[0] if pool else None,
+                agent_candidates=lambda pool: pool,
+            ),
+            model_wizard=types.SimpleNamespace(fit_label=lambda *a, **k: "gpu", FIT_HEADROOM=1.2, _norm=menu._norm),
+            offer_upgrade=lambda *a, **k: None,
+            update_env_model=lambda m: None,
+            get_model_capability_score=lambda m: 80.0,
+            capability_rank_key=lambda m: 80.0,
+            _ledger_warning=lambda *a, **k: None,
+            ollama=types.SimpleNamespace(show=lambda tag, url: {}),
+            http=types.SimpleNamespace(
+                get_json=lambda url, timeout=3: {
+                    "models": [{"name": "qwen2.5:14b", "size": 10_290_085_231, "size_vram": 10_290_085_231}]
+                } if url.endswith("/api/ps") else {}
+            ),
+            pick_menu=types.SimpleNamespace(
+                ask_which_model=lambda *a, installed_info=None, **k: seen.update(installed_info=installed_info) or None
+            ),
+            stage=lambda *a, **k: None,
+            sys=types.SimpleNamespace(exit=lambda code: (_ for _ in ()).throw(SystemExit(code))),
+        )
+        args = types.SimpleNamespace(model=None, scan_library=False)
+        chosen = pick.pick_model(args, "http://127.0.0.1:11434/v1", "http://127.0.0.1:11434", "ollama", True,
+                                 ports=ports, out=lambda *a, **k: None)
+        self.assertEqual(chosen, "qwen2.5:14b")
+        rows = menu.build_menu(["qwen2.5:14b"], 5.0, 90.0, catalog=(), installed_info=seen["installed_info"])
+        row = next(r for r in rows if r.get("installed"))
+        self.assertEqual(row["speed"], "Fast")
+        self.assertEqual(menu.fit_word(row["speed"]), "fits GPU")
+
+    def test_run_main_routes_ollama_through_pick_model(self):
+        import run
+        from unittest import mock
+        called = {}
+        fake_args = types.SimpleNamespace(
+            plain=True, agent="shell", doctor=False, copy_user_settings=False, resume_from=None,
+            continue_local=False, monitor=False, no_monitor=False, model=None, scan_library=False,
+            check_install_dir=False, uninstall=False, coding_apps=False, setup_doctor=False, probe=None,
+            check_upgrades=False, sync_memory=False, serve=False, host=None, port=None, answers=None,
+            script=None, transcript=None,
+        )
+        fake_ports = types.SimpleNamespace(
+            PROJECT_DIR=".",
+            print_header=lambda: None,
+        )
+        with mock.patch.object(run, "parse_args", return_value=fake_args), \
+             mock.patch.object(run, "build_ports", return_value=fake_ports), \
+             mock.patch.object(run, "_dispatch_simple", return_value=False), \
+             mock.patch.object(run.bootstrap, "check_safe_install_dir"), \
+             mock.patch.object(run.bootstrap, "is_in_venv", return_value=True), \
+             mock.patch.object(run, "_run_serve", return_value=False), \
+             mock.patch.object(run.server, "setup_backend", return_value=("http://127.0.0.1:11434/v1", "http://127.0.0.1:11434", "ollama", True)), \
+             mock.patch.object(run, "_monitor", return_value=False), \
+             mock.patch.object(run.pick, "pick_model", side_effect=lambda *a, **k: called.update(ok=True) or "qwen2.5:14b"), \
+             mock.patch.object(run.agent, "handle_agent"), \
+             mock.patch.object(run.probe_app, "check_or_update_memory"), \
+             mock.patch.object(run, "_run_shell"):
+            run._main([])
+        self.assertTrue(called.get("ok"), "run._main must call pick.pick_model so live /api/ps placement reaches the menu")
+
 
 class TestCapabilityWordsNeverBlank(unittest.TestCase):
     def test_cap_text_returns_word_for_every_row(self):

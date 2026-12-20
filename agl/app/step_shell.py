@@ -6,6 +6,7 @@ in the app layer. The test command lives only in memory for one run (agl/app/ste
 from __future__ import annotations
 
 import datetime
+import os
 from typing import Any
 
 from agl.app import step_runner
@@ -84,7 +85,8 @@ async def _run(task: str, *, io: Any, new_agent: Any, workspace: Any, window: in
         window=window, system_tokens=checkpoint.tokens(MAIN_SYSTEM_PROMPT),
         input_fn=input_fn, out=_Writer(out), now=_now,
         checkpoint_path=str(io.checkpoint_path(workspace)),
-        run_test=lambda cmd: io.run_test(cmd, workspace))
+        run_test=lambda cmd: io.run_test(cmd, workspace),
+        workspace=os.path.abspath(str(workspace)))
 
 
 async def handle(line: str, *, new_agent: Any, workspace: Any, window: int, ports: Any, out: Any,

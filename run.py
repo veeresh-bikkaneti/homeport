@@ -158,28 +158,7 @@ def _main(argv=None):
     base_api, host, backend, interactive = setup
     if _monitor(args):
         return
-    try:
-        if backend == "openai":
-            model = pick_menu.select_openai_model(
-                base_api, args.model, ports=ports, out=banner.out, interactive=interactive
-            )
-        else:
-            ask = lambda *a, **k: pick_menu.ask_which_model(*a, ports=ports, out=banner.out, **k)
-            model = pick.select_and_pull_model(
-                host,
-                args.model,
-                interactive=interactive,
-                scan_library=args.scan_library,
-                ports=ports,
-                out=banner.out,
-                ask=ask,
-                stage=banner.stage,
-            )
-    except KeyboardInterrupt:
-        banner.out("\nStopped with Ctrl+C. Nothing was saved. Run python run.py to start again.")
-        sys.exit(130)
-    if not model:
-        sys.exit(1)
+    model = pick.pick_model(args, base_api, host, backend, interactive, ports=ports, out=banner.out)
     agent.handle_agent(args, model, base_api, interactive, ports=ports, out=banner.out)
     probe_app.check_or_update_memory(ports=ports, out=banner.out)
     _run_shell(model, base_api, ports)

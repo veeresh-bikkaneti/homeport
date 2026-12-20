@@ -97,6 +97,17 @@ def wiki_page(stem, text):
     _OUT("=" * 60 + "\n")
 
 
+def wiki_context_added(stem, *, truncated=False, limit=2400):
+    if truncated:
+        _OUT(f"Added '{stem}' as reference context for your next request (first {limit:,} chars).\n")
+    else:
+        _OUT(f"Added '{stem}' as reference context for your next request.\n")
+
+
+def thinking_block(text):
+    _OUT(text)
+
+
 def answer_prompt():
     _OUT("\nCodeAgent [Local LLM] > ", end="", flush=True)
 

@@ -233,15 +233,41 @@ def _print_files(workspace, out):
 
 
 async def _stream_reply(agent, user_input, model, *, out):
-    """Stream one reply. A reply that is only a raw JSON tool call never ran, so name the fix."""
-    out("\nAgent > ", end="", flush=True)
-    chunks = []
+    """Stream one reply. A reply that is only a raw JSON tool call never ran, so name the fix.
+    Thinking is shown as a dim short block when enabled (AGL_SHOW_THINKING!=0) and never returned in history."""
+    show_think = step_shell.show_thinking_enabled()
+    splitter = step_shell.ThinkStreamSplitter()
+    think_parts, ans_parts = [], []
     response = await agent.chat(user_input)
+    printed_prompt = False
     async for chunk in response:
-        chunks.append(chunk)
-        out(step_shell.plain_text(str(chunk), keep_newlines=True), end="", flush=True)
+        th, tx = step_shell.extract_chunk_thinking(chunk)
+        if th:
+            think_parts.append(th)
+        th2, tx2 = splitter.feed(tx)
+        if th2:
+            think_parts.append(th2)
+        if tx2:
+            if not printed_prompt:
+                if show_think and think_parts:
+                    out(step_shell.format_thinking_block("".join(think_parts)))
+                    think_parts.clear()
+                out("\nAgent > ", end="", flush=True)
+                printed_prompt = True
+            ans_parts.append(tx2)
+            out(step_shell.plain_text(tx2, keep_newlines=True), end="", flush=True)
+    th_end, tx_end = splitter.flush()
+    if th_end:
+        think_parts.append(th_end)
+    if show_think and think_parts:
+        out(step_shell.format_thinking_block("".join(think_parts)))
+    if not printed_prompt:
+        out("\nAgent > ", end="", flush=True)
+    if tx_end:
+        ans_parts.append(tx_end)
+        out(step_shell.plain_text(tx_end, keep_newlines=True), end="", flush=True)
     out("\n")
-    reply = "".join(str(c) for c in chunks)
+    reply = "".join(ans_parts)
     raw_name = raw_tool_call_name(reply)
     if raw_name:
         out(f"  {tool_call_hint(raw_name, model)}\n")

@@ -10,10 +10,17 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from agl.core import step_check, steps, task_report
+from agl.core import checkpoint, step_check, steps, task_report
 
 PLAN_PROMPT = ("Split this task into 2 to 8 short steps, one per line, numbered 1. 2. 3.\n"
                "Reply with the numbered list only.\nTask: {task}\n")
+CHUNK_SUMMARY_PROMPT = (
+    "Summarize the concrete deliverables and file requirements in part {index} of {total} of a large task.\n"
+    "Reply with at most 3 short bullet lines only.\nPart {index}:\n{chunk}\n"
+)
+PLAN_RESERVE = 1024
+CHARS_PER_TOKEN = 4
+TASK_REL_PATH = os.path.join(".agl", "task.md")
 CHECK_PROMPT = step_check.CHECK_PROMPT
 ACCEPT_QUESTION = "Accept this plan? [y/N] "
 RETRY_QUESTION = "Retry, skip or stop? [r/s/q] "
@@ -93,12 +100,79 @@ def _accepted(run: _Run) -> bool:
     return answer.strip().lower() in ("y", "yes")
 
 
+def _plan_budget_chars(window: int, system_tokens: int, template: str) -> int:
+    """Maximum characters that fit inside `template` within `window` after system tokens and reply reserve."""
+    overhead = system_tokens + checkpoint.tokens(template) + PLAN_RESERVE
+    room_tokens = max(256, window - overhead)
+    return room_tokens * CHARS_PER_TOKEN
+
+
+def _plan_fits(run: _Run, prompt: str) -> bool:
+    return run.system_tokens + checkpoint.tokens(prompt) + PLAN_RESERVE <= run.window
+
+
+def _save_full_task(workspace: str, task: str) -> str:
+    """Write the full task verbatim to `<workspace>/.agl/task.md` when `workspace` is set. Returns path or ""."""
+    if not workspace:
+        return ""
+    ws_real = os.path.realpath(workspace)
+    target = os.path.realpath(os.path.join(ws_real, TASK_REL_PATH))
+    try:
+        if os.path.commonpath([ws_real, target]) != ws_real:
+            return ""
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with open(target, "w", encoding="utf-8") as fh:
+            fh.write(task)
+    except OSError:
+        return ""
+    return target
+
+
+def _fit_summary(parts: list[str], budget_chars: int, saved_path: str) -> str:
+    """Combine chunk summaries so the result fits cleanly inside `budget_chars`."""
+    header = (f"Full task ({saved_path}) is too large for one prompt; plan from these chunk summaries:\n"
+              if saved_path else "Task is too large for one prompt; plan from these chunk summaries:\n")
+    room = max(256, budget_chars - len(header))
+    per_part = max(80, room // max(1, len(parts)))
+    trimmed = [p.strip()[:per_part] for p in parts if p.strip()]
+    body = "\n".join(trimmed)
+    return (header + body)[:budget_chars]
+
+
+async def _plan_prompt_for(run: _Run, task: str) -> tuple[str, str]:
+    """Return `(plan_prompt, goal_note)`. Fits the task directly when possible; otherwise saves and chunks it."""
+    direct = PLAN_PROMPT.format(task=task)
+    if _plan_fits(run, direct):
+        return direct, ""
+    task_tokens = checkpoint.tokens(task)
+    saved_path = _save_full_task(run.workspace, task)
+    chunk_budget = _plan_budget_chars(run.window, run.system_tokens, CHUNK_SUMMARY_PROMPT.format(index=99, total=99, chunk=""))
+    chunks = steps.chunk_text(task, chunk_budget)
+    if saved_path:
+        run.say(f"Task is about {task_tokens:,} tokens (window is {run.window:,}). "
+                f"Saved full task to {saved_path} and planning from {len(chunks)} chunks.")
+    else:
+        run.say(f"Task is about {task_tokens:,} tokens (window is {run.window:,}). "
+                f"Planning from {len(chunks)} chunks.")
+    summaries = []
+    for index, chunk in enumerate(chunks, 1):
+        run.say(f"  Summarizing chunk {index} of {len(chunks)}...")
+        prompt = CHUNK_SUMMARY_PROMPT.format(index=index, total=len(chunks), chunk=chunk)
+        summaries.append(await _ask(run.new_agent, prompt))
+    plan_budget = _plan_budget_chars(run.window, run.system_tokens, PLAN_PROMPT.format(task=""))
+    summary = _fit_summary(summaries, plan_budget, saved_path)
+    goal_note = f"Full task saved at {TASK_REL_PATH} ({task_tokens:,} tokens)." if saved_path else ""
+    return PLAN_PROMPT.format(task=summary), goal_note
+
+
 async def _plan(run: _Run, task: str) -> bool:
     """Ask for a plan, show it, and save it only on a yes. False means declined, nothing written."""
     try:
-        plan = parse_plan(await _ask(run.new_agent, PLAN_PROMPT.format(task=task)))
+        prompt, goal_note = await _plan_prompt_for(run, task)
+        plan = parse_plan(await _ask(run.new_agent, prompt))
     except KeyboardInterrupt:
         plan = []
+        goal_note = ""
     if not plan:
         run.say(PLAN_DROPPED)
         return False
@@ -108,7 +182,7 @@ async def _plan(run: _Run, task: str) -> bool:
         run.say(PLAN_DROPPED)
         return False
     _ask_test(run)
-    text = steps.with_plan(run.read_ck(), plan, run.now())
+    text = steps.with_plan(run.read_ck(), plan, run.now(), goal=goal_note or None)
     run.write_ck(text)
     run.say(f"Wrote {run.checkpoint_path} with {len(steps.open_steps(text))} open steps.")
     return True

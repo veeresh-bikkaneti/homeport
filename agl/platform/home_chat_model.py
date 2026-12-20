@@ -63,7 +63,5 @@ def ollama_model_call(request, base_url=None, environ=None):
         data = ollama.chat_json(f"{base}/v1/chat/completions", request, timeout=TIMEOUT_S, opener=_NO_PROXY.open)
     except (OSError, ValueError, http.client.HTTPException):
         raise core.ModelError("the model did not answer; check that it is running") from None
-    try:
-        return data["choices"][0]["message"]["content"] or ""
-    except (KeyError, IndexError, TypeError):
-        return ""
+    content, thinking = core.extract_reply(data)
+    return core.ModelReply(content, thinking) if thinking else content

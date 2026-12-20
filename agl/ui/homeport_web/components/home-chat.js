@@ -52,6 +52,16 @@ function addLine(speaker, text) {
   refs.log.scrollTop = refs.log.scrollHeight;
 }
 
+function addThought(thought) {
+  if (typeof thought !== "string" || !thought.trim()) return;
+  const last = refs.log.lastElementChild;
+  if (!last) return;
+  const details = el("details", "chat-thought");
+  details.append(el("summary", "", "Thinking (" + thought.length + " chars)"), el("pre", "chat-thought-text", thought));
+  last.append(details);
+  refs.log.scrollTop = refs.log.scrollHeight;
+}
+
 function setBusy(on) {
   busy = on;
   refs.send.disabled = on;
@@ -247,6 +257,7 @@ async function send() {
     const data = await call("POST", "/api/chat", { persona_id: who, message: text }, mine.signal);
     // The reader may have switched persona, or reset this one, while it thought: select() disowned the reply then.
     if (who === current && controller === mine) addLine("Model", data.reply || "");
+    if (who === current && controller === mine) addThought(data.thinking || "");
   } catch (err) {
     if (err && err.name === "AbortError") note("Stopped. This exchange may still be saved; use Hard reset to clear it.");
     else if (controller === mine) note(err && err.message ? err.message : "No answer came back. Check the model is running.");

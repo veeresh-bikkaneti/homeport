@@ -53,14 +53,41 @@ def position(text):
     return finished + 1, finished + len(opened)
 
 
-def with_plan(text, steps, now):
-    """`text` with `steps` as the open Plan and Next on the first one. The goal and other Plan lines stay."""
+def with_plan(text, steps, now, *, goal=None):
+    """`text` with `steps` as the open Plan and Next on the first one. The goal and other Plan lines stay.
+    When `goal` is given, append it once to Plan if not already present (used to point steps at .agl/task.md)."""
     _, sections = checkpoint.parse(text)
     kept = [item for item in sections["Plan"] if item != EMPTY and not item.startswith((OPEN, DONE))]
+    if goal and goal not in kept:
+        kept.append(goal)
     sections["Plan"] = kept + [OPEN + step for step in steps]
     sections["Next"] = [OPEN + steps[0]] if steps else []
     sections["Done"] = _real_done(sections["Done"])  # gone before the cap can trim it and count it as a step
     return checkpoint.capped(checkpoint.render(sections, now), now)
+
+
+def chunk_text(text, max_chars):
+    """Split `text` into chunks of at most `max_chars` characters, preferring newline breaks."""
+    limit = max(1, int(max_chars))
+    if len(text) <= limit:
+        return [text]
+    chunks, current, used = [], [], 0
+    for line in text.splitlines(keepends=True):
+        if len(line) > limit:
+            if current:
+                chunks.append("".join(current))
+                current, used = [], 0
+            for start in range(0, len(line), limit):
+                chunks.append(line[start:start + limit])
+            continue
+        if current and used + len(line) > limit:
+            chunks.append("".join(current))
+            current, used = [], 0
+        current.append(line)
+        used += len(line)
+    if current:
+        chunks.append("".join(current))
+    return chunks
 
 
 def mark_done(text, step, now, *, skipped=False):

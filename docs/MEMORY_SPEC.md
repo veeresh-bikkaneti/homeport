@@ -193,7 +193,7 @@ With `--project`, the index lives in `<project>/.agl/memory/index.sqlite`, next 
 ### Agent Integration:
 `code_agent.py` has two memory slash commands. For automatic context, start it with `--with-memory`, which prepends the top 2 excerpts (1,200 characters each) to every prompt.
 - `/memory <query>`: Runs a hybrid search and prints the top 3 matches. It does not add them to the agent's context.
-- `/wiki [topic]`: Prints the wiki page for you to read.
+- `/wiki [topic]`: Without a topic, lists available pages. With a topic, prints the page and queues it (up to 2,400 chars, wrapped in `<wiki_context>` tags) as reference context for your next request.
 
 
 ### Web app (`serve.py`)

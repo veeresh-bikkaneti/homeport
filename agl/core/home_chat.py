@@ -34,6 +34,36 @@ class ModelError(Exception):
     """The model did not answer. The text is safe to show; it never carries the server address or the reply."""
 
 
+class ModelReply(str):
+    """Answer text carrying optional model thinking/reasoning without changing callers expecting a `str`.
+    Thinking is display-only and is never saved to history or sent back to the model."""
+
+    def __new__(cls, content, thinking=""):
+        obj = super().__new__(cls, content or "")
+        obj.thinking = thinking if isinstance(thinking, str) else ""
+        return obj
+
+
+def extract_reply(data):
+    """`(content, thinking)` from an OpenAI-style chat completion dict. Reads thinking, reasoning, or reasoning_content."""
+    try:
+        msg = data["choices"][0]["message"]
+    except (KeyError, IndexError, TypeError):
+        return "", ""
+    if not isinstance(msg, dict):
+        return "", ""
+    content = msg.get("content") or ""
+    if not isinstance(content, str):
+        content = ""
+    thinking = ""
+    for key in ("thinking", "reasoning", "reasoning_content"):
+        value = msg.get(key)
+        if isinstance(value, str) and value.strip():
+            thinking = value.strip()
+            break
+    return content, thinking
+
+
 RESERVED_NAMES = frozenset({"con", "prn", "aux", "nul"}
                            | {f"com{i}" for i in range(1, 10)} | {f"lpt{i}" for i in range(1, 10)})
 

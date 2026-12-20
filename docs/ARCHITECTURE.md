@@ -29,7 +29,7 @@ graph TB
         subgraph SDKLayer["Google Antigravity SDK Runtime Core"]
             Agent["Agent Runtime Loop<br/>(google.antigravity.Agent)"]
             Router["LocalOpenAI Router<br/>(LocalOpenAIConnectionStrategy)"]
-            Policy["Safety Policy<br/>(policy.allow_all())"]
+            Policy["Safety Policy<br/>(asks before shell commands)"]
             Harness["Workspace Harness<br/>(write_to_file, edit_file, read_file)"]
         end
 
@@ -107,9 +107,9 @@ graph TB
    - This component decouples the Antigravity SDK from Google Cloud.
    - Intercepts every outgoing LLM request and sends it over Server-Sent Events (SSE) to the local Ollama endpoint (`http://127.0.0.1:11434/v1/chat/completions`).
    - Skips Google Cloud IAM, OAuth tokens, and Google API keys entirely.
-3. Security policy (`policy.allow_all()`):
+3. Security policy (ask first by default):
    - Antigravity needs explicit policy approval before a tool can touch disk or run a system process.
-   - `policy.allow_all()` authorizes file operations inside the workspace boundary.
+   - Homeport uses `policy.confirm_run_command` (`agl/app/agent_policy.py`): file tools work inside the workspace, and every shell command waits for `Run it? [y/N]`. `AGL_AUTONOMOUS=1` switches to `policy.allow_all()` and prints a warning.
 4. Workspace harness (`LocalHarness`):
    - Provides the Antigravity file tools `write_to_file`, `edit_file`, `read_file`, and `list_dir`.
    - Validates paths so files are written only inside the target workspace.
@@ -145,13 +145,13 @@ Homeport checks open-source models at runtime instead of defaulting to a narrow 
 
 | Model Family | Key Variants | Function Calling Support | Homeport Mode | Architecture Notes & PC Build Fit |
 |---|---|---|---|---|
-| **Nanbeige** | `hf.co/mradermacher/nanbeige4.1-3b-gguf:q4_k_m` (a GGUF Ollama pulls from Hugging Face, 2.4 GB; the Nanbeige tags are not on Ollama's own library) | Native (Top Agentic Rank) | `policy.allow_all()` | Runs sequential multi-step tool calls. Small enough for almost any GPU or a CPU-only box. |
-| **DeepSeek Coder / R1** | `deepseek-coder-v2:16b`, `deepseek-r1:14b`, `deepseek-r1:32b` | Native (Top Code Synthesis) | `policy.allow_all()` | Strong coding accuracy, fill-in-the-middle support, and good competitive programming benchmark results. |
-| **Qwen 2.5 Coder** | `qwen2.5-coder:14b`, `qwen2.5-coder:32b`, `qwen2.5:14b` | Native (Flagship Tool Fit) | `policy.allow_all()` | The 14B model fits in 16 GB of VRAM; native OpenAI tool-calling schema. |
-| **Command R / R+** | `command-r:35b` | Native (Enterprise Tool Calling) | `policy.allow_all()` | Cohere's model built for multi-step tool use and citations. Offloads layers to system RAM. |
-| **Codestral** | `codestral:22b` | Native | `policy.allow_all()` | Mistral's coding model with a 32k context window. |
-| **GLM-4** | `glm4:9b` | Native | `policy.allow_all()` | Zhipu's agentic model with built-in tool use and multilingual reasoning. |
-| **LLaMA 3.3 / 3.1** | `llama3.3:70b`, `llama3.1:8b`, `llama3.2:3b` | Native | `policy.allow_all()` | General-purpose open model with reliable function calling. |
+| **Nanbeige** | `hf.co/mradermacher/nanbeige4.1-3b-gguf:q4_k_m` (a GGUF Ollama pulls from Hugging Face, 2.4 GB; the Nanbeige tags are not on Ollama's own library) | Native (Top Agentic Rank) | ask first | Runs sequential multi-step tool calls. Small enough for almost any GPU or a CPU-only box. |
+| **DeepSeek Coder / R1** | `deepseek-coder-v2:16b`, `deepseek-r1:14b`, `deepseek-r1:32b` | Native (Top Code Synthesis) | ask first | Strong coding accuracy, fill-in-the-middle support, and good competitive programming benchmark results. |
+| **Qwen 2.5 Coder** | `qwen2.5-coder:14b`, `qwen2.5-coder:32b`, `qwen2.5:14b` | Native (Flagship Tool Fit) | ask first | The 14B model fits in 16 GB of VRAM; native OpenAI tool-calling schema. |
+| **Command R / R+** | `command-r:35b` | Native (Enterprise Tool Calling) | ask first | Cohere's model built for multi-step tool use and citations. Offloads layers to system RAM. |
+| **Codestral** | `codestral:22b` | Native | ask first | Mistral's coding model with a 32k context window. |
+| **GLM-4** | `glm4:9b` | Native | ask first | Zhipu's agentic model with built-in tool use and multilingual reasoning. |
+| **LLaMA 3.3 / 3.1** | `llama3.3:70b`, `llama3.1:8b`, `llama3.2:3b` | Native | ask first | General-purpose open model with reliable function calling. |
 | **Gemma 2** | `gemma2:27b`, `gemma2:9b` | Unsupported in Ollama | `CapabilitiesConfig(enabled_tools=[])` | Good at reasoning and text generation. Ollama returns HTTP 400 if tools are passed, so it runs in pure chat/streaming mode automatically. |
 
 ---

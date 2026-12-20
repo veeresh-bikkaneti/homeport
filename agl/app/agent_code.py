@@ -187,7 +187,8 @@ async def run_interactive_session(base_url, model, workspace_dir, with_memory, *
     os.makedirs(workspace_dir, exist_ok=True)
     config = agent_config(sdk, base_url, model, workspace_dir)
     kw = step_kw(steps or {}, sdk, base_url, model, workspace_dir, input_fn=input_fn, out=view.step_out)
-    view.session_header(base_url, model, os.path.abspath(workspace_dir), with_memory)
+    view.session_header(base_url, model, os.path.abspath(workspace_dir), with_memory,
+                        autonomous=agent_policy.is_autonomous(os.environ))
     await _offer_resume(kw)
     while True:
         async with sdk.Agent(config) as agent:

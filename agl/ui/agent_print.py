@@ -5,14 +5,14 @@ agl/app/agent_code.py call these functions through a `view` argument and never p
 _OUT = print  # the terminal writer; the only handle this module needs (ruff's T201 flags the call form)
 
 
-def session_header(base_url, model, workspace, with_memory):
+def session_header(base_url, model, workspace, with_memory, autonomous=False):
     _OUT("\n" + "=" * 76)
     _OUT(" 🚀 Homeport - Local Developer Coding Shell")
     _OUT("=" * 76)
     _OUT(f" • Server Endpoint : {base_url}")
     _OUT(f" • Active Model    : {model}")
     _OUT(f" • Active Workspace: {workspace}")
-    _OUT(" • Safety Policy   : policy.allow_all() (Autonomous Disk Access)")
+    _OUT(" • Shell commands  : " + ("run without asking (AGL_AUTONOMOUS=1)" if autonomous else "asks first, Run it? [y/N]"))
     _OUT(f" • Memory Fabric   : {'ACTIVE (Auto-Retrieval Enabled)' if with_memory else 'AVAILABLE (/memory, /wiki)'}")
     _OUT("=" * 76)
     _OUT(" Type your coding request below (e.g., 'Create a calculator CLI in Python').")

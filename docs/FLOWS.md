@@ -140,9 +140,9 @@ sequenceDiagram
     Strategy-->>Agent: Dispatched tool invocation
     
     activate Agent
-    Agent->>Policy: Intercept tool call: verify permission for write_to_file
+    Agent->>Policy: Intercept tool call: check write_to_file
     activate Policy
-    Policy-->>Agent: policy.allow_all() APPROVED (workspace-scoped)
+    Policy-->>Agent: file write allowed in the workspace (shell commands ask you first)
     deactivate Policy
 
     Agent->>Harness: invoke write_to_file("index.html", content, Overwrite=True)

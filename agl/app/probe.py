@@ -7,7 +7,20 @@ Collaborators are injected through `ports`. The probe's HTTP call, its files and
 import os
 import secrets
 
-from agl.core.probe_rules import PROMPT, ProbeState, make_result, parse_reply, request_body, run_calls, verdict_of
+from agl.core.probe_rules import (PROMPT, ProbeState, error_reason, make_result, parse_reply, request_body,
+                                   run_calls, verdict_of)
+
+
+def _read_error_body(exc):
+    """Read a short UTF-8 body from an HTTP error object without importing urllib."""
+    read = getattr(exc, "read", None)
+    if not callable(read):
+        return ""
+    try:
+        raw = read(2048)
+    except Exception:
+        return ""
+    return raw.decode("utf-8", errors="replace") if isinstance(raw, (bytes, bytearray)) else str(raw or "")
 
 
 class _Run:
@@ -38,6 +51,7 @@ class _Run:
                 self.chat(self.url, request_body(self.model, self.messages), min(left, 60)))
         except Exception as exc:
             self.state.errored = type(exc).__name__
+            self.state.errored_reason = error_reason(self.state.errored, _read_error_body(exc), self.model)
             return None
         self.state.tokens += used
         return message, [c for c in raw_calls if isinstance(c, dict)]

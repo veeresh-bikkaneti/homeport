@@ -99,7 +99,7 @@ chmod +x run.sh && ./run.sh
 
 **Badges, ranking and the probe.**
 
-- Every model in the menu carries short badges: `tools`, `thinking`, `vision`, `embedding`, `coding`.
+- Every model row on the main menu shows one capability word: `edits files`, `chat only`, or `unknown` (never blank). Internal metadata and Hugging Face search results also carry `tools`, `thinking`, `vision`, `embedding`, and `coding` badges.
 - For models you already have, Ollama tells us for sure. For Hugging Face models we can only guess from the chat template, so those badges end in a `?` (`tools?`) until a live check passes on your PC.
 - Embedding models and picture, video or sound models are listed but never picked for a coding agent, even by `--yes`.
 - When more than one installed model can do the job, the pick goes in this order: it fits your PC, it has not failed a probe, it has tools (a confirmed `tools` beats a guessed `tools?`), it is a big model (a known size under 4 GB ranks below any bigger or unknown one), it is installed, it passed a probe, it is newer, and only then does the old name score break a tie.
@@ -143,7 +143,7 @@ If a better model fits your PC, that row says **best fit**. Your current model h
   ↑↓ or j/k and Enter, click or tap a row twice, or type 1-4, m, i, h, or any Ollama tag
 ```
 
-`fits GPU`, `part on CPU`, and `mostly CPU` are estimates from the model's size and your free memory, not a stopwatch. `edits files` means the model can change files. `chat only` means it can talk, but it cannot touch your files. A row can end with `current`, `best fit`, or `slow here`. If we can't read a model's size, the row skips the fit word instead of guessing. Same model under two names, including a Hugging Face one? One row when Ollama says it is the same file. Two rows, with a note, when it does not.
+`fits GPU`, `part on CPU`, and `mostly CPU` use Ollama's live `/api/ps` placement when the model is already loaded, and otherwise estimate from the model's size, KV cache for its context window, and your free memory. `edits files` means the model can change files. `chat only` means it can talk, but it cannot touch your files. `unknown` means Homeport has not confirmed whether it can edit files. A row can end with `current`, `best fit`, or `slow here`. If we can't read a model's size, the row skips the fit word instead of guessing. Same model under two names, including a Hugging Face one? One row when Ollama says it is the same file. Two rows, with a note, when it does not.
 
 ---
 

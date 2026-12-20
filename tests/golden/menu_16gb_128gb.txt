@@ -1,6 +1,6 @@
 
   WORTH DOWNLOADING
-    1  devstral-small-2:24b 15.0 GB   part on CPU
+    1  devstral-small-2:24b 15.0 GB   part on CPU  unknown
     2  gpt-oss:20b         14.0 GB   part on CPU  edits files
     3  qwen3.6:27b         17.8 GB   part on CPU  edits files
 

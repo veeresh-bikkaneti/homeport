@@ -32,6 +32,7 @@ class ProbeState:
     malformed: bool = False
     timed_out: bool = False
     errored: str = ""
+    errored_reason: str = ""
     wrote_as_text: bool = False
 
 
@@ -102,11 +103,29 @@ def run_calls(messages, folder, tool_calls, state, max_calls, run_tool):
         messages.append({"role": "tool", "tool_call_id": call.get("id") or f"call_{state.calls}", "content": text})
 
 
+def error_reason(exc_name, body, model):
+    """Plain-words probe failure reason parsed from an HTTP error body, or '' to use the generic message."""
+    if not body:
+        return ""
+    text = body
+    try:
+        parsed = json.loads(body)
+        if isinstance(parsed, dict) and isinstance(parsed.get("error"), str):
+            text = parsed["error"]
+    except Exception:
+        pass
+    if "does not support tools" in text.lower():
+        return f"{model} does not support tool calls, so the probe can't run"
+    return ""
+
+
 def verdict_of(state, max_calls, timeout):
     """The first failed check as (verdict, reason), in the spec's order. None means: check output.md."""
     # The spec's order: time, server, path outside the folder, name, no tool call, loop.
     if state.timed_out:
         return "fail", f"timed out after {timeout} s"
+    if state.errored_reason:
+        return "fail", state.errored_reason
     if state.errored:
         return "fail", f"the server did not answer properly ({state.errored})"
     if state.outside:

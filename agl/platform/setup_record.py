@@ -2,7 +2,7 @@
 
 Uninstall reads it to remove exactly those things and leave everything that was there before. A line is
 written at the moment of the change, by the code that makes it. Kinds:
-  model  an Ollama model Homeport pulled or created (a -ctx copy)
+  model  an Ollama model Homeport pulled or created (a -ctx or -cpu copy)
   npm    a global npm package Homeport installed
   app    a program Homeport installed (ollama, python, claude-code)
   config a settings file Homeport wrote: backup names the copy of the old file, or None when the file was new

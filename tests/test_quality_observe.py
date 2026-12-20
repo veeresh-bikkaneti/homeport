@@ -35,8 +35,8 @@ class TestCpuSwitch(unittest.TestCase):
 
     def test_fit_word_cpu_only(self):
         self.assertEqual(menu.fit_word("Fast", cpu_only=False), "fits GPU")
-        self.assertEqual(menu.fit_word("Fast", cpu_only=True), "fits RAM")
-        self.assertEqual(menu.fit_word("Slow", cpu_only=True), "fits RAM")
+        self.assertEqual(menu.fit_word("Fast", cpu_only=True), "CPU only")
+        self.assertEqual(menu.fit_word("Slow", cpu_only=True), "CPU only")
         self.assertEqual(menu.fit_word(None, cpu_only=True), "")
 
     def test_free_for_fit_uses_zero_vram_when_cpu_only(self):
@@ -58,9 +58,8 @@ class TestCpuSwitch(unittest.TestCase):
         )
         with patch.dict(os.environ, {"HOMEPORT_CPU_ONLY": "1"}):
             text = "\n".join(model_menu.render(rows, "qwen2.5:14b", hardware=(16.0, 64.0)))
-        self.assertIn("RAM fit (--cpu)", text)
-        self.assertIn("fits RAM", text)
-        self.assertNotIn("CPU only", text)
+        self.assertIn("CPU only (--cpu)", text)
+        self.assertIn("CPU only", text)
 
     def test_cli_cpu_flag_sets_env(self):
         import argparse

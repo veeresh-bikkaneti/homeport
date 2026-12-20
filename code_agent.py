@@ -26,11 +26,11 @@ if sys.platform == "win32":  # UTF-8 console output, so charmap errors cannot st
 try:
     from agl.app import agent_code, agent_state
     from agl.app.agent_session import resolve_model
-    from agl.platform import config, step_io, userdata
-    from agl.ui import agent_print
+    from agl.platform import config, ollama, step_io, userdata
+    from agl.ui import agent_print, cli_help
     import agent_setup  # the stage 4 window reader; `/steps` reads the window when it runs
 except ImportError:  # a bare copy of this script, with no agl/ beside it (tests copy it that way)
-    agent_code = agent_state = config = step_io = userdata = agent_setup = None
+    agent_code = agent_state = config = ollama = step_io = userdata = cli_help = agent_setup = None
 try:
     import memory
     from agl.platform.embeddings import EmbeddingProvider
@@ -82,16 +82,14 @@ def _parser():
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--workspace", "-w", help="Target workspace directory where the agent reads and writes code.",
                         default=os.environ.get("WORKSPACE_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "workspace")))
-    parser.add_argument("--task", "-t", default=None,
-                        help="One-shot autonomous coding task. If omitted, starts interactive shell.")
-    parser.add_argument("--model", "-m", default=None,
-                        help="Model name (e.g., qwen2.5:14b, llama3.1:8b, mistral-nemo).")
+    parser.add_argument("--task", "-t", default=None, help="One-shot autonomous coding task. If omitted, starts interactive shell.")
+    parser.add_argument("--model", "-m", default=None, help="Model name (e.g., qwen2.5:14b, llama3.1:8b, mistral-nemo).")
     parser.add_argument("--base-url", "-u", default=None, help=_BASE_HELP)
     parser.add_argument("--with-memory", action="store_true",
                         help="Augment tasks with relevant project memory from SQLite hybrid store.")
+    parser.add_argument("--cpu", action=cli_help._Cpu if cli_help else "store_true",
+                        help=cli_help.HELP["cpu"] if cli_help else "CPU only (same as HOMEPORT_CPU_ONLY=1).")
     return parser
-
-
 def _bare_copy(args):
     """No agl/ beside this script: only the no-model answer works. Exit 2 like the full shell."""
     if args.model or os.environ.get("LOCAL_LLM_MODEL"):
@@ -110,6 +108,7 @@ def main():
     if not args.model:
         agent_print.no_model()
         sys.exit(2)
+    args.model = agent_code.maybe_cpu_copy(args.model, args.base_url, environ=os.environ, ollama_mod=ollama)
     if args.task:
         asyncio.run(run_one_shot(args.base_url, args.model, args.workspace, args.task, with_memory=args.with_memory))
     else:

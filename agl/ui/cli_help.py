@@ -83,7 +83,7 @@ HELP = {
         "write every prompt and reply, with a timestamp and tokens hidden, to FILE (needs --script)"
     ),
     "offline": "no online lookups and no model downloads (same as HOMEPORT_OFFLINE=1)",
-    "cpu": "fit models to RAM and send num_gpu: 0 on relay calls (same as HOMEPORT_CPU_ONLY=1)",
+    "cpu": "CPU only: fit models to RAM, send num_gpu: 0 on relay calls, and offer a -cpu copy for the coding shell (same as HOMEPORT_CPU_ONLY=1)",
     "uninstall": (
         "remove Homeport's own runtime state (venv, .env, logs, caches and the data folder), "
         "show the exact paths first and ask before deleting; your workspace/ projects are kept"

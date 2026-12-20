@@ -239,3 +239,18 @@ class DirectRunRecordTests(unittest.TestCase):
              mock.patch.object(sys, "modules", real_modules):
             run.main(["--uninstall"])
             self.assertNotIn("HOMEPORT_SETUP_RECORD", os.environ)
+
+
+class RegistryFallbackDataDirTests(unittest.TestCase):
+    def test_data_dir_reads_registry_when_env_and_home_omitted(self):
+        from agl.platform import userdata
+        with mock.patch.dict(os.environ, {}, clear=True), \
+             mock.patch.object(sys, "platform", "win32"), \
+             mock.patch.object(userdata, "get_user_env", return_value=(True, r"X:\homeport-data")):
+            self.assertEqual(str(userdata.data_dir()), r"X:\homeport-data")
+
+    def test_data_dir_never_reads_registry_when_env_dict_passed(self):
+        from agl.platform import userdata
+        with mock.patch.object(userdata, "get_user_env", side_effect=AssertionError("must not read registry")):
+            got = userdata.data_dir(home=r"C:\fake-home", env={})
+            self.assertEqual(str(got), os.path.join(r"C:\fake-home", ".homeport"))

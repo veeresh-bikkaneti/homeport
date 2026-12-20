@@ -12,11 +12,17 @@ from pathlib import Path
 
 
 def data_dir(home=None, env=None):
+    use_registry = env is None and home is None
     env = os.environ if env is None else env
     for key in ("HOMEPORT_HOME", "ANTIGRAVITY_LOCAL_HOME"):
         custom = (env.get(key) or "").strip()
         if custom:
             return Path(custom)
+    if use_registry and sys.platform == "win32":
+        for key in ("HOMEPORT_HOME", "ANTIGRAVITY_LOCAL_HOME"):
+            exists, custom = get_user_env(key)
+            if exists and (custom or "").strip():
+                return Path(custom.strip())
     base = Path(home or os.path.expanduser("~"))
     old = base / ".antigravity-local"
     return old if old.is_dir() else base / ".homeport"

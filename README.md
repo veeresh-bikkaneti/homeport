@@ -584,6 +584,7 @@ Google Antigravity is the SDK this repo builds on. It runs an agent loop that re
 Normally, developer tools configure Antigravity to call cloud Gemini APIs. This repository shows you how to point Antigravity at local models running on your own PC.
 
 - Private by default: Your chats, code and files stay on this PC. The model menu looks up model sizes, upgrades and search results online unless you use `--offline` (or `HOMEPORT_OFFLINE=1`), and a model downloads only when you say yes. If you set up the optional fact check, it sends the claim it checks, unless offline is on. Ollama is a separate program and may contact its own servers; Homeport does not make or control those connections. Setup still downloads Python packages, Ollama, and the model.
+- Security lists: Home Chat is checked against the OWASP Top 10:2025 and the OWASP Top 10 for LLM Applications 2025, and the agent against part of the OWASP Top 10 for Agentic Applications 2026. OWASP ASVS is not assessed. The full list, and what each check covers, is in [docs/HOMEPORT.md](docs/HOMEPORT.md#which-security-lists-homeport-is-checked-against).
 - Zero Cost: No OpenAI or Google Cloud API subscriptions required.
 - Autonomous Tool Calling: The agent can inspect folders, read code, write files, and execute commands locally, under the safety policy you set. The agent asks `[y/N]` before each shell command; Set `AGL_AUTONOMOUS=1` (or pass `--autonomous` to `agent_with_workspace.py`) to run them without asking.
 

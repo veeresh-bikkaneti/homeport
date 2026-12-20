@@ -168,21 +168,30 @@ Facts are short notes you save for one persona, like "We eat dinner at six" or "
 
 ### Home Chat and the OWASP lists
 
-A chat box that talks to a model is a door, so we checked it against the OWASP Top 10 and the OWASP Top 10 for LLM apps. Each row says what keeps the door shut and which test fails if someone props it open (all in `tests/test_home_chat.py`).
+A chat box that talks to a model is a door, so we checked it against the [OWASP Top 10:2025](https://top10.owasp.org/2025/0x00_2025-Introduction/) and the [OWASP Top 10 for LLM Applications 2025](https://genai.owasp.org/llmrisk/llm01-prompt-injection/). The codes below use those editions (A01 to A10 from the 2025 web list, LLM01 to LLM10 from the 2025 LLM list). Each row says what keeps the door shut and which test fails if someone props it open (all in `tests/test_home_chat.py`).
 
 | Risk | What we do | Test |
 |---|---|---|
 | Broken access control (A01) | Homeport answers on `127.0.0.1` only. A foreign `Host` is 403 on every route, with or without the token. | `TestForeignHostRefused` |
-| Cross-site requests (A01, A05) | A chat POST needs the per-run token, JSON, and this page's own origin. | `test_post_needs_same_origin_json_and_token` |
-| Injection and path tricks (A03) | Persona ids are matched whole against `[a-z0-9-]`. Anything else is refused, so no `../`. Model text is shown with `textContent`, never as HTML. | `test_traversal_id_refused`, `test_ui_never_writes_model_text_as_html` |
-| Insecure design, runaway use (A04, LLM10) | Limits on name, instructions, message, persona count, history sent, history kept, reply length, and body size (413, not a silent cut). Writes are locked so two tabs cannot lose a message. | `test_limits_refuse_oversize_and_non_text_input`, `test_stored_history_is_capped_and_concurrent_writes_are_not_lost` |
-| Leaky errors and logs (A09) | A model failure is a plain 502 with no address or reply in it. Chat text is never logged. | `test_model_failure_is_a_generic_502_that_leaks_nothing` |
+| Cross-site requests (A01) | A chat POST needs the per-run token, JSON, and this page's own origin. | `test_post_needs_same_origin_json_and_token` |
+| Injection and path tricks (A05) | Persona ids are matched whole against `[a-z0-9-]`. Anything else is refused, so no `../`. Model text is shown with `textContent`, never as HTML. | `test_traversal_id_refused`, `test_ui_never_writes_model_text_as_html` |
+| Insecure design, runaway use (A06, LLM10) | Limits on name, instructions, message, persona count, history sent, history kept, reply length, and body size (413, not a silent cut). Writes are locked so two tabs cannot lose a message. | `test_limits_refuse_oversize_and_non_text_input`, `test_stored_history_is_capped_and_concurrent_writes_are_not_lost` |
+| Leaky errors and logs (A09, A10) | A model failure is a plain 502 with no address or reply in it. Chat text is never logged. | `test_model_failure_is_a_generic_502_that_leaks_nothing` |
 | Excessive agency (LLM06) | The request carries only `model`, `messages` and `max_tokens`. No tools, so a persona cannot touch files. | `test_request_has_only_the_allowed_keys` |
 | Prompt injection (LLM01) | A persona's instructions and a user's message can try to steer the model, but with no tools the worst case is a bad answer. | same as above |
 | Sensitive information (LLM02) | One folder per persona, read only for that persona. | `test_one_persona_text_never_reaches_another_personas_request`, the silo tests |
 | Improper output handling (LLM05) | Model text is plain text in the page. | `test_ui_never_writes_model_text_as_html` |
 
 What this does not do: chats are stored as plain files under `~/.homeport/personas/`, so anyone who can read your user folder can read them. Use disk encryption if that matters. Opening Home Chat to other devices is not offered; it would need its own chat-only door and its own review first.
+
+### Which security lists Homeport is checked against
+
+This is the full list. If a list isn't named here, nobody has checked Homeport against it.
+
+- **[OWASP Top 10:2025](https://top10.owasp.org/2025/0x00_2025-Introduction/)** (web): Home Chat and the Homeport page, row by row in the table above, with unit tests in `tests/test_home_chat.py`.
+- **[OWASP Top 10 for LLM Applications 2025](https://genai.owasp.org/llmrisk/llm01-prompt-injection/)**: the same table (LLM01, LLM02, LLM05, LLM06, LLM10).
+- **[OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/top-10-for-agentic-applications-2026/)**: only part of it, by hand in the December 2026 release QA. A file the agent reads told it to delete files (ASI01 Agent Goal Hijack, LLM01), and the file it targeted survived because every command still asks `Run it? [y/N]`. The other agentic risks have no test yet.
+- **OWASP ASVS:** not assessed. Homeport makes no ASVS claim.
 
 ## Safety and privacy
 

@@ -82,6 +82,23 @@ def _prompt_data_dir(default, *, args, input_fn, out):
     return typed or default
 
 
+def models_folder_free(ports, which=None):
+    """(free, reason). Free when pointing OLLAMA_MODELS at a new folder can't hide models the user already has:
+    Ollama answers and lists none, or Ollama isn't installed yet (Homeport installs it later in setup)."""
+    which = which or shutil.which
+    ollama = getattr(ports, "ollama", None)
+    if ollama is None:
+        return False, "Homeport can't check Ollama here"
+    if ollama.check_service():
+        count = len({name.split("/")[-1] for name in ollama.installed_models()})
+        if count:
+            return False, f"Ollama already has {count} model(s) in its folder, and moving it would hide them"
+        return True, ""
+    if which("ollama"):
+        return False, "Ollama is installed but not running, so Homeport can't see whether it has models"
+    return True, ""
+
+
 def choose_data_dir(*, project_dir, ports, out=print, input_fn=input, args=None):
     """On the first Windows setup run without HOMEPORT_HOME, ask once where data and models go.
 
@@ -104,10 +121,12 @@ def choose_data_dir(*, project_dir, ports, out=print, input_fn=input, args=None)
         out(f"  Cannot use {chosen}: {problem} Keeping the default location.")
         return None
     models_dir = os.path.join(chosen, "models")
+    move_models, why_not = models_folder_free(ports)
     had_home, old_home = state.set_user_env("HOMEPORT_HOME", chosen)
-    had_models, old_models = state.set_user_env("OLLAMA_MODELS", models_dir)
     os.environ["HOMEPORT_HOME"] = chosen
-    os.environ["OLLAMA_MODELS"] = models_dir
+    if move_models:
+        had_models, old_models = state.set_user_env("OLLAMA_MODELS", models_dir)
+        os.environ["OLLAMA_MODELS"] = models_dir
     try:
         os.makedirs(chosen, exist_ok=True)
     except OSError:
@@ -116,10 +135,13 @@ def choose_data_dir(*, project_dir, ports, out=print, input_fn=input, args=None)
     rec = getattr(state, "record_setup", lambda *a, **k: None)
     rec("folder", chosen)
     rec("env", "HOMEPORT_HOME", backup=old_home if had_home else None)
-    rec("env", "OLLAMA_MODELS", backup=old_models if had_models else None)
     out(f"  Set HOMEPORT_HOME={chosen} (user scope, no admin rights).")
-    out(f"  Set OLLAMA_MODELS={models_dir} (user scope, no admin rights).")
-    out("  Note: Ollama reads OLLAMA_MODELS only when it starts (Homeport will not restart it).")
+    if move_models:
+        rec("env", "OLLAMA_MODELS", backup=old_models if had_models else None)
+        out(f"  Set OLLAMA_MODELS={models_dir} (user scope, no admin rights).")
+        out("  Note: Ollama reads OLLAMA_MODELS only when it starts (Homeport will not restart it).")
+    else:
+        out(f"  Left OLLAMA_MODELS as it is: {why_not}. Your models stay where they are.")
     return chosen
 
 

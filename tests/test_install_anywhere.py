@@ -42,13 +42,49 @@ class _FakeState:
         self.recorded.append((kind, target, backup))
 
 
-def _fake_ports(state, *, is_win=True, env=None):
+def _fake_ports(state, *, is_win=True, env=None, running=True, models=()):
     env_map = dict(env or {})
     return types.SimpleNamespace(
         IS_WIN=is_win,
         state=state,
         environ_copy=lambda: dict(env_map),
+        ollama=types.SimpleNamespace(check_service=lambda: running, installed_models=lambda: set(models)),
     )
+
+
+class ModelsFolderTests(unittest.TestCase):
+    """OLLAMA_MODELS moves only when that can't hide models the user already has (never re-pull)."""
+
+    def _run(self, ports):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {}, clear=True), \
+             mock.patch.object(bootstrap, "default_data_dir", return_value=os.path.join(tmp, "homeport-data")):
+            lines = []
+            bootstrap.choose_data_dir(project_dir=tmp, ports=ports, out=lines.append, input_fn=lambda _p: "")
+            moved = "OLLAMA_MODELS" in os.environ
+        return [n for n, _v in ports.state.set_calls], "\n".join(lines), moved
+
+    def test_installed_models_keep_their_folder(self):
+        names, text, moved = self._run(_fake_ports(_FakeState(), models=("qwen2.5:14b", "gemma2:27b")))
+        self.assertEqual(names, ["HOMEPORT_HOME"])
+        self.assertFalse(moved)
+        self.assertIn("Left OLLAMA_MODELS as it is: Ollama already has 2 model(s)", text)
+
+    def test_ollama_installed_but_not_running_keeps_the_folder(self):
+        with mock.patch.object(bootstrap.shutil, "which", return_value="ollama.exe"):
+            names, text, _moved = self._run(_fake_ports(_FakeState(), running=False))
+        self.assertEqual(names, ["HOMEPORT_HOME"])
+        self.assertIn("installed but not running", text)
+
+    def test_no_ollama_yet_moves_the_folder(self):
+        with mock.patch.object(bootstrap.shutil, "which", return_value=None):
+            names, _text, moved = self._run(_fake_ports(_FakeState(), running=False))
+        self.assertEqual(names, ["HOMEPORT_HOME", "OLLAMA_MODELS"])
+        self.assertTrue(moved)
+
+    def test_running_ollama_with_no_models_moves_the_folder(self):
+        names, _text, moved = self._run(_fake_ports(_FakeState()))
+        self.assertEqual(names, ["HOMEPORT_HOME", "OLLAMA_MODELS"])
+        self.assertTrue(moved)
 
 
 class ChooseDataDirTests(unittest.TestCase):

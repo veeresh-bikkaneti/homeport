@@ -91,7 +91,8 @@ def restore_user_env(name, old_value=None):
                     pass
                 os.environ.pop(name, None)
             else:
-                winreg.SetValueEx(key, name, 0, winreg.REG_SZ, str(old_value))
+                kind = winreg.REG_EXPAND_SZ if "%" in str(old_value) else winreg.REG_SZ  # keep %VAR% values expandable
+                winreg.SetValueEx(key, name, 0, kind, str(old_value))
                 os.environ[name] = str(old_value)
     except OSError:
         return False

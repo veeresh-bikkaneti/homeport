@@ -20,7 +20,7 @@ FILE_TOOL_SCHEMAS = {
 
 _ARG_HINTS = {
     "TargetFile": "absolute path inside the workspace",
-    "CodeContent": "the complete file contents",
+    "CodeContent": "the complete file contents, never empty unless the step asks for an empty file",
     "Overwrite": "`true` to replace or create",
     "Description": "short reason for the change",
     "AbsolutePath": "absolute path",

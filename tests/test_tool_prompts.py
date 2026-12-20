@@ -50,5 +50,13 @@ class TestFileToolInstructionsMatchSchema(unittest.TestCase):
         self.assertTrue(hasattr(agent_code, "tool_prompts"))
 
 
+class CodeContentNeverEmptyTests(unittest.TestCase):
+    """Live runs on qwen2.5:14b sometimes wrote an empty greeting.txt; the write instruction says not to."""
+
+    def test_write_instruction_says_code_content_is_never_empty(self):
+        from agl.core import tool_prompts
+        self.assertIn("never empty", tool_prompts.write_to_file_instruction())
+
+
 if __name__ == "__main__":
     unittest.main()

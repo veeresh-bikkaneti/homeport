@@ -20,12 +20,12 @@ The three companion files below are not in `docs/`. They live in the archived De
 - **ACCEPTANCE:** each box's one-line test in swarm-three-lanes.md; the Gates section passes for each PR.
 - **VERIFY:** the exact commands in the Gates section of swarm-three-lanes.md.
 - **TIMEBOX:** total cap 600k cumulative billed tokens (lane A 300k, lanes B and C 300k); estimate about 400k. Per seat 60k. State the caps and your estimate first. Stop and ask Veeresh before any lane passes its cap. On expiry, return what you have with the branch and head SHA.
-- **FORBIDDEN:** merge, rebase, force push, `git merge`; edits to `AGENTS.md` or `CONTEXT_MEMORY.md`; AI trailers; the banned word (s-t-r-a-t-a); committing _measure_mockup.py, tokmon.py, the homeport zip, `site/public/media/brag.*`, or anything in `.ai-context/`.
+- **FORBIDDEN:** merge, rebase, force push, `git merge`; edits to `AGENTS.md` or the local CONTEXT_MEMORY.md notes; AI trailers; the banned word (s-t-r-a-t-a); committing _measure_mockup.py, tokmon.py, the homeport zip, `site/public/media/brag.*`, or anything in `.ai-context/`.
 - **REPORT:** per PR: status, branch, full head SHA, commands run with pass or fail, deviations, tokens and cost. Use pstack:teach and i-have-adhd: one-sentence answer, 3 to 5 bullets with the key fact in bold, one question.
-- **STANDING:** AGENTS.md rules apply, including R1 (read `CONTEXT_MEMORY.md` first), R19 and R20 (no secrets anywhere).
+- **STANDING:** AGENTS.md rules apply, including R1 (read the local CONTEXT_MEMORY.md notes first, when they exist), R19 and R20 (no secrets anywhere).
 
 ## Order of work
-1. Read `AGENTS.md`, `CONTEXT_MEMORY.md`, then the three companion files listed above.
+1. Read `AGENTS.md`, the local CONTEXT_MEMORY.md notes if present, then the three companion files listed above.
 2. Say the caps, your estimate and the lane plan in a few lines. Then start without waiting.
 3. Lane A: create its worktree and ask Veeresh the A1 question (brag.mp4, brag.jpg and his uncommitted `site/index.html`). While you wait, do Parts B and C of fix-video-game.md.
 4. Lanes B and C at the same time, in `.worktrees/layer-seams`, on seats using cheaper models. The main session plans, integrates and verifies.

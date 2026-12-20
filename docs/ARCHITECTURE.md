@@ -42,7 +42,7 @@ graph TB
 
         subgraph Sandbox["Workspace Storage"]
             Workspace["./workspace/*<br/>(Isolated Code & Artifacts)"]
-            Memory["CONTEXT_MEMORY.md<br/>(project log, edited by hand)"]
+            Memory["CONTEXT_MEMORY.md<br/>(local agent notes, not in git)"]
         end
     end
 
@@ -162,7 +162,7 @@ Homeport checks open-source models at runtime instead of defaulting to a narrow 
    - All generated code, file edits, and scratch scripts stay in the `./workspace/` directory.
    - Host repository source files and parent directories are protected from unvetted agent writes.
 2. Project log:
-   - `CONTEXT_MEMORY.md` is a log that people and coding assistants edit by hand. The agent does not write to it.
+   - `CONTEXT_MEMORY.md` is a local log that people and coding assistants edit by hand. Git ignores it (since Dec 20, 2026; the last tracked copy is `docs/archive/CONTEXT_MEMORY-2026-12-20.md`). Memory search indexes it when it exists. The agent does not write to it.
    - `memory.py` indexes it, so you can search it, and a new contributor can read it to catch up.
 3. The web app is not a security boundary:
    - `serve.py` has no login. Do not expose it beyond your machine.

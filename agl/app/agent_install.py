@@ -19,6 +19,9 @@ from agl.core.agent_config import AgentSetupError
 
 AGENTS = ("pi", "opencode", "codex", "claude")
 PACKAGES = {"pi": "@earendil-works/pi-coding-agent", "opencode": "opencode-ai", "codex": "@openai/codex"}
+# npm 12 blocks lifecycle scripts unless explicitly allowed. opencode-ai ships a tiny stub binary and
+# relies on its postinstall script to place the real native executable.
+POSTINSTALL_PACKAGES = ("opencode-ai",)
 NODE_DOWNLOAD = "https://nodejs.org/en/download"
 PI_NODE_MIN = (22, 19)
 BACKUP_SUFFIX = ".bak-antigravity-local"  # historical: existing backups carry this name, do not rename
@@ -77,14 +80,27 @@ def _npm_missing(name, out):
     raise AgentSetupError(f"{name} is not installed and npm was not found.")
 
 
-def _install_npm(name, pkg, npm, which, input_fn, call, node_version, out, proc=None):
+def _npm_major(version):
+    m = re.match(r"v?(\d+)", (version or "").strip())
+    return int(m.group(1)) if m else 0
+
+
+def npm_install_argv(npm, pkg, npm_version=""):
+    """Build the global npm install argv. Pass --allow-scripts=<pkg> on npm 12+ only for packages that need it."""
+    if pkg in POSTINSTALL_PACKAGES and _npm_major(npm_version) >= 12:
+        return [npm, "install", "-g", f"--allow-scripts={pkg}", pkg]
+    return [npm, "install", "-g", pkg]
+
+
+def _install_npm(name, pkg, npm, which, input_fn, call, node_version, out, proc=None, install_argv=None):
     if name == "pi" and not node_ok(node_version()):
         out(f"       pi needs Node 22.19 or newer (found {node_version() or 'none'}). Get it at {NODE_DOWNLOAD}")
         raise AgentSetupError("Node is too old for pi.")
     if not _confirm(input_fn, "       Install it now with npm? [y/N] "):
         out("       Not installing. Run the command above yourself, then run this again.")
         raise AgentSetupError(f"{name} is not installed.")
-    if call([npm, "install", "-g", pkg]) != 0:
+    argv = install_argv or [npm, "install", "-g", pkg]
+    if call(argv) != 0:
         raise AgentSetupError(f"npm could not install {pkg}. Try the command above in a terminal to see why.")
     _record(proc, "npm", pkg)
     found = which(name)
@@ -95,8 +111,9 @@ def _install_npm(name, pkg, npm, which, input_fn, call, node_version, out, proc=
     return found
 
 
-def ensure_agent(name, *, proc, which=None, input_fn=None, call=None, node_version=None, out=print):
+def ensure_agent(name, *, proc, which=None, input_fn=None, call=None, node_version=None, npm_version=None, out=print):
     """Return the agent's path. If it is missing, show the command and install only when the user types y."""
+    custom_which = which is not None
     which = which or proc.which
     input_fn = input_fn or input
     call = call or proc.call
@@ -109,14 +126,24 @@ def ensure_agent(name, *, proc, which=None, input_fn=None, call=None, node_versi
         _record(proc, "app", "claude-code")
         return found
     pkg = PACKAGES[name]
-    out(f"       {name} is not installed. To install it yourself: npm install -g {pkg}")
+    npm_ver = ""
+    if pkg in POSTINSTALL_PACKAGES:
+        if npm_version is not None:
+            npm_ver = npm_version()
+        elif not custom_which:
+            npm_ver_fn = getattr(proc, "npm_version", None)
+            if callable(npm_ver_fn):
+                npm_ver = npm_ver_fn()
+    hint_argv = npm_install_argv("npm", pkg, npm_ver)
+    out(f"       {name} is not installed. To install it yourself: {' '.join(hint_argv)}")
     if flags.offline(os.environ):
         out("       Offline: nothing was installed. Run the command above when you are online, then run this again.")
         raise AgentSetupError(f"{name} is not installed (offline mode).")
     npm = which("npm")
     if not npm or not which("node"):
         _npm_missing(name, out)
-    return _install_npm(name, pkg, npm, which, input_fn, call, node_version, out, proc)
+    return _install_npm(name, pkg, npm, which, input_fn, call, node_version, out, proc,
+                        install_argv=npm_install_argv(npm, pkg, npm_ver))
 
 
 def write_config(name, model, base_url, *, files, home=None, window=None, source=None):

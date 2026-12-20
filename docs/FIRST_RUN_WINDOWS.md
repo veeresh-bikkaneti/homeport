@@ -147,3 +147,19 @@ Read from the code, not yet timed on a clean PC (issue #293). `.\run.bat` can as
 8. **Coding app choice (first run only):** `shell`, `pi`, `opencode`, `codex` or `claude`, saved as `HOMEPORT_CODING_APP` in `.env`.
 9. **CPU copy for the coding shell (only with `--cpu`):** `Make a CPU-only copy (<tag>-cpu) now? It reuses your weights. No download. [y/N]`.
 10. **Quick demo and chat:** writes `workspace/index.html`, then hands you the `You >` prompt.
+
+## Clean-PC Windows Sandbox checklist (#293)
+
+To time a clean Windows run without changing your host PC, double-click the prepared `.wsb` config (kept outside the repo) with `<VGpu>Disable</VGpu>`, a read-only clone of `main`, and a writable results folder. Note that `--answers` and `--script` feed responses from files, not a person typing.
+
+- [ ] Sandbox boots cleanly and copies the read-only clone to `C:\Users\WDAGUtilityAccount\homeport`.
+- [ ] `.\run.bat` prompts to install Python 3.12 via `winget` (`y`) and creates `venv`.
+- [ ] Data folder prompt accepted (Enter or default inside sandbox).
+- [ ] `.\run.bat` prompts to install Ollama via `winget` (`y`) and checks Ollama responds.
+- [ ] Model menu picks one small local model and confirms download (`y`).
+- [ ] Context step either accepts or declines the copy offer without failing.
+- [ ] Coding-app question selects `1` (Homeport's own shell).
+- [ ] Quick demo runs and `You >` receives `beginner-script.txt` (creates `todo.txt` and exits).
+- [ ] Check `C:\results\summary.txt` (`RC=0` and `ELAPSED_SEC`) and `C:\results\homeport-transcript.txt`.
+- [ ] For a low-spec check, set `<MemoryInMB>8192</MemoryInMB>` in the `.wsb` (no GPU, 8 GB of RAM) and note which model setup picks.
+- [ ] Run `.\run.bat --uninstall --yes`, then check that nothing Homeport added is left: user environment variables, the data folder, pulled models, packages, `.env` and the agent's state folder.

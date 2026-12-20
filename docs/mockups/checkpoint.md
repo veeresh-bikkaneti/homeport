@@ -1,6 +1,6 @@
 # Checkpoint file and pointers (mockup)
 
-This is a design mockup for C3 in `docs/handover/SPECS.md`. No code exists yet. Everything here is proposed text, so the real wording can change once the code is written.
+This is a design mockup for C3 in `docs/archive/SPECS.md`. No code exists yet. Everything here is proposed text, so the real wording can change once the code is written.
 
 The idea is simple. Coding apps forget things when the window fills up or when you switch models. A small file in the project, `.agl/checkpoint.md`, holds the plan, what is done, what is next, and which files were touched. Every app reads it first and updates it before it stops. A yes-gated pointer block in each app's instruction file tells the app to do that.
 
@@ -41,7 +41,7 @@ Rules for the template:
 
 - The `updated:` line is the first thing a reader checks. The app rewrites it every time it saves.
 - The marker comment is how we know we wrote the file. A file without the marker was not ours.
-- The file must stay under about 1,500 tokens. That number is a target taken from the C3 spec (`docs/handover/SPECS.md`, "capped near 1,500 tokens"). It is inferred, NOT measured. Nothing has counted a real file yet.
+- The file must stay under about 1,500 tokens. That number is a target taken from the C3 spec (`docs/archive/SPECS.md`, "capped near 1,500 tokens"). It is inferred, NOT measured. Nothing has counted a real file yet.
 - When the app is over the cap, it trims `Done` to one line per step first. It never drops `Next`.
 
 ## 2. Pointer block
@@ -107,7 +107,7 @@ Notes on the text:
 
 ## 4. Fact table
 
-Each row says which file an app reads at start, where we read that, and how many independent sources agree. The rows follow the spec list in `docs/handover/SPECS.md` (C3).
+Each row says which file an app reads at start, where we read that, and how many independent sources agree. The rows follow the spec list in `docs/archive/SPECS.md` (C3).
 
 | App | Instruction file it reads at start | Source link | Vote tag | Notes |
 |---|---|---|---|---|

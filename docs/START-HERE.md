@@ -6,7 +6,7 @@ You are Claude Code in Veeresh's homeport repo (previously named antigravity-loc
 
 ## Where the companion files live
 
-The three companion files below are not in `docs/`. They live in the archived Dec 04 swarm folder, extracted at `.claude-tmp/dec04-zip/dec04/`. That folder is local only (git ignores `.claude-tmp/`). The committed copy is `docs/swarm-dec04.zip`, which holds the same files under `dec04/`. `.ai-context/dec04/` holds different, later Dec 04 notes (`.ai-context/dec04/relay-hardening.md`, `.ai-context/dec04/swarm-root-scripts.md`, `.ai-context/dec04/swarm-security-hardening.md`, `.ai-context/dec04/pr126-finish-1-8.md`), not these three.
+The three companion files below are not in `docs/`. They live in the archived Dec 04 swarm folder, extracted at `.claude-tmp/dec04-zip/dec04/`. That folder is local only (git ignores `.claude-tmp/`). `docs/swarm-dec04.zip` holds the same files under `dec04/`; it is local only too and no longer in git (Dec 20). `.ai-context/dec04/` holds different, later Dec 04 notes (`.ai-context/dec04/relay-hardening.md`, `.ai-context/dec04/swarm-root-scripts.md`, `.ai-context/dec04/swarm-security-hardening.md`, `.ai-context/dec04/pr126-finish-1-8.md`), not these three.
 
 1. `START-HERE.md` (this file): what to do and in what order.
 2. `.claude-tmp/dec04-zip/dec04/swarm-three-lanes.md`: the job. Lanes, file ownership, boxes, gates, hand-back. It wins over anything here.

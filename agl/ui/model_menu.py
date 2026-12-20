@@ -62,10 +62,13 @@ def _hardware_line(hardware, plain):
     except (TypeError, ValueError):
         return None
     parts = []
-    vram_txt = _gb_text(vram)
+    if flags.cpu_only(os.environ):
+        parts.append("RAM fit (--cpu)")
+    else:
+        vram_txt = _gb_text(vram)
+        if vram_txt:
+            parts.append(f"Your graphics card: {vram_txt} GB")
     ram_txt = _gb_text(ram)
-    if vram_txt:
-        parts.append(f"Your graphics card: {vram_txt} GB")
     if ram_txt:
         parts.append(f"memory: {ram_txt} GB")
     if not parts:
@@ -124,7 +127,7 @@ def _row_line(i, m, default_tag, width, num_w=1, plain=None):
     shown = tag if len(tag) > width else f"{tag:<{width}}"
     size = _size_text(m)
     size_field = (f" {size}" if len(tag) >= width else size) if len(size) >= 7 else f"{size:>7}"
-    fit = _SPEED_FIT.get(m.get("speed") or "", "")
+    fit = "fits RAM" if (flags.cpu_only(os.environ) and m.get("speed")) else _SPEED_FIT.get(m.get("speed") or "", "")
     cap = _cap_text(m)
     tail = _tail_text(m, current)
     line = f"{prefix}{int(i):>{num_w}}  {shown}{size_field}"
@@ -150,6 +153,27 @@ def _footer(default_tag, count, backend, plain, live=None):
     return lines
 
 
+def _non_chat_line(menu):
+    names = [str(row.get("tag") or "") for row in menu if row.get("non_chat") and row.get("tag")]
+    if not names:
+        return None
+    return "  Can't chat (hidden): " + ", ".join(names)
+
+
+def _more_count(menu):
+    return sum(1 for row in menu if row.get("hidden") and not row.get("media") and not row.get("non_chat"))
+
+
+def _append_blocks(lines, blocks, order, default_tag, num_w, plain, rows_at):
+    for title, rows in blocks:
+        lines.append("")
+        lines.append("  " + title)
+        for row in rows:
+            if rows_at is not None:
+                rows_at.append((len(lines), order[id(row)]))
+            lines.append(_row_line(order[id(row)], row, default_tag, _TAG_COL, num_w, plain))
+
+
 def render(menu, default_tag, backend="ollama", hardware=None, live=None, rows_at=None):
     """The list as lines. Pass `rows_at` to learn which line holds which number: [(line index, number)]."""
     plain = _plain()
@@ -165,22 +189,17 @@ def render(menu, default_tag, backend="ollama", hardware=None, live=None, rows_a
     downloads = [row for row in picks if not row.get("installed")]
     blocks = []
     if installed:
-        title = "Loaded on your server" if backend == "openai" else "ON THIS PC"
-        blocks.append((title, installed))
+        blocks.append(("Loaded on your server" if backend == "openai" else "ON THIS PC", installed))
     if downloads:
         blocks.append(("WORTH DOWNLOADING", downloads))
-    for title, rows in blocks:
-        lines.append("")
-        lines.append("  " + title)
-        for row in rows:
-            if rows_at is not None:
-                rows_at.append((len(lines), order[id(row)]))
-            lines.append(_row_line(order[id(row)], row, default_tag, _TAG_COL, num_w, plain))
+    _append_blocks(lines, blocks, order, default_tag, num_w, plain, rows_at)
+    non_chat = _non_chat_line(menu)
+    if non_chat:
+        lines.append(non_chat)
     if backend != "openai":
-        hidden = sum(1 for row in menu if row.get("hidden") and not row.get("media"))
         lines.append("")
         lines.append("  MORE")
-        lines.append(f"    m  More downloads ({hidden})    i  Image and video    h  Search Hugging Face")
+        lines.append(f"    m  More downloads ({_more_count(menu)})    i  Image and video    h  Search Hugging Face")
     lines.append("")
     lines.extend(_footer(default_tag, len(picks), backend, plain, live))
     return lines
@@ -286,7 +305,7 @@ def _sub_list(rows, out):
 
 def _more_pick(menu, input_fn, out, validate_fn):
     """The 'More downloads' side list. Returns a tag, or None for 'go back to the main list'."""
-    rows = [m for m in menu if m.get("hidden") and not m.get("media")]
+    rows = [m for m in menu if m.get("hidden") and not m.get("media") and not m.get("non_chat")]
     lines = []
     _sub_list(rows, lines.append)
     live = input_fn.menu if isinstance(input_fn, menu_cursor.KeyInput) else None

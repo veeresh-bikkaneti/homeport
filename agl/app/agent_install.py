@@ -6,6 +6,7 @@ an object with the same attributes, and every attribute is read at call time. Te
 arrive through `input_fn`. Standard library plus agl.core and the agl.app siblings.
 """
 import json
+import os
 import re
 import sys
 from dataclasses import dataclass, field
@@ -13,7 +14,7 @@ from pathlib import Path
 
 from agl.app import checkpoint_offer, vscode_chat, window_offer
 from agl.core import agent_config as core_config
-from agl.core import context_guard, window_fit
+from agl.core import context_guard, flags, window_fit
 from agl.core.agent_config import AgentSetupError
 
 AGENTS = ("pi", "opencode", "codex", "claude")
@@ -109,6 +110,9 @@ def ensure_agent(name, *, proc, which=None, input_fn=None, call=None, node_versi
         return found
     pkg = PACKAGES[name]
     out(f"       {name} is not installed. To install it yourself: npm install -g {pkg}")
+    if flags.offline(os.environ):
+        out("       Offline: nothing was installed. Run the command above when you are online, then run this again.")
+        raise AgentSetupError(f"{name} is not installed (offline mode).")
     npm = which("npm")
     if not npm or not which("node"):
         _npm_missing(name, out)

@@ -12,7 +12,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from agl.core import handoff as core_handoff
+from agl.core import flags, handoff as core_handoff
 from agl.core.agent_config import AgentSetupError, agent_command
 from agl.platform.setup_record import record_setup  # noqa: F401  (setup writes go through this port)
 
@@ -79,6 +79,9 @@ def ensure_claude(which_fn, input_fn, call_fn, out, platform):
     shown = ("irm https://claude.ai/install.ps1 | iex" if platform == "win32"
              else "curl -fsSL https://claude.ai/install.sh | bash")
     out(f"       claude is not installed. To install it yourself (Anthropic's official script): {shown}")
+    if flags.offline(os.environ):
+        out("       Offline: nothing was installed. Run the command above when you are online, then run this again.")
+        raise AgentSetupError("claude is not installed (offline mode).")
     try:
         answer = input_fn("       Install it now with that script? [y/N] ")
     except (EOFError, KeyboardInterrupt):

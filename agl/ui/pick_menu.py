@@ -6,7 +6,7 @@ Imports app and core only (no platform, no root modules).
 import os
 import re
 
-from agl.core import capabilities, menu, ranking
+from agl.core import capabilities, flags, menu, ranking
 from agl.core import ledger as core_ledger
 
 _SAFE_TAG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/:@+-]*$")
@@ -127,9 +127,10 @@ def _build_menu_object(display_names, vram_gb, ram_gb, free_vram, free_ram, pool
 
     mw = getattr(ports, "model_wizard", None)
     build_menu = getattr(mw, "build_menu", menu.build_menu)
+    eff_vram = 0.0 if flags.cpu_only(os.environ) else (vram_gb if free_vram is None else free_vram)
     return build_menu(
         display_names,
-        vram_gb if free_vram is None else free_vram,
+        eff_vram,
         ram_gb if free_ram is None else free_ram,
         recommended=None if best else tier,
         badges=badges,
@@ -153,7 +154,8 @@ def ask_which_model(display_names, installed_models, vram_gb, ram_gb, free_vram=
     norm_fn = getattr(mw, "_norm", menu._norm)
     best = ranking.best_for_agent(pool)
     hw_tier = getattr(ports, "hardware_tier_model", lambda v, r: None)
-    tier = hw_tier(vram_gb, ram_gb)
+    eff_vram = 0.0 if flags.cpu_only(os.environ) else vram_gb
+    tier = hw_tier(eff_vram, ram_gb)
 
     default, label = _resolve_default(pool, configured, installed_models, ports, norm_fn)
     if not default:

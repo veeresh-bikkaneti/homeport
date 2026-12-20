@@ -1,6 +1,6 @@
 usage: run.py [-h] [--model TAG] [--serve] [--host HOST] [--port PORT]
               [--check-upgrades] [--probe] [--scan-library] [-y]
-              [--sync-memory] [--plain] [--offline]
+              [--sync-memory] [--plain] [--offline] [--cpu]
               [--agent {shell,pi,opencode,codex,claude}] [--agent-config-only]
               [--workspace PATH] [--continue-local] [--coding-apps] [--doctor]
               [--setup-doctor] [--copy-user-settings]
@@ -34,6 +34,8 @@ options:
   --plain               no colour, no art, ASCII only (NO_COLOR does the same)
   --offline             no online lookups and no model downloads (same as
                         HOMEPORT_OFFLINE=1)
+  --cpu                 fit models to RAM and send num_gpu: 0 on relay calls
+                        (same as HOMEPORT_CPU_ONLY=1)
   --agent {shell,pi,opencode,codex,claude}
                         coding agent to land in: shell (Antigravity SDK), or
                         pi / opencode / codex / claude pre-configured for your

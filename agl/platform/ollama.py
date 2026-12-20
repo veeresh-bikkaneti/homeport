@@ -10,6 +10,7 @@ import json
 import os
 import tempfile
 
+from agl.core import flags
 from agl.core.menu import _norm
 from agl.platform import config, http
 
@@ -247,9 +248,10 @@ def library_page(opener=None, timeout=6):
 def chat_json(url, body, *, opener=None, timeout=60):
     """One POST to a chat-completions endpoint, parsed as JSON (probe._chat's body). `opener` is a
     urlopen-style callable; None resolves to the platform default (http._urlopen) at call time."""
+    payload = flags.apply_cpu_option(body, os.environ)
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
     with http.open_url(url, timeout=timeout, method="POST", headers=headers,
-                       data=json.dumps(body).encode("utf-8"), opener=opener) as resp:
+                       data=json.dumps(payload).encode("utf-8"), opener=opener) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 

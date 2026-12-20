@@ -63,7 +63,7 @@ def _hardware_line(hardware, plain):
         return None
     parts = []
     if flags.cpu_only(os.environ):
-        parts.append("CPU only (--cpu)")
+        parts.append("RAM fit (--cpu)")
     else:
         vram_txt = _gb_text(vram)
         if vram_txt:
@@ -127,7 +127,7 @@ def _row_line(i, m, default_tag, width, num_w=1, plain=None):
     shown = tag if len(tag) > width else f"{tag:<{width}}"
     size = _size_text(m)
     size_field = (f" {size}" if len(tag) >= width else size) if len(size) >= 7 else f"{size:>7}"
-    fit = "CPU only" if (flags.cpu_only(os.environ) and m.get("speed")) else _SPEED_FIT.get(m.get("speed") or "", "")
+    fit = "fits RAM" if (flags.cpu_only(os.environ) and m.get("speed")) else _SPEED_FIT.get(m.get("speed") or "", "")
     cap = _cap_text(m)
     tail = _tail_text(m, current)
     line = f"{prefix}{int(i):>{num_w}}  {shown}{size_field}"

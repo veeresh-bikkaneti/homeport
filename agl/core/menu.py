@@ -86,7 +86,7 @@ SPEED_FIT = {"Fast": "fits GPU", "Moderate": "part on CPU", "Slow": "mostly CPU"
 def fit_word(speed, cpu_only=False):
     """Plain fit phrase shared by the model menu and views, or '' when speed is unknown."""
     if cpu_only:
-        return "CPU only" if speed else ""
+        return "fits RAM" if speed else ""
     return SPEED_FIT.get(speed or "", "")
 
 

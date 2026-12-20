@@ -476,7 +476,7 @@ def _print_vitals(hw, res, free_vram, free_ram, *, out):
     ram_txt = f"{ram_gb:.1f} GB RAM" if ram_gb else "RAM unknown"
     out(f"       Detected PC Build: {gpu_name} ({vram_gb:.1f} GB VRAM) | {ram_txt}")
     if flags.cpu_only(os.environ):
-        gpu_txt = "CPU mode on (--cpu / HOMEPORT_CPU_ONLY=1) | fitting on RAM only"
+        gpu_txt = "CPU mode on (--cpu / HOMEPORT_CPU_ONLY=1) | fitting on RAM only; the coding shell can still use the GPU"
     else:
         gpu_txt = f"{free_vram:.1f} GB VRAM free" if res.get("gpu_known") else "GPU unknown (fitting on RAM only)"
     out(f"       Free right now: {gpu_txt} | {free_ram:.1f} GB RAM free | {res['free_disk_gb']:.0f} GB disk free")

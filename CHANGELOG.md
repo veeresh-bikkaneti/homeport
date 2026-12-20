@@ -4,13 +4,59 @@ All the notable changes to Homeport live here, newest first. The format follows 
 
 ## [Unreleased]
 
-### Fixed
+## [1.4.0] - 2026-12-20
 
+Release QA round 7 passed on main 3b86574 (Dec 20): the README sample three times, the fit words, the injection canary, the declined download, a clean uninstall, and a network log that saw no outside connection with offline on. A full audit of 63 product claims ran on the same code the same day; PRs 294 and 296 to 300 fixed 14 of its 16 gaps, each with its own tests and live check. Still open for 1.4.1: a re-shot setup film with captions (#287) and a timed run from a clean Windows PC (#293).
+
+### Security
+- The Homeport page refuses cross-site `GET` and `HEAD` calls to its API (a foreign `Origin` or `Sec-Fetch-Site: cross-site`), not only `POST`.
+
+### Added
+- `--offline` (or `HOMEPORT_OFFLINE=1`) keeps Homeport on this PC: no request to another host, no model download (the `ollama pull` command is printed instead), and one line saying what was skipped. With it off, the model menu still looks up sizes and upgrades online.
+- Run setup, chat and the deck from files, with no one typing: `--answers FILE` answers setup and the model menu, `--script FILE` types lines at `You >`, `--transcript FILE` records the chat (tokens masked), and `homeport.py --deck --commands FILE` runs deck commands. A file that runs out stops the run; it never answers yes for you.
+- The first setup run asks which coding app to set up (Homeport's shell, pi, opencode, codex or Claude Code) and saves the answer. The install is recorded, so uninstall removes it and puts the app's config back.
+- The model menu moves with the arrow keys or j/k, the mouse wheel and clicks. Typed answers, pipes and CI work as before.
+- `board.html` is a live scrum board read from GitHub Issues: stories, their tasks and a Done rule, laid out like Azure Boards with lanes, state columns and soft WIP limits.
+- `--cpu` (or `HOMEPORT_CPU_ONLY=1`) runs a model on the CPU: the menu fits models to RAM, relay calls send `num_gpu: 0`, and the coding shell (from `run.bat --cpu` or `code_agent.py --cpu`) offers a `-cpu` copy of the model with `num_gpu 0`. The copy reuses your weights, downloads nothing, and uninstall removes it.
+- On the first Windows setup, Homeport asks once where to keep its data and Ollama's models (default `<clone drive>:\homeport-data`) and sets `HOMEPORT_HOME`, plus `OLLAMA_MODELS` when Ollama has no models yet, for your user only. Uninstall puts both back.
+- Thinking models show their reasoning: folded under the answer in Home Chat, and as a short dim `Thinking:` block in the shell (`AGL_SHOW_THINKING=0` hides it). It is never saved or sent back to the model.
+- `/wiki <topic>` adds that wiki page as reference for your next request, not only to the screen.
+- README explains how the tool loop really runs (reason, act, observe) and says plainly that there is no custom ReAct or chain-of-thought template.
+
+### Changed
+- Uninstall follows a setup record: setup writes one line for each thing it adds outside the repo (models it pulled, packages, Ollama, settings files, the agent's state folder), and `--uninstall` takes exactly those away.
+- The fit words in the model menu and the deck count the KV cache of the window the model runs with, and a loaded model's real placement from Ollama wins over the estimate. Every page gives one answer on the window: 64k is best, Homeport runs the largest window your GPU holds (often 16K under about 20 GB), and `/steps <task>` splits a long task.
+- The big-prompt warning counts the instructions, the tools and the chat so far, not only what you typed. It still never cuts and never refuses.
+- The model menu labels each model `edits files`, `chat only` or `unknown`.
+- `docs/HOMEPORT.md` names the OWASP lists and editions Homeport is checked against.
+- `/steps` with a task too big for the window saves the whole task to `.agl/task.md`, plans from a summary of its parts, and counts 3 characters per token like the relay. The coding shell (`code_agent.py`) asks before sending a prompt over the window, with the same words as `run.py`.
+- The model menu hides installed models that can't chat on one `Can't chat (hidden)` line.
+- Offline mode also skips coding-app installs and prints the command instead.
+- Uninstall removes a data folder Homeport created itself once its own files are gone, and keeps anything else in it.
+- The live scrum board (`board.html`) uses the approved board look, still read from GitHub Issues.
+- The LLM wiki in `.wiki/` matches the code: the real `write_to_file` arguments, ask-first shell commands, measured page sizes, and no numbers without a source.
+
+### Fixed
+- `/steps` names the workspace folder in each step, sends the checker the files' contents (capped, read only from inside the workspace), fails a step whose file is missing or empty before asking the model, and reads the checker's yes or no reliably.
+- The file-tool instructions match the arguments the Antigravity SDK 0.1.23 harness requires, so a model is no longer told to send an incomplete `write_to_file` call. `--probe` names the missing tool support when a model can't call tools.
+- `run.bat` takes the same model-picking path as the rest of Homeport, so its menu shows the same fit words.
+- Saying no to a download goes back to the model menu instead of ending setup. A model with no license listed says `license: not listed, check the model page`.
+- The coding app you saved can use `--workspace` and `--continue-local`, and the hand-off reads the checkpoint from the folder the coding app worked in.
+- The relay never sends a chat request too big for the window and never refuses one for size.
+- Homeport and the relay skip a busy port and print the one they really use. `/files` lists the workspace.
+- Stop ends the Homeport process when its steps finish, with a time limit, and logs each step's time.
+- winget installs of Python and Ollama use winget's own source, and a failed install shows the manual line.
+- `run.bat` fixes a project folder labelled Low integrity when you say yes, and the demo opens the page it built.
+- Home Chat is on by default, and `.env` is read when Homeport starts directly.
+- Site fixes: guide links that were 404s, header links on phones, the game's arrow keys, and the home page's model advice for 8 GB cards.
 - The relay no longer sends a chat request that is still too big for the window after it dropped the middle turns. It keeps shrinking: older tail turns, then the middle of the longest texts (tool results first, your latest message last). A request with no middle turns is shortened instead of passed through. Long tool-call arguments (a 50 KB `write_file`, string or Ollama object) are cut the same way, keeping the call's name and id; images in messages older than your latest one become `[image removed to fit the window]`; and if your latest message alone is too big it is cut as the very last step and the relay log says so. Its token count also assumes 3 characters per token, not 4, so code and JSON no longer slip over the window.
 - A read-only or locked `homeport-state.json` no longer crashes setup or stop.
 - When Homeport can't write its data folder, setup now says so, prints the PowerShell fix, and starts no hidden copy. A background start that dies leaves its reason in `logs/homeport-start.log`.
 - `Memory index skipped` now names the index file and what to check.
 - The ready banner says the agent asks before running commands (unless you turned that off) and shows `127.0.0.1`.
+- The shell's start banner says shell commands ask first, not `policy.allow_all()`.
+- With no checkpoint, `--from-checkpoint` and `--continue-local` explain how to make one.
+- `run.bat --uninstall` in the same terminal right after setup finds the data folder setup chose.
 
 ## [1.3.1] - 2026-12-12
 

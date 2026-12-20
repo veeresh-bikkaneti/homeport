@@ -10,7 +10,7 @@ import re
 from collections import namedtuple
 
 from agl.app import agent_policy, big_prompt, memory, step_shell
-from agl.core import checkpoint, prompt_fit, tool_prompts
+from agl.core import checkpoint, flags, prompt_fit, tool_prompts
 from agl.core.verification_prompts import MAIN_SYSTEM_PROMPT
 
 Sdk = namedtuple("Sdk", "Agent LocalOpenAIAgentConfig policy CapabilitiesConfig")
@@ -255,6 +255,59 @@ async def chat_loop(agent, workspace_dir, with_memory, *, input_fn, memory_searc
             return False
         except Exception as exc:
             view.task_error(exc)
+
+
+def _short_reason(error):
+    lines = [ln.strip() for ln in str(error or "").splitlines() if ln.strip()]
+    text = (lines[-1] if lines else "the create command failed").rstrip(".")
+    return text if len(text) <= 55 else text[:52].rstrip() + "..."
+
+
+def offer_cpu_copy(model, *, create, show_fn, input_fn=None, out=print):
+    """When CPU mode is on, offer (or reuse) a -cpu model copy with PARAMETER num_gpu 0.
+    The coding shell talks to Ollama's /v1 endpoint, which ignores per-request GPU options."""
+    if not model:
+        return model
+    try:
+        if flags.has_num_gpu_zero(show_fn(model)):
+            return model
+    except Exception:
+        pass
+    cpu_tag = flags.cpu_copy_name(model)
+    try:
+        existing = show_fn(cpu_tag)
+    except Exception:
+        existing = None
+    if flags.has_num_gpu_zero(existing):
+        out(f"  Using existing CPU copy {cpu_tag}.")
+        return cpu_tag
+    if input_fn is None:
+        return model
+    out("  The coding shell talks to Ollama's /v1 endpoint, which ignores per-request GPU options.")
+    try:
+        answer = input_fn(f"  Make a CPU-only copy ({cpu_tag}) now? It reuses your weights. No download. [y/N] ")
+    except (EOFError, KeyboardInterrupt):
+        answer = ""
+    if answer.strip().lower() not in ("y", "yes"):
+        out(f"  Keeping {model}. Without a CPU copy, the coding shell may still use the GPU.")
+        return model
+    error = create(model, cpu_tag, num_gpu=0)
+    if error is not None:
+        out(f"  Could not make {cpu_tag}. Keeping {model}.")
+        out(f"  Reason: {_short_reason(error)}. Nothing was downloaded.")
+        return model
+    out(f"  Made {cpu_tag}. It uses the weights you already have.")
+    out(f"  This run will use {cpu_tag} (CPU only, num_gpu 0).")
+    return cpu_tag
+
+
+def maybe_cpu_copy(model, base_url, *, environ, ollama_mod, input_fn=input, out=print):
+    """If CPU mode is on for an Ollama backend, offer or reuse a -cpu copy; otherwise return `model`."""
+    if not flags.cpu_only(environ) or environ.get("LOCAL_LLM_BACKEND") == "openai":
+        return model
+    api_base = base_url.rstrip("/")[:-3] if base_url.rstrip("/").endswith("/v1") else base_url
+    return offer_cpu_copy(model, create=ollama_mod.create_copy, show_fn=lambda t: ollama_mod.show(t, api_base),
+                          input_fn=input_fn, out=out)
 
 
 async def run_interactive_session(base_url, model, workspace_dir, with_memory, *, sdk, input_fn, memory_search,

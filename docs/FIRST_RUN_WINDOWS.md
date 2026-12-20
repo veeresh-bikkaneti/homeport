@@ -132,3 +132,18 @@ Next time, `run.bat` (Command Prompt) or `.\run.bat` (PowerShell) is quicker. It
 | Garbled characters or a `UnicodeEncodeError` | Windows console encoding | See [the fix in the full guide](../README.md#4-windows-unicodeencodeerror-charmap-codec-cant-encode-character) |
 
 Still stuck? Every run is saved in the `logs` folder, named `run-<date>.log`. Send that file when you ask for help.
+
+## Questions setup can ask
+
+Read from the code, not yet timed on a clean PC (issue #293). `.\run.bat` can ask these, roughly in this order:
+
+1. **Low-integrity folder fix (only if Windows tagged the folder):** `Fix it now? [y/N]`.
+2. **Missing Python (only if not installed):** offers to install Python 3.12 with `winget` (`[y/N]`).
+3. **Data folder location (first run only):** where to keep Homeport's data (`HOMEPORT_HOME`), and Ollama's models (`OLLAMA_MODELS`) only if Ollama has no models yet. Default is a folder on the drive you cloned onto.
+4. **Missing Ollama (only if not installed):** offers to install it with `winget` (`[y/N]`).
+5. **Model menu:** a numbered list of models (with `--cpu`, shown as `CPU only`). Press Enter to keep the default, or pick a number or tag.
+6. **Download confirmation (only if the picked model isn't installed):** shows the size and free disk, and asks `[y/N]` before `ollama pull`.
+7. **Context window copy (if the model defaults to 4K):** `Make a 16K copy now? It reuses your weights. No download. [y/N]`.
+8. **Coding app choice (first run only):** `shell`, `pi`, `opencode`, `codex` or `claude`, saved as `HOMEPORT_CODING_APP` in `.env`.
+9. **CPU copy for the coding shell (only with `--cpu`):** `Make a CPU-only copy (<tag>-cpu) now? It reuses your weights. No download. [y/N]`.
+10. **Quick demo and chat:** writes `workspace/index.html`, then hands you the `You >` prompt.

@@ -11,7 +11,7 @@ import re
 
 from agl.core.paths import is_under
 
-CTX_COPY = re.compile(r"-ctx[0-9]+k(:latest)?$")
+CTX_COPY = re.compile(r"(-ctx[0-9]+k|-cpu)(:latest)?$")
 CLAUDE_LOCAL = ".claude-local"
 from agl.app.agent_claude import COPY_MARKER
 OLLAMA_APP = "ollama"

@@ -19,7 +19,7 @@ CHUNK_SUMMARY_PROMPT = (
     "Reply with at most 3 short bullet lines only.\nPart {index}:\n{chunk}\n"
 )
 PLAN_RESERVE = 1024
-CHARS_PER_TOKEN = 4
+CHARS_PER_TOKEN = 3  # same as the relay: code and JSON run near 3 characters a token
 TASK_REL_PATH = os.path.join(".agl", "task.md")
 CHECK_PROMPT = step_check.CHECK_PROMPT
 ACCEPT_QUESTION = "Accept this plan? [y/N] "
@@ -100,15 +100,20 @@ def _accepted(run: _Run) -> bool:
     return answer.strip().lower() in ("y", "yes")
 
 
+def _tokens(text: str) -> int:
+    """A careful token count for planning prompts (3 characters a token, like the relay), so chunks never overflow."""
+    return len(text) // CHARS_PER_TOKEN
+
+
 def _plan_budget_chars(window: int, system_tokens: int, template: str) -> int:
     """Maximum characters that fit inside `template` within `window` after system tokens and reply reserve."""
-    overhead = system_tokens + checkpoint.tokens(template) + PLAN_RESERVE
+    overhead = system_tokens + _tokens(template) + PLAN_RESERVE
     room_tokens = max(256, window - overhead)
     return room_tokens * CHARS_PER_TOKEN
 
 
 def _plan_fits(run: _Run, prompt: str) -> bool:
-    return run.system_tokens + checkpoint.tokens(prompt) + PLAN_RESERVE <= run.window
+    return run.system_tokens + _tokens(prompt) + PLAN_RESERVE <= run.window
 
 
 def _save_full_task(workspace: str, task: str) -> str:

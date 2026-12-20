@@ -175,5 +175,15 @@ class HugePlanSizingTests(unittest.TestCase):
         self.assertGreaterEqual(spy.call_args.kwargs["system_tokens"], prompt_fit.SDK_OVERHEAD_TOKENS)
 
 
+
+class PlanTokenCountTests(unittest.TestCase):
+    """The planner counts 3 characters a token, like the relay, so a code-heavy chunk can't overflow the window."""
+
+    def test_budget_and_fit_use_three_characters_a_token(self):
+        self.assertEqual(step_runner.CHARS_PER_TOKEN, 3)
+        self.assertEqual(step_runner._tokens("x" * 300), 100)
+        budget = step_runner._plan_budget_chars(4096, 1000, "")
+        self.assertEqual(budget, (4096 - 1000 - step_runner.PLAN_RESERVE) * 3)
+
 if __name__ == "__main__":
     unittest.main()

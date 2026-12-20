@@ -116,7 +116,7 @@ The second line's reason is the real error, cut to one short line. The sample ab
        Your options: pick a smaller model at the model step, or type /steps <task> in the chat to split a long task into small steps.
 ```
 
-The last two lines show only when the running window is below the smallest rung (8,192). A model already on a bigger window, such as 32,768, gets just the first two lines, because it is not short of room.
+The last two lines show only when the running window is below the smallest rung (8,192). A model already on 8,192 or more, such as a 16,384 copy, is not short of room, so it gets its window line and `This GPU has no free room for a bigger window, so no larger copy can be made.` instead.
 
 ## 4. Target window rule
 

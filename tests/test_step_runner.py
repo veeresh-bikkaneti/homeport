@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from unittest import mock
 
-from agl.app.step_runner import PLAN_RESERVE, parse_plan, run_steps
+from agl.app.step_runner import CHARS_PER_TOKEN, PLAN_RESERVE, parse_plan, run_steps
 from agl.core import checkpoint, prompt_fit, steps
 from agl.core.verification_prompts import MAIN_SYSTEM_PROMPT
 
@@ -165,7 +165,7 @@ class StepRunnerTests(unittest.TestCase):
         self.assertEqual(steps.done_steps(store.read()), REAL_STEPS)
         self.assertEqual(steps.open_steps(store.read()), [])
         for prompt in factory.prompts:
-            self.assertLessEqual(REAL_FIXED_TOKENS + (len(prompt) // steps.CHARS_PER_TOKEN) + PLAN_RESERVE, 8192)
+            self.assertLessEqual(REAL_FIXED_TOKENS + (len(prompt) // CHARS_PER_TOKEN) + PLAN_RESERVE, 8192)
 
     def test_five_steps_at_32k(self):
         factory, store = FakeFactory(), Store(SEED)

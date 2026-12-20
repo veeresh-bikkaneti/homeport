@@ -226,11 +226,18 @@ class BannerTextTests(unittest.TestCase):
         lines = banner._context_lines("m", 32768, "model", 0, 131072, False)
         self.assertEqual(lines, [
             "m runs with a 32,768 token window.",
-            "This GPU cannot fit an 8,192 window on top of the weights, so no larger copy can be made.",
+            "This GPU has no free room for a bigger window, so no larger copy can be made.",
         ])
         text = "\n".join(lines)
         self.assertNotIn("run out of room", text)
         self.assertNotIn("Your options", text)
+
+    def test_no_rung_fits_at_exactly_the_smallest_rung_does_not_say_it_cannot_fit(self):
+        # PR 301's live run: a 16,384 copy printed "cannot fit an 8,192 window", which contradicts itself.
+        for tokens in (8192, 16384):
+            lines = banner._context_lines("m-ctx16k", tokens, "model", 0, 131072, False)
+            self.assertEqual(lines[1], "This GPU has no free room for a bigger window, so no larger copy can be made.")
+            self.assertNotIn("cannot fit", "\n".join(lines))
 
     def test_target_not_read(self):
         lines = banner._context_lines("qwen2.5:14b", 4096, "default", None, None, True)

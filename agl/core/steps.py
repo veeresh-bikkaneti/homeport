@@ -2,7 +2,6 @@
 
 from agl.core import checkpoint, tool_prompts
 
-CHARS_PER_TOKEN = 3  # same as relay and step_runner: code and JSON run near 3 characters a token
 SKIPPED = "(skipped) "
 STEP_PROMPT = (
     "You are doing one step of a larger task. Do only this step.\n"

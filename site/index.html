@@ -270,8 +270,8 @@ python run.py</code></pre><button class="copy" type="button" aria-label="Copy th
     </section>
 
   <div class="duo"><section class="watch" id="watch" aria-labelledby="watch-title">
-      <h2 id="watch-title">Watch a live first run, about seventy-six seconds</h2>
-      <p>This one is a real terminal. A warm voice reads the same words as the captions: PowerShell, the clone, <code>.\run.bat</code>, Ollama, the model menu, the context step, the level clear, and one small page at the <code>You ></code> prompt. Chat lives there. <code>python run.py --serve</code> opens Memory search, and that page is not chat.</p>
+      <h2 id="watch-title">Watch a live first run, about fifty-three seconds</h2>
+      <p>This one is a real terminal, silent with captions: PowerShell, the clone, <code>.\run.bat</code>, Ollama, Homeport, the coding-app choice, the context step, the level clear, and one small file at the <code>You ></code> prompt. Chat lives there. <code>python run.py --serve</code> opens Memory search, and that page is not chat.</p>
       <video controls preload="metadata" poster="media/brag.jpg" aria-describedby="watch-transcript">
         <source src="media/brag.mp4" type="video/mp4">
         <track kind="captions" srclang="en" label="English" src="media/brag.vtt" default>
@@ -279,16 +279,15 @@ python run.py</code></pre><button class="copy" type="button" aria-label="Copy th
       </video>
       <details id="watch-transcript">
         <summary>Read the transcript</summary>
-        <p>This is a live run of Homeport. The prompt starts with PS, so this window is PowerShell.</p>
-        <p>That clone is the real repository. Git is receiving the files.</p>
-        <p>In PowerShell the command is .\run.bat. One command starts the whole setup.</p>
-        <p>The first run makes a private Python folder and installs the packages.</p>
-        <p>Ollama is already answering on this PC. Homeport checks that before it asks you to pick a model.</p>
-        <p>The menu says Enter keeps the model already on this machine. Press Enter. It finds that model locally, and it does not start a download.</p>
-        <p>The context step says this model runs with Ollama's default 4,096 tokens, and it offers a 16K copy that reuses the same weights.</p>
-        <p>Say yes to the copy. Setup ends at level clear. The model stays on this PC, and the workspace is a local folder.</p>
-        <p>The quick demo writes workspace/index.html. The screen says that file was created.</p>
-        <p>At the You > prompt, ask for one small file. The agent writes todo.txt, and it says the word inside is milk.</p>
+        <p>This is a live run of Homeport in PowerShell: clone the repo and start with .\run.bat.</p>
+        <p>Ollama is already answering on this PC, and Homeport starts in the background on port 11436.</p>
+        <p>Step 3 checks for the model locally. qwen2.5:14b-ctx16k is found on disk, so no download starts.</p>
+        <p>First run asks which coding app to set up. Choosing 1 saves Homeport's own shell in .env.</p>
+        <p>Step 4 checks the context window: this model runs with 16,384 tokens.</p>
+        <p>Step 5 finishes at LEVEL CLEAR with the local model, built-in shell, and logs folder.</p>
+        <p>System Online shows the local endpoint, active model, and workspace folder.</p>
+        <p>The quick demo creates workspace/index.html and opens it in your browser.</p>
+        <p>At the You > prompt, the agent writes todo.txt with the word milk and exits cleanly.</p>
       </details>
       <h3 id="walk-title">Then walk the page, two minutes and fifty-one seconds</h3>
       <p>This second film starts once that server is up. It walks the whole Homeport page for a first visit: status, the command box, Home Chat, the Blender island, the request path, the timeline, details, the memory budget, and what needs you. Then the same page after a model is loaded, and a persona named Harbor. The voice reads the same words as the captions.</p>

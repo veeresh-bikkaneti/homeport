@@ -17,7 +17,7 @@ import os
 import threading
 
 import memory
-from agl.platform import memory_server
+from agl.platform import homeport_server, memory_server
 from agl.platform.embeddings import EmbeddingProvider
 from agl.platform.memory_store import MemoryDatabase
 from agl.ui import memory_page
@@ -31,7 +31,9 @@ def build_server(host, port, db_path=None, ollama_url=memory.OLLAMA_API_BASE):
     db = MemoryDatabase(db_path if db_path is not None else memory.DB_PATH)
     embedder = EmbeddingProvider(ollama_url if ollama_url is not None else memory.OLLAMA_API_BASE)
     memory.MemoryIndexer(db, embedder).index_all()
-    return memory_server.bind(host, port, _site(db, embedder, memory.MemorySearcher(db, embedder)))
+    server = memory_server.bind(host, port, _site(db, embedder, memory.MemorySearcher(db, embedder)))
+    server.RequestHandlerClass = homeport_server.safe_handler(server.RequestHandlerClass, label="serve")
+    return server
 
 
 def _site(db, embedder, searcher):

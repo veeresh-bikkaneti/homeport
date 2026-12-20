@@ -86,7 +86,7 @@ PowerShell:
 4. Step 4, Context: it tells you how big a window your model runs with. If the window is small, it says so in plain words.
 5. Step 5, Launch: a `LEVEL CLEAR` box, then `System Online`.
 
-Then a short demo runs: the agent writes `workspace/index.html`. When it works you see `Demonstration complete`, and the page opens in your browser.
+Then a short demo runs: the agent writes `workspace/index.html` when the model has about a 16K context window (at Ollama's default 4K or 8K, if you decline the 16K copy offer, the agent replies in text and prints one short warning instead). When it works you see `Demonstration complete`, and the page opens in your browser.
 
 If the extra fact-check tool cannot load, you will see one line saying the session runs without it. Chat and file edits still work.
 

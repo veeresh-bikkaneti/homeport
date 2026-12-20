@@ -64,6 +64,16 @@ class SameHostOnly(unittest.TestCase):
     def test_a_redirect_from_https_down_to_http_is_refused(self):
         self.assertIsNone(self._redirect("http://registry.ollama.ai/v2/llama/manifests/latest"))
 
+    def test_default_urlopen_uses_same_host_opener(self):
+        fake_opener = mock.MagicMock()
+        fake_opener.open.return_value = _Reply()
+        with mock.patch.object(http, "same_host_opener", return_value=fake_opener) as build:
+            http.open_url("http://127.0.0.1:11434/api/tags", timeout=5)
+            http.get_json("http://127.0.0.1:11434/api/tags", timeout=5)
+            http.get_text("http://127.0.0.1:11434/api/tags", 5)
+        self.assertEqual(build.call_count, 3)
+        self.assertEqual(fake_opener.open.call_count, 3)
+
 
 class Schemes(unittest.TestCase):
     def test_only_http_and_https_urls_are_opened(self):

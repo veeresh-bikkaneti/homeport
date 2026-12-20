@@ -1,7 +1,8 @@
 # Film credits
 
-The two films on the home page (`brag.mp4`, the setup run, and `walk.mp4`, the page
-walkthrough) carry narration generated locally with Kokoro (voice Bella) and this music:
+The page walkthrough film (`walk.mp4`) carries narration generated locally with Kokoro
+(voice Bella) and this music. The re-shot setup film (`brag.mp4`) is silent with timed
+captions in `brag.vtt`.
 
 - "Carefree" Kevin MacLeod (incompetech.com)
   Licensed under Creative Commons: By Attribution 4.0

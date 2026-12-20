@@ -84,6 +84,15 @@ class DeckCommandsFile(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("--commands needs --deck", message)
 
+    def test_no_closing_stop_ends_the_deck_cleanly_at_eof(self):
+        path = self.write("help\n")
+        with mock.patch.object(homeport.homeport_cli, "deck_command", return_value=("ok", None)) as run, \
+                mock.patch.object(homeport, "_ports", return_value=_ports()):
+            code = homeport.main(["--deck", "--plain", "--commands", path], out=self.frames.append, sleep=lambda _s: None)
+        self.assertEqual(code, 0)
+        self.assertEqual(run.call_count, 1)
+        self.assertEqual(len(self.frames), 1)
+
     def test_no_flag_behaves_as_before(self):
         with mock.patch.object(homeport, "_ports", return_value=_ports()):
             code = homeport.main(["--deck", "--plain"], out=self.frames.append,

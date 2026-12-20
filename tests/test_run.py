@@ -340,8 +340,9 @@ class ModelWizardInRun(unittest.TestCase):
     def test_only_a_typed_y_downloads(self):
         for answer in ("", "n", "N", "no", "maybe", "yy", " "):
             with self.subTest(answer=answer):
-                got, pulls, _ = self.sel(set(), [""], gate=answer)
-                self.assertEqual((got, pulls), (None, []))
+                got, pulls, _ = self.sel({"qwen2.5:14b"}, ["devstral-small-2:24b", "qwen2.5:14b"], gate=answer)
+                self.assertEqual((got, pulls), ("qwen2.5:14b", []))
+                self.assertIn("Nothing downloaded.", self.printed)
         for answer in ("y", "Y", "yes", "YES"):
             with self.subTest(answer=answer):
                 got, pulls, _ = self.sel(set(), [""], gate=answer)

@@ -406,12 +406,19 @@ class GateInRun(unittest.TestCase):
     FILES = [{"name": f"m-{q}.gguf", "size": int(gb * GB)} for q, gb in (("Q8_0", 14.1), ("Q4_K_M", 8.5), ("Q2_K", 5.4))]
 
     def test_gate_answers_end_to_end(self):
-        for a, pulled in (("y", 1), ("Y", 1), ("yes", 1), ("", 0), ("n", 0), ("N", 0), ("yeah", 0), ("yes please", 0), (EOFError(), 0)):
+        for a in ("y", "Y", "yes"):
             with self.subTest(a=repr(a)):
                 got, pulls, _ = self.sel(set(), [""], gate=a, hf_files=self.FILES, requested="hf.co/u/m")
-                self.assertEqual(len(pulls), pulled)
-                self.assertEqual(got is not None, bool(pulled))
+                self.assertEqual(len(pulls), 1)
+                self.assertIsNotNone(got)
                 self.assertEqual(len(self.gate_asked), 1)
+        for a in ("", "n", "N", "yeah", "yes please"):
+            with self.subTest(a=repr(a)):
+                got, pulls, _ = self.sel({"qwen2.5:14b"}, ["qwen2.5:14b"], gate=a, hf_files=self.FILES, requested="hf.co/u/m")
+                self.assertEqual((got, pulls, len(self.gate_asked)), ("qwen2.5:14b", [], 1))
+                self.assertIn("Nothing downloaded.", self.printed)
+        got, pulls, _ = self.sel(set(), [""], gate=EOFError(), hf_files=self.FILES, requested="hf.co/u/m")
+        self.assertEqual((got, pulls, len(self.gate_asked)), (None, [], 1))
 
     def test_ctrl_c_at_the_prompt_pulls_nothing(self):
         pulls = []
@@ -461,8 +468,9 @@ class GateInRun(unittest.TestCase):
 
     def test_typed_sub_q3_quant_still_asks_before_pulling(self):
         fs = [{"name": "m-Q2_K.gguf", "size": 3 * GB}, {"name": "m-Q4_K_M.gguf", "size": 8 * GB}]
-        got, pulls, _ = self.sel(set(), [""], gate="n", hf_files=fs, requested="hf.co/u/m:Q2_K")
-        self.assertEqual((got, pulls, len(self.gate_asked)), (None, [], 1))
+        got, pulls, _ = self.sel({"qwen2.5:14b"}, ["qwen2.5:14b"], gate="n", hf_files=fs, requested="hf.co/u/m:Q2_K")
+        self.assertEqual((got, pulls, len(self.gate_asked)), ("qwen2.5:14b", [], 1))
+        self.assertIn("Nothing downloaded.", self.printed)
 
     def test_split_only_repo_is_pulled_as_one_quant_tag_after_y(self):
         fs = [{"name": "m-Q4_K_M-00001-of-00002.gguf", "size": 5 * GB}, {"name": "m-Q4_K_M-00002-of-00002.gguf", "size": 5 * GB}]
@@ -475,8 +483,9 @@ class GateInRun(unittest.TestCase):
         self.assertEqual((got, pulls), (None, []))
 
     def test_unreachable_hf_still_asks_with_the_tag_as_typed(self):
-        got, pulls, _ = self.sel(set(), [""], gate="n", hf_files=[], requested="hf.co/u/m:Q4_K_M")
-        self.assertEqual((got, pulls, len(self.gate_asked)), (None, [], 1))
+        got, pulls, _ = self.sel({"qwen2.5:14b"}, ["qwen2.5:14b"], gate="n", hf_files=[], requested="hf.co/u/m:Q4_K_M")
+        self.assertEqual((got, pulls, len(self.gate_asked)), ("qwen2.5:14b", [], 1))
+        self.assertIn("Nothing downloaded.", self.printed)
         got, pulls, _ = self.sel(set(), [""], gate="y", hf_files=[], requested="hf.co/u/m:Q4_K_M")
         self.assertEqual((got, pulls), ("hf.co/u/m:Q4_K_M", [["ollama", "pull", "hf.co/u/m:Q4_K_M"]]))
 

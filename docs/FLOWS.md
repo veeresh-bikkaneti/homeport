@@ -448,7 +448,7 @@ The browser opens once per Homeport start, and a second run reuses the same Home
 
 The model step's first line is `Pick the model your coding agent will use`. The list has ON THIS PC, WORTH DOWNLOADING, and MORE. The current row has an arrow. Fit words are `fits GPU`, `part on CPU`, and `mostly CPU`. The capability column says `edits files` or `chat only`. Notes are `current`, `best fit`, or `slow here`. Extras are m, i, and h. There is no legend and no star. A sample of that list is in the README, under "Reading the model menu".
 
-A download prints the size and free disk, then a quant line, then a license line, then the question. The question ends in `[y/N]`. A non-commercial license keeps `(NON-COMMERCIAL, check before business use)` on the license line.
+A download prints the size and free disk, then a quant line, then a license line (or `license: not listed, check the model page`), then the question. The question ends in `[y/N]`. Answering `n` or Enter prints `Nothing downloaded.` and the `ollama pull <tag>` command, then goes back to the model menu on an interactive run (a non-interactive run exits without looping). A non-commercial license keeps `(NON-COMMERCIAL, check before business use)` on the license line.
 
 ```
   gpt-oss:20b is a 14.0 GB (from Ollama registry) download. You have 212 GB free.

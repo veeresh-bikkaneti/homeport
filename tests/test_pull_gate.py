@@ -77,7 +77,7 @@ class AskPull(unittest.TestCase):
         self.assertNotIn("NON-COMMERCIAL", run("n")[1])
 
     def test_unknown_license(self):
-        self.assertIn("license: unknown", run("n", plan(license=None))[1])
+        self.assertIn("license: not listed, check the model page", run("n", plan(license=None))[1])
 
 
 class Hostile(unittest.TestCase):

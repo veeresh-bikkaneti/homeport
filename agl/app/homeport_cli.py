@@ -65,10 +65,15 @@ def deck(ports, host, args, out, sleep, plain, commands, render):
     actions, message, pending = homeport_ops.action_ports(ports, host, None, control), "", None
     try:
         while True:
+            batch_msgs = []
             for line in commands() if commands else []:
                 message, pending = deck_command(line, pending, actions)
+                if message:
+                    batch_msgs.extend([message] if isinstance(message, str) else list(message))
             if control.stopping.is_set():
                 life_app.stop(serve_app.stop_steps(host, control, None, {}, False), host.state())
+                for msg in batch_msgs:
+                    out(msg)
                 out("Homeport stopped.")
                 return 0
             view, text = _frame(ports, host, args, render, plain, message)

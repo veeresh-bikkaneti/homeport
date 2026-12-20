@@ -7,7 +7,7 @@ Phase 4 injects them through agl.core.ports.
 import math
 import re
 
-from agl.core import capabilities
+from agl.core import capabilities, usage
 
 # Re-check this list when you touch it: `curl -I https://registry.ollama.ai/v2/library/<name>/manifests/<tag>`
 # must return 200, and sizes come from the manifest layers. Nothing here has been run through this
@@ -80,6 +80,23 @@ def _norm(tag):
 FIT_HEADROOM = 1.2         # a model needs its file size x 1.2 (context and buffers) to sit in memory
 LEGACY_HEADROOM = 1 / 0.9  # the old "90% of total VRAM" rule, kept as the default for old callers
 SPLIT_RAM_SHARE = 0.7      # share of free RAM we count on when part of the model runs on the CPU
+SPEED_FIT = {"Fast": "fits GPU", "Moderate": "part on CPU", "Slow": "mostly CPU"}
+
+
+def fit_word(speed):
+    """Plain fit phrase shared by the model menu and views, or '' when speed is unknown."""
+    return SPEED_FIT.get(speed or "", "")
+
+
+def placement_speed(size, size_vram):
+    """Speed label from live /api/ps bytes, reusing usage.vram_split. None when placement is missing."""
+    if not isinstance(size, (int, float)) or isinstance(size, bool) or size <= 0:
+        return None
+    if not isinstance(size_vram, (int, float)) or isinstance(size_vram, bool) or size_vram < 0:
+        return None
+    if not usage.vram_split(size, size_vram)["spills"]:
+        return "Fast"
+    return "Moderate" if size_vram >= size / 2 else "Slow"
 
 
 def _kv(kv_gb):
@@ -207,9 +224,10 @@ def _installed_rows(tags, info, vram_gb, ram_gb, badges, backend):
     for m in tags:
         i = info.get(_norm(m)) or {}
         gb = i.get("size_gb") if isinstance(i.get("size_gb"), (int, float)) and i.get("size_gb") > 0 else None
-        # kv_gb is set only by the caller that read this model's shape (pick.installed_info_with_kv). Download rows
-        # (catalog, recommended, upgrade, library) have no /api/show, so they keep the plain size x headroom sum.
-        speed = (speed_label(gb, vram_gb, ram_gb, headroom=FIT_HEADROOM, kv_gb=i.get("kv_gb")) or "Slow") if gb else None
+        # Live /api/ps placement wins when the model is loaded. Otherwise kv_gb (from pick.installed_info_with_kv)
+        # adds the KV cache for the model's own num_ctx to the weights.
+        live = placement_speed(i.get("ps_size"), i.get("ps_vram"))
+        speed = live or ((speed_label(gb, vram_gb, ram_gb, headroom=FIT_HEADROOM, kv_gb=i.get("kv_gb")) or "Slow") if gb else None)
         menu.append({"tag": m, "installed": True, "size_gb": gb, "size_source": "installed" if gb else None,
                      "fit": None, "speed": speed, "badges": _badges(m, badges),
                      "note": "already on this machine" if backend != "openai" else "loaded on your server",

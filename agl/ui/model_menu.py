@@ -8,6 +8,7 @@ import re
 from agl.core import capabilities, flags
 from agl.ui import menu_cursor
 from agl.core.menu import (
+    SPEED_FIT,
     TAG_RE,
     CATALOG_VERIFIED,
     MEDIA_ROW_TAG,
@@ -26,7 +27,7 @@ MAX_PICK_DIGITS = 6
 
 FIT_TEXT = {"gpu": "fits in GPU", "split": "part on CPU", "too big": "too big"}
 LEGEND = "Fast = fits in your graphics card · Moderate = part on CPU · Slow = mostly CPU (estimate from size and memory)"
-_SPEED_FIT = {"Fast": "fits GPU", "Moderate": "part on CPU", "Slow": "mostly CPU"}
+_SPEED_FIT = SPEED_FIT
 _TAG_COL = 20
 
 
@@ -93,7 +94,7 @@ def _cap_text(m):
         return "edits files"
     if word == "chat only":
         return "chat only"
-    return ""
+    return "unknown"
 
 
 def _tail_text(m, current):

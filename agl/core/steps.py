@@ -1,11 +1,12 @@
 """Step core: read and mark the checkpoint one step at a time, and build the prompt for each step. Pure, no file or git I/O."""
 
-from agl.core import checkpoint
+from agl.core import checkpoint, tool_prompts
 
 SKIPPED = "(skipped) "
 STEP_PROMPT = (
     "You are doing one step of a larger task. Do only this step.\n"
     "Checkpoint so far:\n{checkpoint}\n\nThis step: {step}\n"
+    + tool_prompts.step_instructions() + "\n"
 )
 EMPTY = "(none yet)"
 OPEN, DONE = "[ ] ", "[x] "

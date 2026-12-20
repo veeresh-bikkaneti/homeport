@@ -70,20 +70,48 @@ def _catalog_size(tag, *, ports=None):
 MAX_KV_SHOWS = window_fit.MAX_KV_SHOWS
 
 
+def _running_by_tag(base_url, ports):
+    """Map normalised model tag -> (size, size_vram) from Ollama /api/ps, or {} when unavailable."""
+    http = getattr(ports, "http", None)
+    get_json = getattr(http, "get_json", None) if http else None
+    if not callable(get_json):
+        return {}
+    try:
+        data = get_json(f"{base_url.rstrip('/')}/api/ps", timeout=3)
+    except Exception:
+        return {}
+    rows = data.get("models") if isinstance(data, dict) else None
+    if not isinstance(rows, list):
+        return {}
+    out = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        name = row.get("name") or row.get("model")
+        size, vram = row.get("size"), row.get("size_vram")
+        if isinstance(name, str) and name.strip() and isinstance(size, (int, float)) and size > 0 and isinstance(vram, (int, float)):
+            out[menu._norm(name)] = (size, vram)
+    return out
+
+
 def installed_info_with_kv(info, base_url, *, ports):
-    """A copy of ports.get_installed_info() where each row also carries "kv_gb": the KV cache of the window that model
-    runs with, which the menu adds to the weights (agl.core.menu.speed_label). Only installed models can have it: it
-    needs /api/show, so download rows keep the plain size x headroom sum. The window is the model's own num_ctx,
-    else OLLAMA_CONTEXT_LENGTH, else our smallest rung (window_fit.menu_kv_gib); the live /api/ps window is not
-    read here because the menu path has no port for it. A row whose shape or /api/show is missing is left as it was."""
+    """A copy of ports.get_installed_info() enriched with live /api/ps placement ("ps_size", "ps_vram") and
+    "kv_gb": the KV cache of the window that model runs with. When a model is loaded in Ollama, its real /api/ps
+    placement wins over the estimate (agl.core.menu.placement_speed). A row whose shape or /api/show is missing
+    keeps what it had."""
+    running = _running_by_tag(base_url, ports)
     out, done = {}, {}
     for tag, row in (info or {}).items():
         if id(row) not in done:  # installed_info lists one file under its full and its short name: ask once
-            done[id(row)] = dict(row)
-            if len(done) <= MAX_KV_SHOWS:
+            entry = dict(row)
+            placed = running.get(menu._norm(tag))
+            if placed is not None:
+                entry["ps_size"], entry["ps_vram"] = placed
+            if len(done) < MAX_KV_SHOWS:
                 kv_gb = _kv_gib(tag, base_url, ports)
                 if kv_gb is not None:
-                    done[id(row)]["kv_gb"] = kv_gb
+                    entry["kv_gb"] = kv_gb
+            done[id(row)] = entry
         out[tag] = done[id(row)]
     return out
 

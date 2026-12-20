@@ -13,7 +13,7 @@ import re
 
 from agl.app import agent_policy, agent_state, app_choice, big_prompt, step_shell
 from agl.app.verifier import bind_verify_claims
-from agl.core import checkpoint, paths, prompt_fit, shell_detect
+from agl.core import checkpoint, paths, prompt_fit, shell_detect, tool_prompts
 from agl.core.agent_config import receives_window
 from agl.core.verification_prompts import MAIN_SYSTEM_PROMPT
 
@@ -128,11 +128,7 @@ async def _run_demo(agent, workspace_dir, *, ports, out, model):
     """Autonomous Demonstration creating workspace/index.html, in the session that just opened."""
     target_demo = ports.path_join(workspace_dir, "index.html")
     out("▶ Running quick autonomous demonstration (Agent creating 'workspace/index.html')...")
-    demo_prompt = (
-        f"Create an index.html file with a modern dark-mode toggle at path {target_demo}. "
-        "Call the write_to_file tool with TargetFile, CodeContent, and Overwrite=true, then stop. "
-        "Do not suggest commands to open it."
-    )
+    demo_prompt = tool_prompts.demo_instructions(target_demo)
 
     ports.task_report.set_aside(target_demo)
     before = ports.task_report.snapshot(workspace_dir)

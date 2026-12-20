@@ -10,6 +10,7 @@ import re
 from collections import namedtuple
 
 from agl.app import agent_policy, memory, step_shell
+from agl.core import tool_prompts
 from agl.core.verification_prompts import MAIN_SYSTEM_PROMPT
 
 Sdk = namedtuple("Sdk", "Agent LocalOpenAIAgentConfig policy CapabilitiesConfig")
@@ -54,13 +55,7 @@ def build_prompt(prompt, workspace_dir, memory_section):
         f"{memory_section}"
         f"{prompt}\n\n"
         f"Workspace Directory: {os.path.abspath(workspace_dir)}\n"
-        "Important Instructions:\n"
-        "1. To create or modify files, call the `write_to_file` tool with parameters: "
-        "`TargetFile` (absolute path inside the workspace), `CodeContent` (the complete file code), "
-        "and `Overwrite=true`.\n"
-        "2. To change an existing file, read it first with `view_file`, then write the whole "
-        "updated file back with `write_to_file` and `Overwrite=true`.\n"
-        "3. Keep explanations concise and always execute the file tool directly."
+        f"{tool_prompts.code_instructions()}"
     )
 
 

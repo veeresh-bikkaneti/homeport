@@ -71,9 +71,9 @@ if __name__ == "__main__":
 class TestPromptsNameRealFileTool(unittest.TestCase):
     """SDK 0.1.23 has write_to_file(TargetFile, CodeContent, Overwrite), not create_file."""
 
-    # run.py is a thin shell now; the prompts it used to hold live in the app layer.
-    SOURCE_OF = {"run.py": os.path.join("agl", "app", "agent.py")}
-    SOURCE_OF["code_agent.py"] = os.path.join("agl", "app", "agent_code.py")
+    # run.py and code_agent.py are thin shells; their file-tool prompts come from agl/core/tool_prompts.py.
+    SOURCE_OF = {"run.py": os.path.join("agl", "core", "tool_prompts.py")}
+    SOURCE_OF["code_agent.py"] = os.path.join("agl", "core", "tool_prompts.py")
 
     def test_prompts_use_write_to_file(self):
         for script in ("run.py", "agent_with_workspace.py", "code_agent.py"):

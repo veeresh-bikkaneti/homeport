@@ -1,6 +1,6 @@
 
   WORTH DOWNLOADING
-    1  hf.co/mradermacher/nanbeige4.1-3b-gguf:q4_k_m 2.4 GB   mostly CPU                 slow here
+    1  hf.co/mradermacher/nanbeige4.1-3b-gguf:q4_k_m 2.4 GB   mostly CPU   unknown       slow here
 
   MORE
     m  More downloads (0)    i  Image and video    h  Search Hugging Face

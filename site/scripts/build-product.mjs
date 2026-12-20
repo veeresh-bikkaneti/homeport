@@ -1,7 +1,9 @@
 // Renders the PRODUCT dashboard (site/product.html) from docs/ROADMAP.md plus the card table in docs/KANBAN.md:
 // the Product Goal, the value pillars and how well each is evidenced, the roadmap (Delivered, Now, Next, Later),
 // the ordered product backlog, delivery history from git, and the decision log. The iteration level (one sprint's
-// goal, swim lanes and review) is site/board.html, built by build-board.mjs.
+// goal, swim lanes and review) is the archive page site/iteration.html (build-board.mjs); current work is the live board,
+// site/board.html (GitHub Issues), whose sprint numbers the "Current sprint" strip here reuses. Without a snapshot
+// (offline, rate limited) the strip just links to the live board and the page still builds.
 // Rules that fail the build: a missing section, an unknown pillar state, a goal marked Delivered while any of its
 // cards is not Done, or a Product Goal line left blank. A line may say OPEN, and the page then shows it as open.
 import { writeFileSync } from "node:fs";
@@ -13,6 +15,9 @@ import {
   parseGoals, parseCards, openDebtRows, goalChip, decisionLog, shell, readSources,
 } from "./board-data.mjs";
 import { typeIcon } from "./board-charts.mjs";
+import { snapshot } from "./build-live-board.mjs";
+import { sprintBrief } from "./board-view.mjs";
+import { COLUMNS } from "./board-rules.mjs";
 
 const GOAL_LINES = [["measure", "Measure"], ["target date", "Target date"], ["kill criterion", "Kill criterion"]];
 
@@ -25,7 +30,27 @@ export function parsePillars(section) {
   });
 }
 
-export function render({ kanban, roadmap, ledger, merges = { dates: null, why: "no history was given" }, now = new Date() }) {
+// The strip above the numbers: where current work is, with this sprint's counts when a snapshot exists.
+export function sprintStrip(snap) {
+  if (!snap) return `<div class="panel sprintstrip"><h2>Current sprint</h2><p>Current work moves on the <a class="btn" href="board.html">live board</a>, which reads GitHub Issues. The sprint numbers could not be read when this page was built.</p></div>`;
+  const b = sprintBrief(snap);
+  const states = COLUMNS.map(([c]) => `<li data-col="${c}"><b>${b.by[c]}</b><span>${c}</span></li>`).join("");
+  return `<div class="panel sprintstrip" aria-labelledby="sprint-h">
+      <h2 id="sprint-h">${esc(b.title)} <small>current sprint, read from GitHub Issues ${esc(new Date(snap.at).toUTCString())}</small></h2>
+      <ul class="sprintstates" aria-label="Stories by state">${states}</ul>
+      <p><b>${b.done}<small>/${b.total}</small></b> tasks and tests done across ${b.stories} stor${b.stories === 1 ? "y" : "ies"}. <a class="btn" href="board.html">Open the live board</a></p>
+    </div>`;
+}
+
+// The delivery chart outlines the current sprint's days, or nothing when there is no sprint to outline.
+export function sprintWindow(snap, now) {
+  if (!snap) return null;
+  const b = sprintBrief(snap);
+  if (!b.start) return null;
+  return { start: iso(new Date(b.start)), end: b.due ? iso(new Date(b.due)) : iso(now), label: b.title };
+}
+
+export function render({ kanban, roadmap, ledger, merges = { dates: null, why: "no history was given" }, now = new Date(), snap = null }) {
   const road = parseSections(roadmap);
   requireSections(road, "docs/ROADMAP.md", ["product goal", "pillars", "not measured yet", "goals", "decisions"]);
   const sections = parseSections(kanban);
@@ -38,7 +63,7 @@ export function render({ kanban, roadmap, ledger, merges = { dates: null, why: "
   }
   const pillars = parsePillars(road.get("pillars"));
   const iter = fields(sections.get("iteration"));
-  const iteration = parseIteration(iter.dates);
+  parseIteration(iter.dates); // a bad date fails the build, even though the chart now outlines the sprint
 
   for (const g of goals.filter((x) => x.when === "Delivered")) {
     const mine = cards.filter((c) => c.goal === g.id);
@@ -84,19 +109,20 @@ export function render({ kanban, roadmap, ledger, merges = { dates: null, why: "
 
   const hereDone = here.filter((c) => c.status === "Done").length;
   const iterCard = `<div class="panel iterbrief" aria-labelledby="iter-h">
-      <h2 id="iter-h">Iteration ${esc(iter.number)} <small>${esc(iter.status)} · ${esc(iter.dates)}</small></h2>
+      <h2 id="iter-h">Iteration ${esc(iter.number)} <small>${esc(iter.status)} · ${esc(iter.dates)}${iter.status === "Closed" ? " · archive" : ""}</small></h2>
       <p>${inline(iter.goal)}</p>
       <p class="figure"><b>${hereDone}<small>/${here.length}</small></b> cards done</p>
-      <a class="btn" href="board.html">Open the iteration board</a>
+      <a class="btn" href="iteration.html">Open the iteration ${esc(iter.number)} review</a>
     </div>`;
 
   const main = `  <section class="bhero" aria-label="Introduction">
     <div class="eyebrow"><span><b>●</b> Product level</span>${updated ? `<span>Updated ${esc(updated)}</span>` : ""}<span>Goal, roadmap, backlog</span></div>
     <h1>Product <em>dashboard</em></h1>
-    <p class="lede"><b>Goal:</b> ${inline(goalText.goal.split("|")[0].trim())}<br><span class="next">One iteration at a time lives on the <a href="board.html">iteration board</a>.</span></p>
+    <p class="lede"><b>Goal:</b> ${inline(goalText.goal.split("|")[0].trim())}<br><span class="next">Current work moves on the <a href="board.html">live board</a>. The roadmap and backlog below come from markdown, last edited ${updated ? esc(updated) : "(date unknown)"}.</span></p>
   </section>
 
   <section aria-label="Product dashboard" id="top">
+    ${sprintStrip(snap)}
     <ul class="tiles">
       ${tiles}
     </ul>
@@ -118,7 +144,7 @@ export function render({ kanban, roadmap, ledger, merges = { dates: null, why: "
   </section>
 
   <section class="roadmap" id="roadmap" aria-labelledby="roadmap-h">
-    <h2 class="sech" id="roadmap-h">Roadmap <small>each goal is a bet; the bar is one segment per card, filling as cards reach Done</small></h2>
+    <h2 class="sech" id="roadmap-h">Roadmap <small>each goal is a bet; the bar is one segment per card, filling as cards reach Done. Cards are the markdown ones, last edited ${updated ? esc(updated) : "(date unknown)"}</small></h2>
     <div class="rcols">
       ${columns}
     </div>
@@ -127,13 +153,13 @@ export function render({ kanban, roadmap, ledger, merges = { dates: null, why: "
   <section class="insights below">
     <div class="panel tide-panel" aria-labelledby="tide-h">
       <h2 id="tide-h">Delivery <small>pull requests merged per day, last six weeks</small></h2>
-      ${tideTable({ merges, now, iteration })}
+      ${tideTable({ merges, now, iteration: sprintWindow(snap, now) })}
     </div>
     ${iterCard}
   </section>
 
   <section class="panel backlog-panel" id="backlog" aria-labelledby="backlog-h">
-    <h2 id="backlog-h">Ordered product backlog <small>top is next; the order is the owner's call and today is the order in docs/KANBAN.md</small></h2>
+    <h2 id="backlog-h">Ordered product backlog <small>markdown, last edited ${updated ? esc(updated) : "(date unknown)"}; top is next; the order is the owner's call and today is the order in docs/KANBAN.md</small></h2>
     <div class="tablewrap"><table class="backlog">
       <thead><tr><th scope="col">#</th><th scope="col">Card</th><th scope="col">What</th><th scope="col">Goal</th><th scope="col">Size</th><th scope="col">Status</th></tr></thead>
       <tbody>
@@ -166,10 +192,11 @@ export function render({ kanban, roadmap, ledger, merges = { dates: null, why: "
   });
 }
 
-export function build() {
+export async function build() {
   const text = readSources({ kanban: "docs/KANBAN.md", roadmap: "docs/ROADMAP.md", ledger: "docs/TECH_DEBT.md" });
-  writeFileSync(resolve(SITE_DIR, "product.html"), render({ ...text, merges: gitMerges(ROOT) }));
-  console.log("product: rendered site/product.html");
+  const snap = await snapshot();
+  writeFileSync(resolve(SITE_DIR, "product.html"), render({ ...text, merges: gitMerges(ROOT), snap }));
+  console.log(`product: rendered site/product.html${snap ? " with the current sprint" : " without sprint numbers"}`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) build();

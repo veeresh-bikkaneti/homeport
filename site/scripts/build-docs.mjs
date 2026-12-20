@@ -29,8 +29,8 @@ const PAGE_OF = new Map([
   ["HOMEPORT.md", "homeport.html"],
   ["docs/coding-apps.md", "coding-apps.html"],
   ["coding-apps.md", "coding-apps.html"],
-  ["docs/KANBAN.md", "../board.html"],
-  ["KANBAN.md", "../board.html"],
+  ["docs/KANBAN.md", "../iteration.html"],
+  ["KANBAN.md", "../iteration.html"],
   ["docs/ROADMAP.md", "../product.html"],
   ["ROADMAP.md", "../product.html"],
 ]);

@@ -2,7 +2,7 @@
 
 The product level: what Homeport is for, how well each promise is evidenced, and the bets we are placing, in order.
 The live site renders it as the Product page. One iteration at a time, with its swim lanes and review, is in
-`docs/KANBAN.md` (the Board page). Cards belong to a goal here through their Goal column there.
+`docs/KANBAN.md` (the Iteration review archive page). Cards belong to a goal here through their Goal column there.
 Last updated Dec 10, 2026.
 
 ## Product goal

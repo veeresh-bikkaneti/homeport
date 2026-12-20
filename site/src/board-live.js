@@ -1,5 +1,5 @@
 // Wires the live board page: tabs, the first paint from the build-time snapshot, then a live read of GitHub
-// on open, on Refresh and every ten minutes. Does nothing on pages without the board (the iteration review).
+// on open, on Refresh and every ten minutes. Does nothing on pages without the board (the archived iteration review).
 import { client } from "../scripts/board-github.mjs";
 import { boardHtml, taskboardHtml, dashboardHtml } from "../scripts/board-view.mjs";
 

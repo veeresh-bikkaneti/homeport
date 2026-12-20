@@ -33,6 +33,7 @@ ALLOW = "GET, HEAD, POST"
 JSON_TYPE = "application/json"
 TEXT_TYPE = "text/plain; charset=utf-8"
 REQUEST_TIMEOUT = 30  # seconds a connection may sit silent (the relay allows 600 for slow model replies)
+SAFE_ERROR_BODY = b"Something went wrong."
 METHODS = ("GET", "HEAD", "POST", "PUT", "DELETE", "PATCH", "OPTIONS")
 PLACEHOLDER = (b"<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Homeport</title></head>"
                b"<body><p>Homeport is starting.</p></body></html>")
@@ -195,6 +196,37 @@ def route(method, path, host, headers, body, *, handlers, assets, token, loopbac
     return _reply(status, ctype, payload, head=method == "HEAD")
 
 
+def send_safe_error(handler, exc, *, label="homeport"):
+    """Log the failure to stderr and answer a short 500 with no traceback or internal detail."""
+    sys.stderr.write(f"{label}: {handler.command!a} {handler.path!a} failed: {exc!a}\n")
+    status, reply_headers, payload = _reply(500, TEXT_TYPE, SAFE_ERROR_BODY)
+    handler.send_response(status)
+    for key, value in reply_headers.items():
+        handler.send_header(key, value)
+    handler.end_headers()
+    handler.wfile.write(payload)
+
+
+def safe_handler(handler_cls, *, label="homeport"):
+    """Wrap a BaseHTTPRequestHandler subclass so silent clients time out at REQUEST_TIMEOUT (30 s)
+    and any uncaught error inside _dispatch answers a short 500 with no traceback."""
+    base_dispatch = handler_cls._dispatch
+
+    class SafeHandler(handler_cls):
+        timeout = REQUEST_TIMEOUT
+
+        def _dispatch(self):
+            try:
+                base_dispatch(self)
+            except Exception as exc:  # a handler bug must not drop the connection or show a stack to the client
+                send_safe_error(self, exc, label=label)
+
+    for method in METHODS:
+        if hasattr(SafeHandler, f"do_{method}"):
+            setattr(SafeHandler, f"do_{method}", SafeHandler._dispatch)
+    return SafeHandler
+
+
 def make_handler(*, handlers, assets, token, loopback_host):
     """A BaseHTTPRequestHandler subclass that sends every request through route()."""
 
@@ -215,8 +247,8 @@ def make_handler(*, handlers, assets, token, loopback_host):
                     self.command, self.path, self.headers.get("Host"), dict(self.headers.items()), body,
                     handlers=handlers, assets=assets, token=token, loopback_host=loopback_host)
             except Exception as exc:  # a handler bug must not drop the connection or show a stack to the client
-                sys.stderr.write(f"homeport: {self.command!a} {self.path!a} failed: {exc!a}\n")
-                status, reply_headers, payload = _reply(500, TEXT_TYPE, b"Something went wrong.")
+                send_safe_error(self, exc, label="homeport")
+                return
             self.send_response(status)
             for key, value in reply_headers.items():
                 self.send_header(key, value)

@@ -33,9 +33,15 @@ def same_host_opener():
     return urllib.request.build_opener(_SameHostOnly)
 
 
+_ORIG_URLOPEN = urllib.request.urlopen
+
+
 def _urlopen(request, timeout):
-    """urllib.request.urlopen by its current module attribute, so a test that patches it still applies."""
-    return urllib.request.urlopen(request, timeout=timeout)
+    """Open through the same-host redirect opener by default, so callers passing no opener refuse cross-host
+    redirects and https-to-http downgrades. If a test patched urllib.request.urlopen directly, honor that patch."""
+    if urllib.request.urlopen is not _ORIG_URLOPEN:
+        return urllib.request.urlopen(request, timeout=timeout)
+    return same_host_opener().open(request, timeout=timeout)
 
 
 # Error groups a caller may classify without importing the banned modules itself.

@@ -114,7 +114,7 @@ chmod +x run.sh && ./run.sh
 2. Ollama auto-start: Pings `http://127.0.0.1:11434`. If down, launches `ollama serve` in the background. Then Homeport starts, the live page about your model (not with `--monitor`, `--no-monitor` or an OpenAI-compatible server).
 3. Model: Hardware & Inventory Inspection: Probes dedicated GPU VRAM (via `nvidia-smi` / Apple Silicon) and System RAM. Checks local Ollama inventory first to reuse existing weights with **zero downloads**. It then shows a short menu of installed and newer candidate models (see "Pick your model" above), or with `--yes` (which never downloads) ranks your installed models (Qwen3, Devstral, gpt-oss, Nanbeige, DeepSeek, Qwen 2.5 Coder, Command-R, Codestral, GLM-4 and friends) and picks the most capable one your hardware can run.
 4. Context Window: Reads the window your model really runs with and, on a real terminal, may offer a copy with a larger one. The copy reuses your weights.
-5. Autonomous Verification (real terminal only): Asks the local agent to create `workspace/index.html` with its built-in tool calling, then opens the page in your browser.
+5. Autonomous Verification (real terminal only): Asks the local agent to create `workspace/index.html` with its built-in tool calling, then opens the page in your browser (needs about a 16K context window; at 4K or 8K with no larger copy, it replies in text and prints one warning instead).
 6. Interactive Shell (real terminal only): Drops you into a `You >` chat where you can ask your local agent to write code or inspect files.
 
 With `--yes`, piped input or CI, setup stops after the five stages and prints a `Ready:` line inside the LEVEL CLEAR box. It never runs the demo or the chat.

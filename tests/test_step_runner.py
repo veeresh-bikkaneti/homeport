@@ -2,12 +2,22 @@
 
 import asyncio
 import io
+import json
 import unittest
 from datetime import datetime, timezone
+from pathlib import Path
 from unittest import mock
 
-from agl.app.step_runner import parse_plan, run_steps
-from agl.core import checkpoint, steps
+from agl.app.step_runner import CHARS_PER_TOKEN, PLAN_RESERVE, parse_plan, run_steps
+from agl.core import checkpoint, prompt_fit, steps
+from agl.core.verification_prompts import MAIN_SYSTEM_PROMPT
+
+FIXTURE = json.loads((Path(__file__).resolve().parent / "fixtures" / "step_runner_8k_replies.json").read_text(encoding="utf-8"))
+REAL_PLAN_REPLY = FIXTURE["plan"]["reply"]
+REAL_STEPS = parse_plan(REAL_PLAN_REPLY)
+REAL_STEP_REPLY = FIXTURE["step"]["reply"]
+REAL_CHECK_REPLY = FIXTURE["check"]["reply"]
+REAL_FIXED_TOKENS = prompt_fit.fixed_tokens(MAIN_SYSTEM_PROMPT)
 
 TASK = "Add a health page and a test that opens it"
 CK_PATH = r"<repo>\.agl\checkpoint.md"
@@ -34,18 +44,22 @@ def now():
 class Script:
     """Scripted replies. Plan and step prompts get fixed text; checks pop from `checks`, else yes."""
 
-    def __init__(self, checks=(), interrupt_on=None):
+    def __init__(self, checks=(), interrupt_on=None, *, plan_reply=PLAN_REPLY, step_reply="Wrote a file.",
+                 default_check="yes"):
         self.checks = list(checks)
         self.interrupt_on = interrupt_on
+        self.plan_reply = plan_reply
+        self.step_reply = step_reply
+        self.default_check = default_check
 
     def __call__(self, prompt):
         if self.interrupt_on and self.interrupt_on in prompt:
             raise KeyboardInterrupt
         if prompt.startswith("Split this task"):
-            return PLAN_REPLY
+            return self.plan_reply
         if prompt.startswith("Answer yes or no"):
-            return self.checks.pop(0) if self.checks else "yes"
-        return "Wrote a file."
+            return self.checks.pop(0) if self.checks else self.default_check
+        return self.step_reply
 
 
 async def _chunks(text):
@@ -110,7 +124,7 @@ def make_input(answers):
     return input_fn
 
 
-def go(factory, store, answers, *, window=8192, input_fn=None):
+def go(factory, store, answers, *, window=8192, input_fn=None, system_tokens=REAL_FIXED_TOKENS):
     out = io.StringIO()
     asker = input_fn or make_input(answers)
     calls = [0]
@@ -127,7 +141,7 @@ def go(factory, store, answers, *, window=8192, input_fn=None):
         write_ck=store.write,
         snapshot=snap,
         window=window,
-        system_tokens=665,
+        system_tokens=system_tokens,
         input_fn=asker,
         out=out,
         now=now,
@@ -144,13 +158,14 @@ def touched(created=(), changed=()):
 
 class StepRunnerTests(unittest.TestCase):
     def test_five_steps_fit_8k(self):
-        factory, store = FakeFactory(), Store(SEED)
-        result, _, _ = go(factory, store, ["y"], window=8192)
+        script = Script(plan_reply=REAL_PLAN_REPLY, step_reply=REAL_STEP_REPLY, default_check=REAL_CHECK_REPLY)
+        factory, store = FakeFactory(script), Store(SEED)
+        result, _, _ = go(factory, store, ["y"], window=8192, system_tokens=REAL_FIXED_TOKENS)
         self.assertEqual(result, "done")
-        self.assertEqual(steps.done_steps(store.read()), STEPS)
+        self.assertEqual(steps.done_steps(store.read()), REAL_STEPS)
         self.assertEqual(steps.open_steps(store.read()), [])
         for prompt in factory.prompts:
-            self.assertLessEqual(665 + checkpoint.tokens(prompt) + 1024, 8192)
+            self.assertLessEqual(REAL_FIXED_TOKENS + (len(prompt) // CHARS_PER_TOKEN) + PLAN_RESERVE, 8192)
 
     def test_five_steps_at_32k(self):
         factory, store = FakeFactory(), Store(SEED)

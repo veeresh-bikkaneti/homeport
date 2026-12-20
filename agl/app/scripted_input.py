@@ -185,14 +185,25 @@ def _load_or_refuse(path, label):
 
 
 def deck_commands(args):
-    """--commands FILE for --deck: a getter that hands over every line on its first call, then nothing. None when the flag is off."""
+    """--commands FILE for --deck: hand over every line on the first call, then end the deck cleanly (KeyboardInterrupt)
+    on the next refresh so an unattended file without a closing `stop` never hangs. None when the flag is off."""
     path = getattr(args, "commands", None)
     if path is None:
         return None
     if not getattr(args, "deck", False):
         _refuse(NEEDS_DECK)
     waiting = _load_or_refuse(path, "--commands")
-    return lambda: [waiting.pop(0) for _ in range(len(waiting))]
+    sent = []
+
+    def next_batch():
+        if sent:
+            raise KeyboardInterrupt
+        sent.append(True)
+        batch = list(waiting)
+        waiting.clear()
+        return batch
+
+    return next_batch
 
 
 def _open_transcript(path):

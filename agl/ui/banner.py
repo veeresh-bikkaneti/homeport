@@ -223,7 +223,9 @@ def _context_lines(tag, tokens, source, target, trained, told):
         lines = [f"{tag} runs with Ollama's default {tokens:,} tokens."]
     else:
         lines = [f"{tag} runs with {_article(tokens)} {tokens:,} token window."]
-    if target == 0:
+    if target == 0 and tokens >= window_fit.RUNGS[0]:  # it already runs a rung, so "cannot fit 8,192" would be false
+        lines.append("This GPU has no free room for a bigger window, so no larger copy can be made.")
+    elif target == 0:
         lines.append(f"This GPU cannot fit an {window_fit.RUNGS[0]:,} window on top of the weights, so no larger copy can be made.")
         if tokens < window_fit.RUNGS[0]:  # only a window below the smallest rung runs out of room
             lines.append("What this means: short chats work, but long tasks will run out of room.")

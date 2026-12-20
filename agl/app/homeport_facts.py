@@ -8,10 +8,12 @@ import functools
 import os
 import pathlib
 import threading
+import time
 
 from agl.core import agent_config, context_guard, homeport_commands, homeport_tiles, pull_gate, usage, window_fit
 
 HISTORY_KEEP = 50  # request rows the page and the deck read on each refresh
+FAILED_SHOW_RETRY_S = 30.0  # retry a failed /api/show read after this many seconds; successes stay cached
 
 
 class Live:
@@ -50,46 +52,64 @@ def vram_gb(total_mb):
     return total_mb / 1024 if isinstance(total_mb, (int, float)) and not isinstance(total_mb, bool) else None
 
 
-_KV_SEEN = {}  # (name, size, window env, cache env) -> GiB or None: the deck refreshes often, /api/show is read once
+_KV_SEEN = {}  # (name, size, window env, cache env) -> GiB or (None, failed_at): retry failures after FAILED_SHOW_RETRY_S
+_SHAPE_SEEN = {}  # (name, cache env) -> (KV bytes a token, trained window) or (None, failed_at)
 
 
-def _kv_gib(ports, name, size_gb, shows):
+def _fresh_miss(cache, key, now):
+    """True when `key` is missing or holds a failed reading whose retry window has elapsed."""
+    if key not in cache:
+        return True
+    value = cache[key]
+    return isinstance(value, tuple) and len(value) == 2 and value[0] is None and now - value[1] >= FAILED_SHOW_RETRY_S
+
+
+def _cached_value(cache, key):
+    value = cache.get(key)
+    if isinstance(value, tuple) and len(value) == 2 and value[0] is None:
+        return None
+    return value
+
+
+def _kv_gib(ports, name, size_gb, shows, clock=time.monotonic):
     """The cache the model menu counts for an installed model (window_fit.kv_gib_for), or None: ports cannot show a
-    model, the call failed, or the shape is missing. `shows` is how many reads this pass may still make."""
+    model, the call failed, or the shape is missing. Failed reads retry after FAILED_SHOW_RETRY_S; successes stay
+    cached. `shows` is how many reads this pass may still make."""
     show = getattr(ports.ollama, "show", None)
     if show is None:
         return None
     key = (name, size_gb, os.environ.get("OLLAMA_CONTEXT_LENGTH"), os.environ.get("OLLAMA_KV_CACHE_TYPE"))
-    if key not in _KV_SEEN:
+    now = clock()
+    if _fresh_miss(_KV_SEEN, key, now):
         if shows[0] <= 0:
             return None
         shows[0] -= 1
         try:
-            _KV_SEEN[key] = window_fit.kv_gib_for(name, show(name), os.environ.get)
+            found = window_fit.kv_gib_for(name, show(name), os.environ.get)
+            _KV_SEEN[key] = (None, now) if found is None else found
         except Exception:
+            _KV_SEEN[key] = (None, now)
             return None
-    return _KV_SEEN[key]
+    return _cached_value(_KV_SEEN, key)
 
 
-_SHAPE_SEEN = {}  # (name, cache env) -> (KV bytes a token, trained window) or None: one /api/show per loaded model
-
-
-def _shape(ports, name):
-    """The loaded model's KV bytes a token and trained window, read once and kept (failures too, so a dead server is
-    not asked on every refresh). None when ports cannot show a model, the call failed, or the shape is missing."""
+def _shape(ports, name, clock=time.monotonic):
+    """The loaded model's KV bytes a token and trained window. Successes stay cached; failures (None or exception)
+    retry after FAILED_SHOW_RETRY_S so a deck recovers after an Ollama restart."""
     show = getattr(ports.ollama, "show", None)
     if show is None:
         return None
     kv_type = os.environ.get("OLLAMA_KV_CACHE_TYPE")
     key = (name, kv_type)
-    if key not in _SHAPE_SEEN:
+    now = clock()
+    if _fresh_miss(_SHAPE_SEEN, key, now):
         try:
             shown = show(name)
             per_token = window_fit.kv_bytes_per_token((shown or {}).get("model_info"), kv_type)
-            _SHAPE_SEEN[key] = (per_token, context_guard.trained_max(shown)) if per_token else None
+            _SHAPE_SEEN[key] = (per_token, context_guard.trained_max(shown)) if per_token else (None, now)
         except Exception:
-            _SHAPE_SEEN[key] = None
-    return _SHAPE_SEEN[key]
+            _SHAPE_SEEN[key] = (None, now)
+    return _cached_value(_SHAPE_SEEN, key)
 
 
 def context_max(ports, loaded, gpu):

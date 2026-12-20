@@ -8,7 +8,7 @@ import re
 import shutil
 
 from agl.core.paths import remove_tree
-from agl.platform import cleaner, homeport_life, process
+from agl.platform import cleaner, homeport_life, process, userdata
 from agl.platform.setup_record import read_record  # noqa: F401  (part of this namespace)
 
 TIMEOUT = 600
@@ -78,6 +78,11 @@ def remove_path(path):
     except OSError:
         return False
     return not os.path.lexists(path)
+
+
+def restore_env(name, old_value=None):
+    """Put a user-scope environment variable back to its old value, or delete it when old_value is None."""
+    return userdata.restore_user_env(name, old_value)
 
 
 def has_local_work(project_dir):

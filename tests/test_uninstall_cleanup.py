@@ -160,6 +160,20 @@ class LinkTests(unittest.TestCase):
             self.assertTrue(os.path.isfile(os.path.join(target, "ledger.jsonl")))
             self.assertTrue(os.path.isfile(os.path.join(target, "keep.txt")))
 
+    def test_junction_inside_personas_is_unlinked_not_followed(self):
+        if sys.platform != "win32":
+            self.skipTest("Windows junction test")
+        import _winapi
+        with tempfile.TemporaryDirectory() as tmp:
+            home, data, project = _layout(tmp)
+            outside = os.path.join(tmp, "outside")
+            _write(os.path.join(outside, "keep.txt"))
+            junction = os.path.join(data, "personas", "ada", "shared")
+            _winapi.CreateJunction(outside, junction)
+            _run(project, data, home, [])
+            self.assertTrue(os.path.isfile(os.path.join(outside, "keep.txt")))
+            self.assertFalse(os.path.lexists(junction))
+
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 

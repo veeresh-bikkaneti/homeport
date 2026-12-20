@@ -58,28 +58,51 @@ def _configs(record, home, project_dir):
     return restore, [p for p in _unique(remove) if _safe_place(p, home, project_dir)]
 
 
-def _from_record(record, home, project_dir):
+def _same_path(a, b):
+    return os.path.normcase(os.path.abspath(str(a))) == os.path.normcase(os.path.abspath(str(b)))
+
+
+def _envs(record):
+    """The first line for each env var decides: a backup key means restore that old value; none means delete it."""
+    first = {}
+    for e in record:
+        if e["kind"] != "env":
+            continue
+        name = e["target"]
+        if name not in first:
+            first[name] = ("backup" in e, e.get("backup"))
+    return [(name, has_old, old_val) for name, (has_old, old_val) in first.items()]
+
+
+def _from_record(record, home, project_dir, data_dir=None):
     newest = list(reversed(record))
     restore, remove = _configs(record, home, project_dir)
+    all_folders = [e["target"] for e in newest if e["kind"] == "folder"]
+    owns_data_dir = bool(data_dir) and any(_same_path(f, data_dir) for f in all_folders)
+    folders = _unique(f for f in all_folders
+                      if _safe_place(f, home, project_dir)
+                      and not (data_dir and _same_path(f, data_dir)))
     return {
         "models": _unique(e["target"] for e in newest if e["kind"] == "model"),
         "npm": _unique(e["target"] for e in newest if e["kind"] == "npm"),
         "restore": restore,
         "remove": remove,
-        "folders": _unique(e["target"] for e in newest
-                           if e["kind"] == "folder" and _safe_place(e["target"], home, project_dir)),
+        "folders": folders,
         "apps": _unique(e["target"] for e in newest if e["kind"] == "app"),
+        "envs": _envs(record),
+        "owns_data_dir": owns_data_dir,
     }
 
 
-def plan(record, *, home, project_dir, tags=()):
+def plan(record, *, home, project_dir, tags=(), data_dir=None):
     """The plan as a dict of lists. record is None for an install made before the setup record existed."""
     if record is not None:
-        return _from_record(record, home, project_dir)
+        return _from_record(record, home, project_dir, data_dir=data_dir)
     folder = os.path.join(str(home), CLAUDE_LOCAL)
     legacy_folder = [folder] if os.path.isfile(os.path.join(folder, COPY_MARKER)) else []
     # No record: nothing shows which models this install made, so none is removed. -ctx copies are only listed.
     return {"models": [], "npm": [], "restore": [], "remove": [], "folders": legacy_folder, "apps": [],
+            "envs": [], "owns_data_dir": False,
             "listed_models": [t for t in tags if CTX_COPY.search(t)]}
 
 
@@ -90,6 +113,11 @@ def preview_lines(p):
     lines += [f"  Settings Homeport changed, put back as they were: {t}" for t, _b in p["restore"]]
     lines += [f"  Settings file Homeport created: {t}" for t in p["remove"]]
     lines += [f"  Folder Homeport created: {f}" for f in p["folders"]]
+    for name, has_old, _old in p.get("envs", ()):
+        if has_old:
+            lines.append(f"  Environment variable Homeport set, put back to its old value: {name}")
+        else:
+            lines.append(f"  Environment variable Homeport set, removed: {name}")
     if OLLAMA_APP in p["apps"]:
         lines.append("  Ollama itself (Homeport installed it), after its models above")
     return lines
@@ -110,6 +138,10 @@ def apply(p, system, out):
     failed += [str(t) for t, b in p["restore"] if os.path.exists(b) and not system.restore_config(t, b)]
     failed += [str(t) for t in p["remove"] if os.path.lexists(t) and not system.remove_path(t)]
     failed += [str(f) for f in p["folders"] if os.path.lexists(f) and not system.remove_path(f)]
+    restore_env = getattr(system, "restore_env", None)
+    if restore_env is not None:
+        failed += [f"environment variable {name}" for name, has_old, old_val in p.get("envs", ())
+                   if not restore_env(name, old_val if has_old else None)]
     if OLLAMA_APP in p["apps"] and not system.winget_uninstall(OLLAMA_WINGET_ID):
         failed.append("Ollama (winget uninstall -e --id Ollama.Ollama --source winget)")
     if failed:

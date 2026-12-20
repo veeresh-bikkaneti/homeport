@@ -148,7 +148,7 @@ def _main(argv=None):
     ports.print_header()
     bootstrap.check_safe_install_dir(ports.PROJECT_DIR, ports=ports, out=banner.out)
     if not bootstrap.is_in_venv():
-        bootstrap.bootstrap_venv(ports=ports, out=banner.out)
+        bootstrap.bootstrap_venv(ports=ports, out=banner.out, args=args)
         return
     if _run_serve(args):
         return
@@ -168,6 +168,9 @@ def main(argv=None):
     # Raw scan: the log tee would recreate logs/ (uninstall deletes it); the parser runs later.
     off = os.environ.get("HOMEPORT_NO_RUN_LOG") or os.environ.get("ANTIGRAVITY_NO_RUN_LOG")
     no_log = off or "--uninstall" in (sys.argv[1:] if argv is None else argv)
+    # Direct `python run.py` records setup too; skip during uninstall or test runs.
+    if not no_log and "unittest" not in sys.modules and "PYTEST_CURRENT_TEST" not in os.environ:
+        os.environ.setdefault("HOMEPORT_SETUP_RECORD", "1")
     with scripted_input.guard():  # input() and stdout come back however the run ends
         if no_log:
             return _main(argv)  # no log tee: uninstall deletes logs/, so it must not recreate it

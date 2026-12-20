@@ -7,6 +7,7 @@ written at the moment of the change, by the code that makes it. Kinds:
   app    a program Homeport installed (ollama, python, claude-code)
   config a settings file Homeport wrote: backup names the copy of the old file, or None when the file was new
   folder a folder Homeport created (for example ~/.claude-local)
+  env    a user environment variable Homeport set (backup holds the old value, omitted when previously unset)
 Recording never raises: a setup step must not fail because the record could not be written.
 Only a run started by a launcher (run.bat, run.ps1, run.sh) records: they set HOMEPORT_SETUP_RECORD=1. Tests and
 direct `python run.py` runs write nothing, so a test never leaves a record in the real data folder.
@@ -19,7 +20,7 @@ from agl.platform import userdata
 
 RECORD_NAME = "setup-record.jsonl"
 SWITCH = "HOMEPORT_SETUP_RECORD"
-KINDS = ("model", "npm", "app", "config", "folder")
+KINDS = ("model", "npm", "app", "config", "folder", "env")
 
 
 def record_path(data_dir=None):
@@ -34,7 +35,7 @@ def record_setup(kind, target, *, backup=None, data_dir=None, env=None):
         return
     line = {"kind": kind, "target": str(target),
             "at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")}
-    if backup:
+    if backup is not None:
         line["backup"] = str(backup)
     path = record_path(data_dir)
     try:

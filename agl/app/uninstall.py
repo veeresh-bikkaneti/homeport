@@ -112,7 +112,7 @@ def _repo_caches(project_dir):
     return found
 
 
-def uninstall_targets(project_dir, data_dir=None, home=None):
+def uninstall_targets(project_dir, data_dir=None, home=None, owns_data=False):
     """The paths uninstall removes, in display order. workspace/ is never in this list."""
     targets = [os.path.join(str(project_dir), name) for name in STATE_NAMES]
     targets.extend(_repo_caches(project_dir))
@@ -124,7 +124,7 @@ def uninstall_targets(project_dir, data_dir=None, home=None):
         elif mode == "files":
             targets.extend(os.path.join(data, name) for name in DATA_FILE_NAMES + RECORD_FILE_NAMES + LIFE_FILE_NAMES
                            + AGENT_STATE_NAMES)
-            if is_default_data_folder(data, home):
+            if owns_data or is_default_data_folder(data, home):
                 targets.extend(os.path.join(data, name) for name in DATA_SUBFOLDER_NAMES)
     return targets
 
@@ -137,9 +137,9 @@ def _remove(path):
         pass
 
 
-def _default_folder_in_play(project_dir, data_dir, home):
+def _default_folder_in_play(project_dir, data_dir, home, owns_data=False):
     return bool(data_dir) and _data_mode(project_dir, str(data_dir)) == "files" \
-        and is_default_data_folder(data_dir, home)
+        and (owns_data or is_default_data_folder(data_dir, home))
 
 
 def _tidy_default_folder(data, out):
@@ -191,14 +191,14 @@ def _hand_off(after_exit, project_dir, later, out, clear_root=False):
     return []
 
 
-def _preview(out, project_dir, data_dir, targets, home, later=()):
+def _preview(out, project_dir, data_dir, targets, home, later=(), owns_data=False):
     out("Homeport uninstall: here is exactly what will be removed:")
     for path in targets:
         note = "  (after this program exits, by a background cleaner with no window)" if path in later else ""
         out(f"  {path}{note}")
     if later:
         out("  Windows locks the files a running program uses, so the venv and __pycache__ folders wait.")
-    if _default_folder_in_play(project_dir, data_dir, home):
+    if _default_folder_in_play(project_dir, data_dir, home, owns_data=owns_data):
         out(f"  Then the data folder {data_dir} itself, but only if nothing else is left in it.")
         out("  Files Homeport did not make in that folder stay.")
     elif data_dir and _data_mode(project_dir, str(data_dir)) == "files":
@@ -227,7 +227,7 @@ class _Extras:
         record = system.read_record(data_dir)
         self.legacy = record is None
         tags = system.ollama_tags() if self.legacy else ()
-        self.plan = extras.plan(record, home=_home(home), project_dir=str(project_dir), tags=tags)
+        self.plan = extras.plan(record, home=_home(home), project_dir=str(project_dir), tags=tags, data_dir=data_dir)
         self.clear_repo = not system.has_local_work(project_dir)
 
     def preview(self, out, project_dir):
@@ -308,9 +308,10 @@ def run_uninstall(*, project_dir, data_dir=None, yes=False, input_fn=input, out=
         return 1
     stop_server, remove_startup, after_exit = _defaults(system, stop_server, remove_startup, after_exit)
     more = _Extras(system, project_dir, data_dir, home) if system is not None else None
-    targets = uninstall_targets(project_dir, data_dir, home=home)
+    owns_data = bool(more is not None and more.plan.get("owns_data_dir"))
+    targets = uninstall_targets(project_dir, data_dir, home=home, owns_data=owns_data)
     later = _later_paths(project_dir, targets, after_exit, windows)
-    _preview(out, project_dir, data_dir, targets, home, later)
+    _preview(out, project_dir, data_dir, targets, home, later, owns_data=owns_data)
     if more is not None:
         more.preview(out, project_dir)
     if not yes and not _confirmed(input_fn, out):
@@ -323,7 +324,7 @@ def run_uninstall(*, project_dir, data_dir=None, yes=False, input_fn=input, out=
     for path in targets:
         if path not in later:
             _remove(path)
-    if _default_folder_in_play(project_dir, data_dir, home):
+    if _default_folder_in_play(project_dir, data_dir, home, owns_data=owns_data):
         _tidy_default_folder(str(data_dir), out)
     clear = more is not None and more.clear_repo
     deferred = bool(later) or (clear and after_exit is not None and _is_windows(windows))

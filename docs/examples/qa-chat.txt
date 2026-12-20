@@ -1,6 +1,6 @@
 Say hello in five words.
 What does a context window do? One sentence.
-/steps create a tiny Python script hello.py that prints Hello and supports --version
+/steps create two small text files without running shell commands: greeting.txt containing Hello, and version.txt containing 1.0
 y
 
 exit

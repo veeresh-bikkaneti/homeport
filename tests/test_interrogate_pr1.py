@@ -337,7 +337,7 @@ class AskPull(unittest.TestCase):
                 self.assertEqual(self.ask(a)[0], "no")
 
     def test_eof_is_no(self):
-        self.assertEqual(self.ask(EOFError())[0], "no")
+        self.assertEqual(self.ask(EOFError())[0], "eof")
 
     def test_ctrl_c_propagates(self):
         with self.assertRaises(KeyboardInterrupt):

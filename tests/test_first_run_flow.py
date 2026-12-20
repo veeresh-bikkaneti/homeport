@@ -227,6 +227,42 @@ class DeclinedDownloadReturnsToMenu(unittest.TestCase):
         self.assertEqual(caught.exception.code, scripted_input.RAN_OUT_EXIT)
         self.assertIn("answers file ran out at: >", "\n".join(lines))
 
+    def test_eof_at_pull_gate_prints_pull_command_and_does_not_repeat_menu(self):
+        lines = []
+        ports = _FakePickPorts(installed=["installed:7b"], pull_decisions=("eof",))
+        asks = []
+
+        def fake_ask(*_args, **_kwargs):
+            asks.append(1)
+            return "missing:14b"
+
+        result = pick.select_and_pull_model(
+            "http://127.0.0.1:11434",
+            interactive=True,
+            ports=ports,
+            out=lines.append,
+            ask=fake_ask,
+            stage=lambda *_a: None,
+        )
+        text = "\n".join(lines)
+        self.assertIsNone(result)
+        self.assertEqual(len(asks), 1)
+        self.assertIn("Nothing downloaded.", text)
+        self.assertIn("ollama pull missing:14b", text)
+
+    def test_ask_pull_returns_eof_on_eof_error(self):
+        lines = []
+        plan = {
+            "tag": "gpt-oss:20b", "quant": "Q4_K_M", "size_gb": 14.0, "size_source": "registry",
+            "license": "apache-2.0", "gated": False, "free_disk_gb": 200.0, "disk_total_gb": 1000.0,
+        }
+
+        def raise_eof(_prompt):
+            raise EOFError()
+
+        decision = pull_gate.ask_pull(plan, True, input_fn=raise_eof, out=lines.append)
+        self.assertEqual(decision, "eof")
+
 
 class LicenseLineWording(unittest.TestCase):
     def test_missing_license_says_not_listed_check_model_page(self):

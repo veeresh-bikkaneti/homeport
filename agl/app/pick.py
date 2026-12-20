@@ -389,26 +389,6 @@ def _plan_download(tag, hw, res, *, ports, out):
     return plan
 
 
-def _ask_pull_watching_eof(pull_gate, plan, interactive):
-    """Call pull_gate.ask_pull(plan, interactive) and note whether builtins.input hit EOF."""
-    import builtins
-    hit_eof = [False]
-    real_input = builtins.input
-
-    def watch(prompt=""):
-        try:
-            return real_input(prompt)
-        except EOFError:
-            hit_eof[0] = True
-            raise
-
-    builtins.input = watch
-    try:
-        return pull_gate.ask_pull(plan, interactive), hit_eof[0]
-    finally:
-        builtins.input = real_input
-
-
 def _pull_with_gate_status(tag, interactive, hw, res, *, ports, out):
     """The only way a model gets downloaded. Returns (pulled_tag_or_None, status)."""
     if flags.offline(os.environ):
@@ -428,7 +408,7 @@ def _pull_with_gate_status(tag, interactive, hw, res, *, ports, out):
         plan = _plan_download(tag, hw, res, ports=ports, out=out)
     if plan is None:
         return None, "no_plan"
-    decision, hit_eof = _ask_pull_watching_eof(ports.pull_gate, plan, interactive)
+    decision = ports.pull_gate.ask_pull(plan, interactive)
     if decision == "non_interactive":
         out(f"\n🛑 '{plan['tag']}' is not installed, and this run cannot ask you. Nothing was downloaded.")
         out(f"   To get it yourself: ollama pull {plan['tag']}\n")
@@ -446,10 +426,10 @@ def _pull_with_gate_status(tag, interactive, hw, res, *, ports, out):
         out(f"✅ Model '{plan['tag']}' successfully pulled!\n")
         ports.update_env_model(plan["tag"])  # so the next run's menu default and --yes start from this pick
         return plan["tag"], "yes"
-    if decision == "no":
+    if decision in ("no", "eof"):
         out("       Nothing downloaded.")
         out(f"       To get it yourself: ollama pull {plan['tag']}")
-        return None, "eof" if hit_eof else "no"
+        return None, decision
     return None, decision
 
 

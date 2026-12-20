@@ -522,7 +522,7 @@ n
 n
 ```
 
-That is the model (row 1), the coding app (`shell`), then `n` for any `Download it now? [y/N]`, context-window, or VS Code Chat question. Two things to know:
+That is the model (row 1), the coding app (`shell`), then `n` for any `Download it now? [y/N]`, context-window, or VS Code Chat question. Row 1 should be a model that shows `edits files`, because `/steps` needs one that can edit files. Two things to know:
 
 - **A `y` downloads, same as typing it.** `Download it now? [y/N]` with a `y` pulls the model, however big it is. In an unattended file, say `n`.
 - **Running out stops the run.** When the file has no line left for a question, the run prints `answers file ran out at: <the question>` and exits with code 3. A missing answer never means yes.

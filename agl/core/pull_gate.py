@@ -61,5 +61,5 @@ def ask_pull(plan, interactive, input_fn=None, out=None):
     try:
         answer = input_fn("  Download it now? [y/N] ")
     except EOFError:
-        return "no"
+        return "eof"
     return "yes" if answer.strip().lower() in ("y", "yes") else "no"

@@ -784,7 +784,7 @@ graph TB
         subgraph SDKLayer["Google Antigravity SDK Runtime Core"]
             Agent["Agent Runtime Loop<br/>(google.antigravity.Agent)"]
             Router["LocalOpenAI Router<br/>(LocalOpenAIConnectionStrategy)"]
-            Policy["Safety Policy<br/>(policy.allow_all())"]
+            Policy["Safety Policy<br/>(asks before shell commands)"]
             Harness["Workspace Harness<br/>(write_to_file, edit_file, read_file)"]
         end
 
@@ -860,9 +860,9 @@ sequenceDiagram
     Strategy-->>Agent: Dispatched tool invocation
     
     activate Agent
-    Agent->>Policy: Intercept tool call: verify permission for write_to_file
+    Agent->>Policy: Intercept tool call: check write_to_file
     activate Policy
-    Policy-->>Agent: policy.allow_all() APPROVED (workspace-scoped)
+    Policy-->>Agent: file write allowed in the workspace (shell commands ask you first)
     deactivate Policy
 
     Agent->>Harness: invoke write_to_file("index.html", content, Overwrite=True)
@@ -1023,7 +1023,7 @@ flowchart LR
 | Tier | Engine & Location | Purpose | Token Cost |
 | :--- | :--- | :--- | :--- |
 | **Tier 1: Deterministic Code Graph** | [`graphify`](.agents/rules/graphify.md) in `graphify-out/` | Deterministic AST code relationships, call hierarchies, and community clusters. | **0 tokens to build**; about 800 tokens to query (Graphify's own report cites a 31x to 128x reduction; we did not re-measure it). |
-| **Tier 2: High-Density LLMWiki** | `.wiki/*.md` (Karpathy-style) | Atomic, curated Markdown concept pages (`architecture.md`, `hardware-matrix.md`, `model-hierarchy.md`). | **~850 tokens** per topic page (a page is a small fraction of the repo's tokens). |
+| **Tier 2: High-Density LLMWiki** | `.wiki/*.md` (Karpathy-style) | Atomic, curated Markdown concept pages (`architecture.md`, `hardware-matrix.md`, `model-hierarchy.md`). | **About 230 to 700 tokens** per topic page (characters ÷ 4, see `.wiki/index.md`). |
 | **Tier 3: Embedded Hybrid Store** | [`memory.py`](memory.py) (`.memory/index.sqlite`) | SQLite FTS5 BM25 exact match + cosine semantic vector fusion with Reciprocal Rank Fusion (RRF). | **~1,200 tokens** per hybrid search (one manual benchmark on one laptop: median 8.10 ms against 1,877.4 ms for reading the whole repo, 5 alternating runs). |
 
 ### Memory engine CLI commands

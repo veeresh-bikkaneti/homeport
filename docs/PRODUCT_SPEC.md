@@ -20,7 +20,7 @@ Homeport pulls the official `google-antigravity` SDK off Google Cloud Gemini and
 1. One command setup. `run.bat`, `run.ps1`, `run.sh`, or `python run.py` creates a virtualenv, checks hardware, starts Ollama, picks a model, and opens an agent REPL. Plan on a few minutes plus the model download. The 14B model is roughly 9 GB.
 2. Zero-download scheduler. It scans the existing Ollama inventory first and skips multi-gigabyte downloads when a capable model is already on disk.
 3. Three-tier memory. Graphify AST graphs, LLMWiki topic pages in `.wiki/`, and an embedded SQLite FTS5 plus vector engine (`memory.py`). It needs no Docker or database server. See the measured numbers in section 4.
-4. Local tool execution. The agent creates files, edits code, and reads the workspace on local disk, scoped to the workspace folder (`policy.allow_all()`).
+4. Local tool execution. The agent creates files, edits code, and reads the workspace on local disk, scoped to the workspace folder. Shell commands ask first (`Run it? [y/N]`).
 
 ---
 
@@ -56,8 +56,8 @@ Homeport pulls the official `google-antigravity` SDK off Google Cloud Gemini and
   Embeddings come from Ollama (`nomic-embed-text`) when it is available, and from a pure-Python TF-IDF vectorizer otherwise.
 
 ### Module 4: tool execution and security policy
-- Tool calling schema: OpenAI function-calling format with capitalized arguments (`write_to_file`: `TargetFile`, `CodeContent`, `Overwrite=true`).
-- Policy: `policy.allow_all()` allows headless file operations inside `./workspace` and rejects path traversal outside it.
+- Tool calling schema: OpenAI function-calling format with capitalized arguments. `write_to_file` requires `TargetFile`, `Overwrite`, `CodeContent`, `Description`, `toolSummary` and `toolAction` (SDK 0.1.23, pinned in `agl/core/tool_prompts.py`).
+- Policy: `policy.confirm_run_command` (`agl/app/agent_policy.py`). File tools work inside `./workspace`, every shell command waits for `Run it? [y/N]`, and `AGL_AUTONOMOUS=1` switches to `policy.allow_all()` with a warning.
 
 ### Module 5: coding agent shell (`code_agent.py`)
 - Interactive REPL with streamed output and UTF-8 console handling on Windows. The prompt reads `CodeAgent [You] >`.

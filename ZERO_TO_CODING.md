@@ -66,7 +66,7 @@ Unlike web-based chat interfaces or API-metered plugins, this agent runs on your
                           │ Model emits function call: write_to_file(TargetFile, CodeContent)
                           ▼
    ┌──────────────────────────────────────────────┐
-   │ Security Policy Engine: policy.allow_all()   │
+   │ Safety policy: shell commands ask first      │
    └──────────────────────┬───────────────────────┘
                           │ Writes file directly to disk
                           ▼
@@ -228,7 +228,7 @@ python code_agent.py --workspace "C:\path\to\my-app"
  • Server Endpoint : http://127.0.0.1:11434/v1
  • Active Model    : qwen2.5:14b
  • Active Workspace: C:\path\to\homeport\workspace
- • Safety Policy   : policy.allow_all() (Autonomous Disk Access)
+ • Shell commands  : asks first, Run it? [y/N]
  • Memory Fabric   : AVAILABLE (/memory, /wiki)
 ============================================================================
  Type your coding request below (e.g., 'Create a calculator CLI in Python').
@@ -381,7 +381,7 @@ async def build_software():
         model="qwen2.5:14b",                          # Your local model
         base_url="http://127.0.0.1:11434/v1",         # Local Ollama endpoint
         workspaces=[workspace],                       # Allowed disk access
-        policies=[policy.allow_all()],                # Autonomous permission
+        policies=[policy.allow_all()],                # No questions: fine for a throwaway sample
     )
 
     # 3. Launch the agent lifecycle
@@ -403,8 +403,9 @@ if __name__ == "__main__":
     asyncio.run(build_software())
 ```
 
-### Safety policies: autonomous mode
-- Autonomous Mode (`policy.allow_all()`): The agent can inspect and create files without asking for confirmation each time. Good for quick prototyping and automated tasks. This is the policy every script in this repo uses.
+### Safety policies: ask first, or autonomous
+- Ask first (Homeport's default): the agent reads and writes files in the workspace freely, but every shell command shows the exact command and waits for `Run it? [y/N]`. Homeport's scripts build this with `policy.confirm_run_command` (`agl/app/agent_policy.py`).
+- Autonomous (`policy.allow_all()`): the agent runs every tool without asking. The sample above uses it to stay short. In Homeport you turn it on with `AGL_AUTONOMOUS=1`, and it prints a warning.
 
 ---
 
@@ -456,7 +457,7 @@ $env:ANTIGRAVITY_HARNESS_PATH="C:\path\to\custom\localharness.exe"
 - ⚠️ **Gemma 2 (`gemma2:27b`)**: Good for streaming text and reasoning, but Ollama does not currently enable tool schemas on Gemma 2. Use it for text generation via `test_local.py`.
 
 ### 2. File path formatting
-Use absolute paths, or relative paths inside the configured `workspaces` array. `policy.allow_all()` lets the agent write within declared workspaces.
+Use absolute paths, or relative paths inside the configured `workspaces` array. The agent writes files only inside the declared workspaces.
 
 ### 3. Windows Terminal character encoding
 If you see `'charmap' codec can't encode character`, make sure your Python scripts reconfigure stdout to UTF-8. `code_agent.py`, `run.py`, and `test_local.py` already do this:

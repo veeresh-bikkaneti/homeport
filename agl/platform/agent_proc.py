@@ -65,6 +65,14 @@ def node_version():
         return ""
 
 
+def npm_version():
+    try:
+        npm = which("npm") or "npm"
+        return subprocess.check_output([npm, "--version"], text=True, timeout=10).strip()
+    except Exception:
+        return ""
+
+
 def cmdline(argv, platform):
     return subprocess.list2cmdline(argv) if platform == "win32" else shlex.join(argv)
 

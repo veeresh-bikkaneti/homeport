@@ -4,6 +4,19 @@ All the notable changes to Homeport live here, newest first. The format follows 
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-20
+
+Final polish and live checks after 1.4.0 (PR #301 and this PR).
+
+### Fixed
+- On npm 12+, installing `opencode` (`opencode-ai`) through Homeport now passes `--allow-scripts=opencode-ai` (scoped to that package only) so its `postinstall.mjs` script replaces the 479-byte stub `opencode.exe` with the real Windows executable instead of failing with "This version of ...\\opencode.exe is not compatible with the version of Windows you're running." (#191).
+- A model already running at 8,192 tokens or more no longer reports that it "cannot fit an 8,192 window" (PR #301).
+- Deck command input handles EOF cleanly and `serve.py` / HTTP helpers report clearer errors (PR #301).
+
+### Changed
+- `docs/FIRST_RUN_WINDOWS.md` adds the Windows Sandbox clean-PC beginner checklist and notes that scripted `--answers` files stand in for a person typing (#293).
+- Site version labels updated to 1.4.1.
+
 ## [1.4.0] - 2026-12-20
 
 Release QA round 7 passed on main 3b86574 (Dec 20): the README sample three times, the fit words, the injection canary, the declined download, a clean uninstall, and a network log that saw no outside connection with offline on. A full audit of 63 product claims ran on the same code the same day; PRs 294 and 296 to 300 fixed 14 of its 16 gaps, each with its own tests and live check. Still open for 1.4.1: a re-shot setup film with captions (#287) and a timed run from a clean Windows PC (#293).

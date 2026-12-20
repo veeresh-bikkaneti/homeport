@@ -7,7 +7,7 @@ import urllib.error
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import ollama_models as om  # noqa: E402
+from agl.platform import ollama as om  # noqa: E402
 
 BASE = "http://localhost:11434"
 
@@ -128,7 +128,7 @@ class InstalledDetails(unittest.TestCase):
 
 class Delegation(unittest.TestCase):
     def test_get_json_is_the_platform_get_json_with_the_same_arguments(self):
-        with mock.patch.object(om.ollama_platform, "get_json", return_value={"models": []}) as got:
+        with mock.patch.object(om, "_get_json", return_value={"models": []}) as got:
             out = om._get_json("opener", "http://h/api/tags", 3, data={"model": "m"})
         self.assertEqual(out, {"models": []})
         got.assert_called_once_with("opener", "http://h/api/tags", 3, data={"model": "m"})

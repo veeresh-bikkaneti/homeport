@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import hf_search  # noqa: E402
+from agl.platform import hub as hf_search  # noqa: E402
 
 URL = "https://huggingface.co/api/models?x=1"
 T0 = 1_800_000_000.0
@@ -246,7 +246,7 @@ class BlankToken(Base):
 
 class Delegation(unittest.TestCase):
     def test_fetch_json_hands_every_argument_to_the_hub_helper(self):
-        with mock.patch.object(hf_search.hub, "fetch_json", return_value=([1], "net")) as got:
+        with mock.patch.object(hf_search, "fetch_json", return_value=([1], "net")) as got:
             out = hf_search.fetch_json(URL, cache_dir="cache", now=None, opener=None, sleep=None, token="t", ttl=5, accept=None)
         self.assertEqual(out, ([1], "net"))
         got.assert_called_once_with(URL, cache_dir="cache", now=None, opener=None, sleep=None, token="t", ttl=5, accept=None)

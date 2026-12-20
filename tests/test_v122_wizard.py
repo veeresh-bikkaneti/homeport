@@ -5,14 +5,14 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import model_wizard  # noqa: E402
-import ranking  # noqa: E402
+from agl.core import menu as core_menu, ranking  # noqa: E402
+from agl.ui import model_menu  # noqa: E402
 
 UPGRADE = {"tag": "qwen3-coder:30b", "gb": 18.0, "label": "catalog", "fit": "split"}
 
 
 def menu(upgrade=None):
-    return model_wizard.build_menu({"qwen2.5:14b"}, 16.0, 64.0, upgrade=upgrade)
+    return core_menu.build_menu({"qwen2.5:14b"}, 16.0, 64.0, upgrade=upgrade)
 
 
 def ask(rows, answers, default="qwen2.5:14b"):
@@ -23,7 +23,7 @@ def ask(rows, answers, default="qwen2.5:14b"):
         return next(feed)
 
     known = {r["tag"] for r in rows}
-    got = model_wizard.choose(rows, default, input_fn=fake_input, out=lines.append,
+    got = model_menu.choose(rows, default, input_fn=fake_input, out=lines.append,
                               validate_fn=lambda t: None if t in known else f"       '{t}' is not a model I can find.")
     return got, prompts, "\n".join(str(x) for x in lines)
 

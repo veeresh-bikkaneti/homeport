@@ -7,7 +7,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import ledger  # noqa: E402
+from agl.core import ledger  # noqa: E402
+from agl.platform import state  # noqa: E402
 
 T0 = 1_800_000_000.0  # a fixed clock: 2027-01-15
 
@@ -19,14 +20,14 @@ class Ledger(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
 
     def add(self, ref, verdict, reason="r", now=T0, **kw):
-        return ledger.append(ref, verdict, reason, home=self.home, env={}, now=now, host="box", **kw)
+        return state.append(ref, verdict, reason, home=self.home, env={}, now=now, host="box", **kw)
 
     def entries(self):
-        return ledger.read(home=self.home, env={})
+        return state.read(home=self.home, env={})
 
     def test_one_compact_line_per_entry_with_the_spec_fields(self):
         self.assertEqual(self.add("qwen3:8b", "fail", "no tool call", evidence_key="e1"), (True, ""))
-        raw = ledger.ledger_path(self.home, {}).read_text(encoding="utf-8")
+        raw = state.ledger_path(self.home, {}).read_text(encoding="utf-8")
         self.assertEqual(raw.count("\n"), 1)
         self.assertNotIn(", ", raw)  # compact separators
         item = json.loads(raw)
@@ -45,9 +46,9 @@ class Ledger(unittest.TestCase):
 
     def test_appending_never_rewrites_earlier_lines(self):
         self.add("a:1", "fail", "first")
-        before = ledger.ledger_path(self.home, {}).read_text(encoding="utf-8")
+        before = state.ledger_path(self.home, {}).read_text(encoding="utf-8")
         self.add("a:1", "pass", "second")
-        after = ledger.ledger_path(self.home, {}).read_text(encoding="utf-8")
+        after = state.ledger_path(self.home, {}).read_text(encoding="utf-8")
         self.assertTrue(after.startswith(before))
         self.assertEqual(len(self.entries()), 2)
 
@@ -70,7 +71,7 @@ class Ledger(unittest.TestCase):
 
     def test_corrupt_and_odd_lines_are_skipped_not_fatal(self):
         self.add("a:1", "fail")
-        path = ledger.ledger_path(self.home, {})
+        path = state.ledger_path(self.home, {})
         with open(path, "a", encoding="utf-8") as f:
             f.write("not json at all\n[1,2]\n{\"verdict\":\"maybe\",\"modelRef\":\"a:1\"}\n{\"verdict\":\"pass\"}\n\n")
         self.add("b:2", "pass")
@@ -79,12 +80,12 @@ class Ledger(unittest.TestCase):
 
     def test_an_absurdly_nested_line_is_skipped_not_fatal(self):
         self.add("a:1", "fail")
-        with open(ledger.ledger_path(self.home, {}), "a", encoding="utf-8") as f:
+        with open(state.ledger_path(self.home, {}), "a", encoding="utf-8") as f:
             f.write("[" * 100000)
         self.assertEqual([e["modelRef"] for e in self.entries()], ["a:1"])
 
     def test_a_byte_order_mark_does_not_hide_the_first_entry(self):
-        path = ledger.ledger_path(self.home, {})
+        path = state.ledger_path(self.home, {})
         path.parent.mkdir(parents=True)
         path.write_bytes(b"\xef\xbb\xbf" + b'{"modelRef":"a:1","verdict":"fail"}\n')
         self.assertEqual(ledger.status("a:1", self.entries()), "fail")
@@ -103,17 +104,17 @@ class Ledger(unittest.TestCase):
         ok, message = self.add("a:1", "maybe")
         self.assertFalse(ok)
         self.assertIn("pass or fail", message)
-        self.assertFalse(ledger.ledger_path(self.home, {}).exists())
+        self.assertFalse(state.ledger_path(self.home, {}).exists())
 
     def test_a_write_that_fails_warns_once_and_does_not_raise(self):
         with tempfile.NamedTemporaryFile() as blocker:  # a file where the folder should be
-            ok, message = ledger.append("a:1", "fail", "r", home=blocker.name, env={}, now=T0, host="box")
+            ok, message = state.append("a:1", "fail", "r", home=blocker.name, env={}, now=T0, host="box")
         self.assertFalse(ok)
         self.assertEqual(message.count("\n"), 0)
         self.assertIn("carrying on", message)
 
     def test_the_env_override_moves_the_file(self):
-        ok, _ = ledger.append("a:1", "pass", "r", env={"ANTIGRAVITY_LOCAL_HOME": str(Path(self.home) / "elsewhere")}, now=T0, host="b")
+        ok, _ = state.append("a:1", "pass", "r", env={"ANTIGRAVITY_LOCAL_HOME": str(Path(self.home) / "elsewhere")}, now=T0, host="b")
         self.assertTrue(ok)
         self.assertTrue((Path(self.home) / "elsewhere" / "ledger.jsonl").exists())
 

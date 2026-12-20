@@ -49,7 +49,7 @@ class NeverDownloads(unittest.TestCase):
                 mock.patch("agl.platform.hardware.get_hardware_profile", return_value=HW),
                 mock.patch("agl.platform.hardware.free_resources", return_value=free_of(HW)),
                 mock.patch("agl.platform.ollama.installed_details", return_value={}),
-                mock.patch("ledger.read", return_value=[]),
+                mock.patch("agl.platform.state.read", return_value=[]),
                 mock.patch("agl.app.pick.get_media_rows", return_value=[]),
                 mock.patch("agl.platform.ollama.installed_models", return_value=set(installed)),
                 mock.patch.object(process.subprocess, "check_call", side_effect=lambda c: pulls.append(c)),
@@ -91,7 +91,7 @@ class NeverDownloads(unittest.TestCase):
         self.assertEqual(pulls, [])
 
     def test_a_terminal_answer_of_n_downloads_nothing_and_returns_to_menu(self):
-        with mock.patch("model_wizard.tag_exists", return_value=True), \
+        with mock.patch("agl.platform.registry.tag_exists", return_value=True), \
                 mock.patch("builtins.input", side_effect=["devstral-small-2:24b", "n", "qwen2.5:14b", "shell"]):
             code, text, pulls, _ = self.main_with([], _Tty(), installed={"qwen2.5:14b"}, tty_out=True)
         self.assertEqual((code, pulls), (None, []))

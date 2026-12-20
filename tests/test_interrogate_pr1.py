@@ -18,10 +18,10 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
-import hardware  # noqa: E402
-import model_wizard  # noqa: E402
-import pull_gate  # noqa: E402
-import quant_pick  # noqa: E402
+from agl.core import menu as model_wizard  # noqa: E402
+from agl.core import pull_gate  # noqa: E402
+from agl.core import quant_pick  # noqa: E402
+from agl.platform import hardware  # noqa: E402
 import run  # noqa: E402
 import test_pull_flow  # noqa: E402
 import test_run  # noqa: E402
@@ -230,7 +230,7 @@ def _resp(body, link=""):
 class HfApi(unittest.TestCase):
     def setUp(self):
         # hf_tree_files on a network error sets model_wizard._STATE["offline"]; give each test its own dict.
-        patcher = mock.patch.object(model_wizard, "_STATE", {"offline": False})
+        patcher = mock.patch.object(hub, "_STATE", {"offline": False})
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -245,7 +245,7 @@ class HfApi(unittest.TestCase):
                 raise nxt
             return nxt
         with mock.patch.object(hub._HF_OPENER, "open", fake):
-            return model_wizard.hf_tree_files("u", "m"), seen
+            return hub.hf_tree_files("u", "m"), seen
 
     def info(self, response):
         def fake(url, timeout=None):
@@ -253,7 +253,7 @@ class HfApi(unittest.TestCase):
                 raise response
             return response
         with mock.patch.object(hub._HF_OPENER, "open", fake):
-            return model_wizard.hf_repo_info("u", "m")
+            return hub.hf_repo_info("u", "m")
 
     ROW = {"type": "file", "path": "m-Q4_K_M-00001-of-00002.gguf", "size": 1000}
 
@@ -491,7 +491,7 @@ class GateInRun(unittest.TestCase):
 
     def test_gated_repo_non_interactive_downloads_nothing(self):
         info = {"status": "ok", "gated": True, "license": "llama3"}
-        with mock.patch.object(model_wizard, "hf_repo_info", return_value=info), \
+        with mock.patch.object(hub, "hf_repo_info", return_value=info), \
                 mock.patch.object(process.subprocess, "check_call", side_effect=AssertionError("must not pull")), \
                 mock.patch("builtins.input", side_effect=AssertionError("must not ask")), \
                 contextlib.redirect_stdout(io.StringIO()):
@@ -500,7 +500,7 @@ class GateInRun(unittest.TestCase):
     def test_gated_repo_beats_a_full_disk_message_and_never_asks(self):
         info = {"status": "ok", "gated": "manual", "license": None}
         full = test_run.free_of(HW16, disk_free=1.0, disk_total=1000.0)
-        with mock.patch.object(model_wizard, "hf_repo_info", return_value=info), \
+        with mock.patch.object(hub, "hf_repo_info", return_value=info), \
                 mock.patch.object(process.subprocess, "check_call", side_effect=AssertionError("must not pull")), \
                 mock.patch("builtins.input", side_effect=AssertionError("must not ask")), \
                 contextlib.redirect_stdout(io.StringIO()):

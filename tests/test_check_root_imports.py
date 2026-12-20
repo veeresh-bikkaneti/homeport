@@ -39,6 +39,13 @@ class CheckRootImports(unittest.TestCase):
             self.assertEqual(check_root_imports.check_shell_caps(root),
                              ["serve.py:121: root shell is 121 lines, cap 120"])
 
+    def test_an_unlisted_root_py_file_fails(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = fake_tree(folder, "")
+            (root / "run.py").write_text("", encoding="utf-8")
+            self.assertEqual(check_root_imports.check_root_files(root),
+                             ["ledger.py:1: root .py file outside the Layer contract shell list"])
+
 
 if __name__ == "__main__":
     unittest.main()

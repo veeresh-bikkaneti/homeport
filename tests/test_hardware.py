@@ -7,7 +7,7 @@ from collections import namedtuple
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-import hardware  # noqa: E402
+from agl.platform import hardware  # noqa: E402
 from agl.platform import hardware as platform_hardware  # noqa: E402
 platform_hw = platform_hardware
 hardware.shutil = platform_hardware.shutil

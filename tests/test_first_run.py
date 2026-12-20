@@ -278,7 +278,7 @@ class FileLogging(unittest.TestCase):
     def test_root_handlers_are_restored_and_traces_reach_the_file(self):
         import logging
 
-        import runlog
+        from agl.platform import runlog
 
         root = logging.getLogger()
         before = root.handlers[:]
@@ -298,7 +298,7 @@ class FileLogging(unittest.TestCase):
     def test_an_unwritable_log_dir_stays_silent(self):
         import logging
 
-        import runlog
+        from agl.platform import runlog
 
         root = logging.getLogger()
         before = root.handlers[:]
@@ -318,7 +318,7 @@ class FileLogging(unittest.TestCase):
     def test_an_unwritable_log_dir_adds_a_silent_fallback(self):
         import logging
 
-        import runlog
+        from agl.platform import runlog
 
         root = logging.getLogger()
         before = root.handlers[:]

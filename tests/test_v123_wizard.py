@@ -5,14 +5,15 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import model_wizard  # noqa: E402
+from agl.core import menu  # noqa: E402
+from agl.ui import model_menu  # noqa: E402
 
-MENU = model_wizard.build_menu({"qwen2.5:14b"}, 16.0, 64.0)
+MENU = menu.build_menu({"qwen2.5:14b"}, 16.0, 64.0)
 
 
 def ask(answers, default="qwen2.5:14b", label=None):
     feed, lines, result = iter(answers), [], {}
-    got = model_wizard.choose(MENU, default, input_fn=lambda p="": next(feed), out=lines.append,
+    got = model_menu.choose(MENU, default, input_fn=lambda p="": next(feed), out=lines.append,
                               validate_fn=lambda t: "       nope" if t in ("hello", "x1", "zz") else None,
                               default_label=label, result=result)
     return got, "\n".join(str(x) for x in lines), result.get("how")
@@ -44,7 +45,7 @@ class HowItEnded(unittest.TestCase):
 
 class CodingAppsBlock(unittest.TestCase):
     def test_every_app_row_carries_the_real_model_and_url(self):
-        import coding_apps
+        from agl.ui import coding_apps
         text = "\n".join(coding_apps.lines("qwen2.5:14b", "http://localhost:11434/v1"))
         for app in ("VS Code", "Continue", "Terminal", "Antigravity", "Gemini CLI", "Your code"):
             self.assertIn(app, text)
@@ -53,7 +54,7 @@ class CodingAppsBlock(unittest.TestCase):
         self.assertIn("docs/coding-apps.md", text)
 
     def test_an_openai_server_drops_the_ollama_only_rows(self):
-        import coding_apps
+        from agl.ui import coding_apps
         text = "\n".join(coding_apps.lines("m", "http://box:1234/v1", backend="openai"))
         self.assertNotIn("Ollama.ollama", text)
         self.assertNotIn("provider ollama", text)

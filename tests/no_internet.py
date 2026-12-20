@@ -88,7 +88,7 @@ def fake_catalog(case):
     no sizes, and the Hugging Face API answers "unknown" with no files, which is what an offline run always got.
     Tests that need a specific answer patch the model_wizard or pick function above these, so theirs still wins."""
     from unittest import mock
-    case.enterContext(mock.patch("download_size._get_json", return_value=None))
+    case.enterContext(mock.patch("agl.platform.download_size._get_json", return_value=None))
     case.enterContext(mock.patch("agl.platform.hub._hf_api_model", return_value=("unknown", None)))
     case.enterContext(mock.patch("agl.platform.hub.hf_tree_files", return_value=[]))
 

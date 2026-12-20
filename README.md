@@ -1080,13 +1080,13 @@ Inside the interactive shell:
 
 ## 1-command Docker clean-room test drive
 
-> Looking to *run* the app in Docker? That is [Serve It](#serve-it-search-ui--api-on-a-free-port-local-or-docker) above. This section covers the older contributor test script (`docker-test-drive.sh`). CI now uses `python tests/e2e.py docker`.
+> Looking to *run* the app in Docker? That is [Serve It](#serve-it-search-ui--api-on-a-free-port-local-or-docker) above. This section covers the older contributor test script (`scripts/docker-test-drive.sh`). CI now uses `python tests/e2e.py docker`.
 
-Want to try everything in a clean, disposable Linux container without touching your host Python? [`docker-test-drive.sh`](docker-test-drive.sh) does that in standard Docker Desktop. The script prints what it sees but does not assert, and CI does not run it. CI runs `python tests/e2e.py docker` instead.
+Want to try everything in a clean, disposable Linux container without touching your host Python? [`scripts/docker-test-drive.sh`](scripts/docker-test-drive.sh) does that in standard Docker Desktop. The script prints what it sees but does not assert, and CI does not run it. CI runs `python tests/e2e.py docker` instead.
 
 ```bash
 docker run --rm --add-host=host.docker.internal:host-gateway \
-  -v "$(pwd):/app" -w /app python:3.11-slim bash docker-test-drive.sh
+  -v "$(pwd):/app" -w /app python:3.11-slim bash scripts/docker-test-drive.sh
 ```
 
 *(CMD: use `%cd%` instead of `$(pwd)`. PowerShell: use `${PWD}`. Git Bash on Windows: put `MSYS_NO_PATHCONV=1` in front of `docker run`, or Git Bash rewrites `/app` into a Windows path. macOS and Linux: as written. Easiest of all, run `python tests/e2e.py docker`.)*

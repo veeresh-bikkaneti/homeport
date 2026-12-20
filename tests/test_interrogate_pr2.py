@@ -15,15 +15,17 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
-import capabilities  # noqa: E402
-import hf_search  # noqa: E402
-import ledger  # noqa: E402
-import model_wizard  # noqa: E402
-import ollama_library  # noqa: E402
-import ollama_models  # noqa: E402
+from agl.core import capabilities  # noqa: E402
+from agl.platform import hub as hf_search  # noqa: E402
+from agl.core import ledger  # noqa: E402
+from agl.core import menu as core_menu  # noqa: E402
+from agl.core import ollama_library  # noqa: E402
+from agl.platform import ollama as ollama_models  # noqa: E402
 import probe  # noqa: E402
-import ranking  # noqa: E402
+from agl.core import ranking  # noqa: E402
 import run  # noqa: E402
+from agl.platform import state  # noqa: E402
+from agl.ui import model_menu  # noqa: E402
 import test_hf_search  # noqa: E402  (module imports only, so their tests are not collected here)
 import test_pick_badges  # noqa: E402
 import test_probe  # noqa: E402
@@ -220,14 +222,14 @@ class HfSearch(Tmp):
 # ---------------------------------------------------------------- ledger
 class Ledger(Tmp):
     def entries(self):
-        return ledger.read(home=self.home, env={})
+        return state.read(home=self.home, env={})
 
     def add(self, ref, verdict="fail", reason="r", **kw):
-        return ledger.append(ref, verdict, reason, home=self.home, env={}, **kw)
+        return state.append(ref, verdict, reason, home=self.home, env={}, **kw)
 
     def test_missing_corrupt_empty_and_directory_ledgers_read_as_empty(self):
         self.assertEqual(self.entries(), [])
-        path = ledger.ledger_path(self.home, {})
+        path = state.ledger_path(self.home, {})
         path.parent.mkdir(parents=True, exist_ok=True)
         for blob in (b"", b"\x00\x00\x00", b"{not json", b"[]\n[1]\nnull\n42\n\"s\"\n", b"\xff\xfe\xfa"):
             path.write_bytes(blob)
@@ -238,14 +240,14 @@ class Ledger(Tmp):
 
     def test_one_bad_byte_does_not_wipe_the_good_entries(self):
         self.add("good:1", "fail")
-        with open(ledger.ledger_path(self.home, {}), "ab") as f:
+        with open(state.ledger_path(self.home, {}), "ab") as f:
             f.write(b"\xff\xfe junk line\n")
         self.add("other:1", "pass")
         self.assertEqual([e["modelRef"] for e in self.entries()], ["good:1", "other:1"])
 
     def test_a_truncated_last_line_without_a_newline_does_not_swallow_the_next_entry(self):
         self.add("a:1", "pass")
-        with open(ledger.ledger_path(self.home, {}), "ab") as f:
+        with open(state.ledger_path(self.home, {}), "ab") as f:
             f.write(b'{"modelRef":"half')  # crash mid-write, no newline
         self.add("b:1", "fail")
         self.assertIn("b:1", [e["modelRef"] for e in self.entries()])
@@ -266,7 +268,7 @@ class Ledger(Tmp):
     def test_append_to_an_unwritable_home_warns_and_never_raises(self):
         blocker = self.home / "blocker"
         blocker.write_text("i am a file")
-        ok, msg = ledger.append("a:1", "fail", "r", home=blocker / "sub", env={})
+        ok, msg = state.append("a:1", "fail", "r", home=blocker / "sub", env={})
         self.assertFalse(ok)
         self.assertIn("carrying on", msg)
 
@@ -286,7 +288,7 @@ class Ledger(Tmp):
         self.assertEqual(ledger.status("m:1", self.entries()), "fail")
 
     def test_ten_thousand_lines_read_fast_and_the_latest_wins(self):
-        path = ledger.ledger_path(self.home, {})
+        path = state.ledger_path(self.home, {})
         path.parent.mkdir(parents=True, exist_ok=True)
         lines = [json.dumps({"modelRef": f"m{i % 50}:1", "verdict": "fail", "timestampUtc": "2026-01-01T00:00:00Z"}) for i in range(10000)]
         lines.append(json.dumps({"modelRef": "m3:1", "verdict": "pass", "timestampUtc": "2026-01-02T00:00:00Z"}))
@@ -297,7 +299,7 @@ class Ledger(Tmp):
         self.assertEqual(ledger.status("m4:1", e), "fail")
 
     def test_odd_verdicts_and_refs_are_skipped_not_crashed_on(self):
-        path = ledger.ledger_path(self.home, {})
+        path = state.ledger_path(self.home, {})
         path.parent.mkdir(parents=True, exist_ok=True)
         rows = [{"modelRef": ["a"], "verdict": "pass"}, {"modelRef": "a:1", "verdict": ["pass"]},
                 {"modelRef": "a:1", "verdict": {"x": 1}}, {"modelRef": None, "verdict": "fail"}, {"verdict": "fail"},
@@ -316,16 +318,16 @@ class Ledger(Tmp):
                     self.fail(f"fresh_pass raised {type(exc).__name__}: {exc}")
 
     def test_fresh_pass_edges_exactly_ttl_and_from_the_future(self):
-        e = [{"modelRef": "m:1", "verdict": "pass", "timestampUtc": ledger._stamp(T0)}]
+        e = [{"modelRef": "m:1", "verdict": "pass", "timestampUtc": state._stamp(T0)}]
         self.assertTrue(ledger.fresh_pass("m:1", e, now=T0 + ledger.PASS_TTL_SECONDS))
         self.assertFalse(ledger.fresh_pass("m:1", e, now=T0 + ledger.PASS_TTL_SECONDS + 1))
         self.assertFalse(ledger.fresh_pass("m:1", e, now=T0 - 1))  # clock skew: not trusted
 
     def test_a_reason_is_capped_and_a_newline_stays_inside_its_line(self):
         self.add("m:1", "fail", reason="line1\nline2\r\n" + "x" * 5000)
-        text = ledger.ledger_path(self.home, {}).read_text(encoding="utf-8")
+        text = state.ledger_path(self.home, {}).read_text(encoding="utf-8")
         self.assertEqual(len(text.splitlines()), 1)
-        self.assertLessEqual(len(self.entries()[0]["reason"]), ledger.REASON_CAP)
+        self.assertLessEqual(len(self.entries()[0]["reason"]), state.REASON_CAP)
 
 
 # ---------------------------------------------------------------- capabilities and ranking
@@ -443,7 +445,7 @@ class Library(unittest.TestCase):
     @real_tool
     def test_an_unclosed_li_flood_does_not_take_quadratic_time(self):
         import subprocess
-        code = "import ollama_library as l; l.parse_library('<li>' * 100000)"
+        code = "from agl.core import ollama_library as l; l.parse_library('<li>' * 100000)"
         try:
             subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, %r); %s" % (str(ROOT), code)],
                            timeout=15, check=True, stdin=subprocess.DEVNULL, capture_output=True)
@@ -457,8 +459,8 @@ class Library(unittest.TestCase):
 
     def test_scan_reads_at_most_the_cap(self):
         net = Net(b"<html></html>")
-        ollama_library.scan(opener=net)
-        self.assertEqual(net.replies[0].read_sizes, [ollama_library.MAX_BYTES])
+        ollama_models.scan(opener=net)
+        self.assertEqual(net.replies[0].read_sizes, [ollama_models.MAX_BYTES])
 
 
 # ---------------------------------------------------------------- probe
@@ -653,81 +655,81 @@ class Menu(unittest.TestCase):
         media = [{"tag": "x/m", "badges": ("image", 5, None), "note": "n", "hint": "h"}]
         library = [{"tag": "lib", "badges": (1, ["x"]), "note": "n"}]
         try:
-            menu = model_wizard.build_menu(["a:1"], 16, 128, badges={"a:1": (None, 3)}, library=library, media=media)
-            model_wizard.render(menu, "a:1")
+            menu = core_menu.build_menu(["a:1"], 16, 128, badges={"a:1": (None, 3)}, library=library, media=media)
+            model_menu.render(menu, "a:1")
         except Exception as exc:  # noqa: BLE001
             self.fail(f"{type(exc).__name__}: {exc}")
 
     def test_a_badges_string_is_not_split_into_letters(self):
-        menu = model_wizard.build_menu([], 16, 128, media=[{"tag": "x/m", "badges": "image", "note": "n", "hint": "h"}])
-        text = "\n".join(model_wizard.render(menu, None))
+        menu = core_menu.build_menu([], 16, 128, media=[{"tag": "x/m", "badges": "image", "note": "n", "hint": "h"}])
+        text = "\n".join(model_menu.render(menu, None))
         self.assertNotIn("i, m, a, g, e", text)
 
     def test_five_hundred_media_rows_render_and_the_default_stays_a_chat_model(self):
         media = [{"tag": f"x/img{i}", "badges": ("image",), "note": "n", "hint": f"hint{i}"} for i in range(500)]
-        menu = model_wizard.build_menu(["a:1"], 16, 128, media=media)
+        menu = core_menu.build_menu(["a:1"], 16, 128, media=media)
         out = []
         # The media rows sit behind the "i" section, numbered 1..500 there, so a pick of 300 shows hint299;
         # Enter leaves the section, and a second Enter keeps the default chat model.
-        got = model_wizard.choose(menu, None, input_fn=_feed(["i", "300", "", ""]), out=out.append)
+        got = model_menu.choose(menu, None, input_fn=_feed(["i", "300", "", ""]), out=out.append)
         self.assertEqual(got, "a:1")
         self.assertIn("hint299", "\n".join(out))
 
     def test_a_media_row_with_an_empty_or_none_hint_still_explains_itself(self):
         for hint in ("", None):
             media = [{"tag": "x/m", "badges": ("image",), "note": "n", "hint": hint}]
-            menu = model_wizard.build_menu(["a:1"], 16, 128, media=media)
+            menu = core_menu.build_menu(["a:1"], 16, 128, media=media)
             n = "i"
             out = []
-            got = model_wizard.choose(menu, "a:1", input_fn=_feed([n, "1", "", ""]), out=out.append)
+            got = model_menu.choose(menu, "a:1", input_fn=_feed([n, "1", "", ""]), out=out.append)
             self.assertEqual(got, "a:1")
             self.assertTrue(any("Media models are not used" in l for l in out), (hint, out))
 
     def test_a_whitespace_hint_prints_something_readable(self):
         media = [{"tag": "x/m", "badges": ("image",), "note": "n", "hint": "   "}]
-        menu = model_wizard.build_menu(["a:1"], 16, 128, media=media)
+        menu = core_menu.build_menu(["a:1"], 16, 128, media=media)
         n = "i"
         out = []
-        model_wizard.choose(menu, "a:1", input_fn=_feed([n, "1", "", ""]), out=out.append)
+        model_menu.choose(menu, "a:1", input_fn=_feed([n, "1", "", ""]), out=out.append)
         self.assertTrue(any("Media models are not used" in l for l in out), "an all-blank line was printed as the explanation")
 
     def test_a_media_tag_that_is_also_installed_is_not_listed_twice(self):
         media = [{"tag": "x/img", "badges": ("image",), "note": "n", "hint": "h"}]
-        menu = model_wizard.build_menu(["x/img:latest"], 16, 128, media=media)
-        tags = [model_wizard._norm(m["tag"]) for m in menu if not m.get("hf")]
+        menu = core_menu.build_menu(["x/img:latest"], 16, 128, media=media)
+        tags = [core_menu._norm(m["tag"]) for m in menu if not m.get("hf")]
         self.assertEqual(len(tags), len(set(tags)), "the same media model is listed twice: once pickable, once as media")
 
     def test_unicode_digits_like_superscript_two_do_not_crash_choose(self):
-        menu = model_wizard.build_menu(["a:1"], 16, 128)
+        menu = core_menu.build_menu(["a:1"], 16, 128)
         for raw in ("\u00b2", "\u2460", "\u0663", "\u00bd"):
             with self.subTest(raw=raw):
                 try:
-                    model_wizard.choose(menu, "a:1", input_fn=_feed([raw, ""]), out=lambda *_: None)
+                    model_menu.choose(menu, "a:1", input_fn=_feed([raw, ""]), out=lambda *_: None)
                 except ValueError as exc:
                     self.fail(f"choose raised ValueError for {raw!r}: {exc}")
 
     def test_unicode_digits_do_not_crash_the_search_pick(self):
         for raw in ("\u00b2", "\u2460"):
             try:
-                model_wizard._search_pick([{"repo": "o/r", "badges": ()}], _feed([raw]), lambda *_: None)
+                model_menu._search_pick([{"repo": "o/r", "badges": ()}], _feed([raw]), lambda *_: None)
             except ValueError as exc:
                 self.fail(f"_search_pick raised ValueError for {raw!r}: {exc}")
 
     def test_a_search_pick_only_ever_returns_a_well_formed_tag(self):
         for repo in ("o/r r", "o/r;rm -rf ~", "/abs/x", "../../x", "o/r\nfoo", "o/\u00e9", "o/r:q4 --flag", "a b/c", "$(x)/y", "o/r&x"):
             with self.subTest(repo=repo):
-                got = model_wizard._search_pick([{"repo": repo, "badges": ()}], _feed(["1"]), lambda *_: None)
-                self.assertTrue(got is None or (model_wizard.TAG_RE.match(got) and ".." not in got), got)
+                got = model_menu._search_pick([{"repo": repo, "badges": ()}], _feed(["1"]), lambda *_: None)
+                self.assertTrue(got is None or (model_menu.TAG_RE.match(got) and ".." not in got), got)
 
     def test_a_typed_search_of_y_or_n_never_becomes_a_tag(self):
         for q in ("y", "N", "yes"):
-            got = model_wizard._ask_hf_tag(_feed([q, q, q]), lambda *_: None, "fallback:1",
+            got = model_menu._ask_hf_tag(_feed([q, q, q]), lambda *_: None, "fallback:1",
                                            search_fn=lambda w: [{"repo": "o/r", "badges": ()}])
             self.assertEqual(got, "fallback:1")
 
     def test_a_huge_typed_search_goes_to_the_search_function_intact(self):
         seen = []
-        got = model_wizard._ask_hf_tag(_feed(["x" * 5000, ""]), lambda *_: None, "fb:1",
+        got = model_menu._ask_hf_tag(_feed(["x" * 5000, ""]), lambda *_: None, "fb:1",
                                        search_fn=lambda w: seen.append(w) or [])
         self.assertEqual(seen, ["x" * 5000])
         self.assertEqual(got, "fb:1")
@@ -816,13 +818,13 @@ class RunGlue(test_pick_badges.PickBase):
 
     def test_the_library_rows_are_capped(self):
         rows = [{"name": f"m{i}", "badges": ("tools",), "sizes": ("7b",), "note": "x"} for i in range(500)]
-        with mock.patch.object(ollama_library, "scan", return_value=rows):
+        with mock.patch.object(ollama_models, "scan", return_value=rows):
             self.assertLessEqual(len(pick.get_library_rows(True, ports=run.build_ports(), out=banner.out)), 25)
 
     def test_an_unreadable_library_page_warns_once_and_gives_no_rows(self):
         pick_menu._WARNED.clear()
         out = io.StringIO()
-        with mock.patch.object(ollama_library, "scan", return_value=[]), contextlib.redirect_stdout(out):
+        with mock.patch.object(ollama_models, "scan", return_value=[]), contextlib.redirect_stdout(out):
             self.assertEqual(pick.get_library_rows(True, ports=run.build_ports(), out=banner.out), [])
             pick.get_library_rows(True, ports=run.build_ports(), out=banner.out)
         self.assertEqual(out.getvalue().count("Could not read the Ollama library page"), 1)

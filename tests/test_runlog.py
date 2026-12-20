@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-import runlog  # noqa: E402
+from agl.platform import runlog  # noqa: E402
 
 
 class _Tty(io.StringIO):

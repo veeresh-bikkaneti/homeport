@@ -6,9 +6,9 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import capabilities as cap  # noqa: E402
-import model_wizard  # noqa: E402
-import userdata  # noqa: E402
+from agl.core import capabilities as cap  # noqa: E402
+from agl.core import menu as model_wizard  # noqa: E402
+from agl.platform import userdata  # noqa: E402
 
 
 class OllamaBadges(unittest.TestCase):

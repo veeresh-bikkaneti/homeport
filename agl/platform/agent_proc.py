@@ -6,10 +6,12 @@ registry_env so a patched sys.modules['winreg'] is picked up, and the platform s
 argument read from the caller's own `sys` at call time.
 """
 
+import json
 import os
 import shlex
 import shutil
 import subprocess
+import threading
 from pathlib import Path
 
 from agl.core import flags, handoff as core_handoff
@@ -155,6 +157,68 @@ def is_tracked(repo, run_fn=None):
                       text=True, timeout=30).returncode == 0
     except Exception:
         return False
+
+
+STDIN_WAIT = 3.0
+STDIN_MAX = 1_000_000
+
+
+def read_hook_stdin(stdin, wait=None):
+    """transcript_path and cwd from a hook's JSON on stdin. Nothing if stdin is a terminal, not JSON, or does not
+    deliver (and close) within `wait` seconds: a hook always sends its JSON and closes, so a pipe that stays open
+    is somebody's pipeline, and we must not hang on it."""
+    try:
+        if stdin is None or stdin.isatty():
+            return {}
+    except (ValueError, OSError):
+        return {}
+    box = {}
+
+    def pull():
+        try:
+            box["text"] = stdin.read(STDIN_MAX)
+        except (ValueError, OSError):
+            box["text"] = ""
+
+    t = threading.Thread(target=pull, daemon=True)
+    t.start()
+    t.join(STDIN_WAIT if wait is None else wait)
+    if t.is_alive():
+        return {}
+    try:
+        data = json.loads(box.get("text") or "{}")
+    except ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def ensure_ignored(repo, git_run=None, out=print):
+    """Make sure git will not pick HANDOFF.md up. If the project does not already ignore it, add it to
+    .git/info/exclude (a local file that is never committed) and say so. Returns where it is ignored, or None."""
+    run_fn = git_run or run
+    try:
+        if run_fn(["git", "check-ignore", "-q", "HANDOFF.md"], cwd=str(repo), capture_output=True, text=True,
+                  timeout=30).returncode == 0:
+            return "your .gitignore"
+        raw = (run_fn(["git", "rev-parse", "--git-path", "info/exclude"], cwd=str(repo), capture_output=True,
+                      text=True, timeout=30).stdout or "").strip()
+        if not raw:
+            raise OSError("not a git repository")
+        path = Path(raw) if Path(raw).is_absolute() else Path(repo) / raw
+        path.parent.mkdir(parents=True, exist_ok=True)
+        existing = path.read_text(encoding="utf-8") if path.exists() else ""
+        prefix = run_fn(["git", "rev-parse", "--show-prefix"], cwd=str(repo), capture_output=True, text=True,
+                        timeout=30)
+        line = "/" + ((prefix.stdout or "").strip() if prefix.returncode == 0 else "") + "HANDOFF.md*"
+        if line not in existing.splitlines():
+            with open(path, "a", encoding="utf-8", newline="\n") as f:
+                f.write(("" if existing.endswith("\n") or not existing else "\n") + line + "\n")
+        out(f"Added {line} to {path}, so git ignores it in this project (a local file, never committed).")
+        return str(path)
+    except Exception as e:
+        out(f"WARNING: could not make sure git ignores HANDOFF.md ({e.__class__.__name__}: {e}). It can hold "
+            "secrets from the transcript, so add it to this project's .gitignore before you commit.")
+        return None
 
 
 def registry_env(scope, platform, machine_env_key):

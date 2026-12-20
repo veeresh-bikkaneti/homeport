@@ -4,7 +4,8 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import ollama_library as lib  # noqa: E402
+from agl.core import ollama_library as lib  # noqa: E402
+from agl.platform import ollama  # noqa: E402
 
 CHIP_CAP = '<span class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 sm:text-[13px]">%s</span>'
 CHIP_SIZE = '<span class="inline-flex items-center rounded-md bg-[#ddf4ff] px-2 py-0.5 text-xs font-medium text-blue-600 sm:text-[13px]">%s</span>'
@@ -73,16 +74,16 @@ class _Reply:
 class Scan(unittest.TestCase):
     def test_fetches_and_parses(self):
         body = page(item("qwen3", ["tools"], ["8b"])).encode("utf-8")
-        rows = lib.scan(opener=lambda request, timeout=None: _Reply(body))
+        rows = ollama.scan(opener=lambda request, timeout=None: _Reply(body))
         self.assertEqual([r["name"] for r in rows], ["qwen3"])
 
     def test_any_failure_is_an_empty_list(self):
         def boom(request, timeout=None):
             raise OSError("offline")
-        self.assertEqual(lib.scan(opener=boom), [])
+        self.assertEqual(ollama.scan(opener=boom), [])
 
     def test_a_page_with_bad_bytes_does_not_crash(self):
-        self.assertEqual(lib.scan(opener=lambda request, timeout=None: _Reply(b"\xff\xfe\x00junk")), [])
+        self.assertEqual(ollama.scan(opener=lambda request, timeout=None: _Reply(b"\xff\xfe\x00junk")), [])
 
     def test_it_asks_for_the_library_page_only(self):
         seen = []
@@ -90,7 +91,7 @@ class Scan(unittest.TestCase):
         def opener(request, timeout=None):
             seen.append(request.full_url)
             return _Reply(b"")
-        lib.scan(opener=opener)
+        ollama.scan(opener=opener)
         self.assertEqual(seen, ["https://ollama.com/library"])
 
 

@@ -180,15 +180,15 @@ Homeport checks open-source models at runtime instead of defaulting to a narrow 
 4. Three-tier memory fabric:
    - See [`docs/MEMORY_SPEC.md`](MEMORY_SPEC.md) for the mathematical formulation of Reciprocal Rank Fusion, SQLite FTS5 schema, and token benchmark reduction analysis.
 5. Docker clean-room checks:
-   - Run `python tests/e2e.py docker` (or see the [README Docker section](../README.md#1-command-docker-clean-room-test-drive) for the shell-specific `docker run` form) to run the checks in a clean-room Linux container. The older `docker-test-drive.sh` script prints its results but does not assert, and CI does not run it.
+   - Run `python tests/e2e.py docker` (or see the [README Docker section](../README.md#1-command-docker-clean-room-test-drive) for the shell-specific `docker run` form) to run the checks in a clean-room Linux container. The older `scripts/docker-test-drive.sh` script prints its results but does not assert, and CI does not run it.
 
 ## Layer contract
 
-Every Python module belongs to one layer and may import only what this table allows. The machine checks are `ruff.toml` (banned APIs, print, complexity) and `scripts/check_arch.py` (a baseline that may only shrink).
+Every Python module belongs to one layer and may import only what this table allows. In clean-architecture terms: `agl/ui` is presentation, `agl/app` is the application layer (use cases), `agl/core` is the domain, and `agl/platform` is infrastructure. The machine checks are `ruff.toml` (banned APIs, print, complexity) and `scripts/check_arch.py` (a baseline that may only shrink).
 
 | Layer | Lives in | May import | Owns |
 |---|---|---|---|
-| shell | `run.py`, `homeport.py`, `memory.py`, `agent_setup.py`, `code_agent.py`, `serve.py`, `probe.py`, `agent_with_workspace.py`, `test_local.py`, `app_roots.py` at repo root | anything | parse args, wire adapters into use cases, exit codes |
+| shell | `run.py`, `homeport.py`, `memory.py`, `agent_setup.py`, `code_agent.py`, `serve.py`, `probe.py`, `handoff.py`, `relay.py`, `agent_with_workspace.py`, `test_local.py`, `app_roots.py` at repo root | anything | parse args, wire adapters into use cases, exit codes |
 | ui | `agl/ui/` | app, core | terminal text, prompts, `print`, `input` (injected as `input_fn`/`out`) |
 | app | `agl/app/` (`pick.py`, `server.py`, `agent.py`, `probe.py`, `memory.py`) | core | use cases: bootstrap, pick and pull, upgrade check, agent session, probe |
 | core | `agl/core/` | stdlib only, no I/O | types, ports (`typing.Protocol`), ranking, catalog, fit and speed labels, menu building, pull gate |

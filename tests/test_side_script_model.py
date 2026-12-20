@@ -33,7 +33,7 @@ class SideScriptModel(unittest.TestCase):
         self.addCleanup(self.scripts.cleanup)
         self.work = tempfile.TemporaryDirectory()
         self.addCleanup(self.work.cleanup)
-        for name in SCRIPTS + ["task_report.py"]:
+        for name in SCRIPTS:
             shutil.copy(ROOT / name, Path(self.scripts.name) / name)
 
     def test_each_script_exits_2_when_no_model_is_chosen(self):

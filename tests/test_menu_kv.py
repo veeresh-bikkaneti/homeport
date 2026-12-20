@@ -6,9 +6,9 @@ so 8K = 1.5 GiB, 16K = 3 GiB, 32K = 6 GiB on top of the 10.8 GB (9.0 x 1.2) the 
 import unittest
 from types import SimpleNamespace
 
-import model_wizard as mw
 from agl.app import pick
 from agl.core import menu, window_fit
+from agl.ui import model_menu
 
 GIB = 2 ** 30
 QWEN = {"general.architecture": "qwen2", "qwen2.block_count": 48, "qwen2.attention.head_count": 40,
@@ -24,7 +24,7 @@ def speed(vram, ram=32, window=None, size=9.0):
     info = {"qwen2.5:14b": {"size_gb": size, "digest": "a"}}
     if window:
         info["qwen2.5:14b"]["kv_gb"] = kv(window)
-    return mw.build_menu(["qwen2.5:14b"], vram, ram, installed_info=info)[0]["speed"]
+    return menu.build_menu(["qwen2.5:14b"], vram, ram, installed_info=info)[0]["speed"]
 
 
 class SpeedLabelKv(unittest.TestCase):
@@ -45,12 +45,12 @@ class SpeedLabelKv(unittest.TestCase):
 
     def test_no_kv_shape_behaves_as_before(self):
         for vram in (8, 13, 16, 24):
-            self.assertEqual(speed(vram), mw.speed_label(9.0, vram, 32), vram)
+            self.assertEqual(speed(vram), menu.speed_label(9.0, vram, 32), vram)
 
     def test_junk_kv_is_ignored_not_trusted(self):
         for junk in (None, "3", -1.0, float("nan"), float("inf"), True):
             info = {"qwen2.5:14b": {"size_gb": 9.0, "digest": "a", "kv_gb": junk}}
-            self.assertEqual(mw.build_menu(["qwen2.5:14b"], 13, 32, installed_info=info)[0]["speed"], "Fast", junk)
+            self.assertEqual(menu.build_menu(["qwen2.5:14b"], 13, 32, installed_info=info)[0]["speed"], "Fast", junk)
 
     def test_moderate_slow_line_counts_the_cache_too(self):
         self.assertEqual(menu.speed_label(9.0, 6.5, 32), "Moderate")             # 6.5 >= 10.8 / 2
@@ -63,17 +63,17 @@ class SpeedLabelKv(unittest.TestCase):
 
     def test_the_menu_row_says_part_on_cpu(self):
         info = {"qwen2.5:14b": {"size_gb": 9.0, "digest": "a", "kv_gb": kv(16384)}}
-        rows = mw.build_menu(["qwen2.5:14b"], 13, 32, installed_info=info, badges={"qwen2.5:14b": ("tools",)})
-        line = next(l for l in mw.render(rows, "qwen2.5:14b") if "qwen2.5:14b" in l)
+        rows = menu.build_menu(["qwen2.5:14b"], 13, 32, installed_info=info, badges={"qwen2.5:14b": ("tools",)})
+        line = next(l for l in model_menu.render(rows, "qwen2.5:14b") if "qwen2.5:14b" in l)
         self.assertIn("part on CPU", line)
         self.assertNotIn("fits GPU", line)
 
     def test_download_rows_have_no_shape_and_keep_their_word(self):
         # Catalog, recommended, upgrade and library rows have no /api/show, so nothing about them may change.
-        rows = [r for r in mw.build_menu([], 16, 100) if r.get("size_gb")]
+        rows = [r for r in menu.build_menu([], 16, 100) if r.get("size_gb")]
         self.assertTrue(rows)
         for r in rows:
-            self.assertEqual(r["fit"], mw.fit_label(r["size_gb"], 16, 100, headroom=mw.FIT_HEADROOM))
+            self.assertEqual(r["fit"], menu.fit_label(r["size_gb"], 16, 100, headroom=menu.FIT_HEADROOM))
 
 
 class MenuKvGib(unittest.TestCase):

@@ -26,7 +26,7 @@ agree. Sizes are relative effort for one focused PR, and Evidence says how firm 
 | Test seams | The lines that name run.main, run._main, run._SETUP_ONLY or run._run_shell name the shell's own entry points and flag; run.py is their owner module, so there is nowhere to move them | tests follow the code | Closed: kept with a reason | S | tested: grep those run names under tests |
 | AGENTS.md stale line | Closed. AGENTS.md line 4 now says the site has site/package.json | docs (rule text, needs maintainer approval) | Closed | S | tested: sed -n 4p AGENTS.md |
 | Today's boundary violations | Closed in Phase 6e (ratcheted baseline to 16, run.py and memory.py removed from ruff.toml) | per the Layer contract | Closed in Phase 6e | M | tested |
-| Audit follow-ups | docs/audit-2026-11-18.md: no open High; its one Medium (the --model docs) was fixed by PR #66; its Lows and Proposed fix PRs stay there - link, do not re-audit | mixed | Phases 2 to 6 | S | tested |
+| Audit follow-ups | docs/archive/audit-2026-11-18.md: no open High; its one Medium (the --model docs) was fixed by PR #66; its Lows and Proposed fix PRs stay there - link, do not re-audit | mixed | Phases 2 to 6 | S | tested |
 | Flat 8,192 fallbacks | Three places fall back to a flat 8,192 when the window is unknown: `relay.py` `WINDOW`, `agl/app/homeport_serve.py` `window()`, `agl/app/step_shell.py` `DEFAULT_WINDOW`. Never seen failing. `context_guard.real_window()` is not a safe swap as it stands: on a card under 24 GiB it would guess 4,096 even when Ollama was started with `OLLAMA_CONTEXT_LENGTH`, which Homeport cannot see | app | Open | S | inferred: read from the code |
 | Big-prompt count is rough | The shell counts about 4 characters per token. `prompt_fit.fixed_tokens` includes 3,000 inferred tokens for the SDK, while Ollama's task sizes suggested about 2,100 fixed in total, so it can ask early. The history counts typed and reply text only, not tool calls or file contents. When the fixed part and the reply reserve alone do not fit the window, only the typed text is compared | app | Open | S | tested: tests/test_big_prompt.py OverheadTests |
 | Cold-start window guess | With no model loaded, the shell's context check planned a 4,096 window for `qwen2.5:14b`, and `/api/ps` then showed the model running at 8,192. With the model already loaded it read 8,192. Nothing is cut, but the question names the wrong number | app | Open | S | tested: two scripted runs on 2026-12-19 |
@@ -66,7 +66,7 @@ agree. Sizes are relative effort for one focused PR, and Evidence says how firm 
 
 ## Review of 2026-12-04
 
-Open findings from [audit-security-2026-12-04.md](audit-security-2026-12-04.md). Paths and line
+Open findings from [audit-security-2026-12-04.md](archive/audit-security-2026-12-04.md). Paths and line
 numbers are from `bac6c42` unless a row says it was read later. RC-01, 02, 03, 09, 21, 22, 23 and 32
 are not repeated here: [PR #121](https://github.com/veeresh-bikkaneti/antigravity-local/pull/121) handled them, and the audit page lists what RC-21 and RC-22 left over.
 

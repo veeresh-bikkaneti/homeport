@@ -161,3 +161,5 @@ To time a clean Windows run without changing your host PC, double-click the prep
 - [ ] Coding-app question selects `1` (Homeport's own shell).
 - [ ] Quick demo runs and `You >` receives `beginner-script.txt` (creates `todo.txt` and exits).
 - [ ] Check `C:\results\summary.txt` (`RC=0` and `ELAPSED_SEC`) and `C:\results\homeport-transcript.txt`.
+- [ ] For a low-spec check, set `<MemoryInMB>8192</MemoryInMB>` in the `.wsb` (no GPU, 8 GB of RAM) and note which model setup picks.
+- [ ] Run `.\run.bat --uninstall --yes`, then check that nothing Homeport added is left: user environment variables, the data folder, pulled models, packages, `.env` and the agent's state folder.

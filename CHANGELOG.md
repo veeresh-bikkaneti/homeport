@@ -6,16 +6,22 @@ All the notable changes to Homeport live here, newest first. The format follows 
 
 ## [1.4.1] - 2026-12-20
 
-Final polish and live checks after 1.4.0 (PR #301 and this PR).
+Fixes and live checks after 1.4.0 (PRs 301 and 302). Still open: a screen-recorded setup film (#287), a timed run from a clean Windows PC (#293), and opencode editing a file end to end (#191).
+
+### Security
+- Web requests made without their own opener refuse a redirect to another host or from https down to http, like the same-host opener already did.
+- `serve.py` (Memory search) drops a client that sits silent for 30 seconds, and a route that crashes answers a short 500 with no traceback, the same as the Homeport page.
 
 ### Fixed
-- On npm 12+, installing `opencode` (`opencode-ai`) through Homeport now passes `--allow-scripts=opencode-ai` (scoped to that package only) so its `postinstall.mjs` script replaces the 479-byte stub `opencode.exe` with the real Windows executable instead of failing with "This version of ...\\opencode.exe is not compatible with the version of Windows you're running." (#191).
-- A model already running at 8,192 tokens or more no longer reports that it "cannot fit an 8,192 window" (PR #301).
-- Deck command input handles EOF cleanly and `serve.py` / HTTP helpers report clearer errors (PR #301).
+- On npm 12 or newer, which blocks install scripts by default, setting up opencode passes `--allow-scripts=opencode-ai` (that package only), so its install script puts the real `opencode.exe` in place. Before, npm left a 479-byte stub and Windows refused to start it.
+- A model already running with 8,192 tokens or more no longer says the GPU "cannot fit an 8,192 window"; it says there is no free room for a bigger window.
+- After Ollama restarts, the deck tries a failed read of a model's shape again after 30 seconds instead of keeping it until Homeport restarts.
+- `homeport.py --deck --commands FILE` ends the deck once the file's lines have run, even without a closing `stop`.
 
 ### Changed
-- `docs/FIRST_RUN_WINDOWS.md` adds the Windows Sandbox clean-PC beginner checklist and notes that scripted `--answers` files stand in for a person typing (#293).
-- Site version labels updated to 1.4.1.
+- The 8K `/steps` test uses real model replies and counts the real system prompt and tools, at 3 characters per token.
+- `docs/FIRST_RUN_WINDOWS.md` and the README say the setup demo writes `workspace/index.html` only with about a 16K window, and add a Windows Sandbox checklist for a clean-PC run.
+- Site version labels say 1.4.1.
 
 ## [1.4.0] - 2026-12-20
 

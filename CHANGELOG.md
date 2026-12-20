@@ -6,7 +6,10 @@ All the notable changes to Homeport live here, newest first. The format follows 
 
 ## [1.4.0] - 2026-12-20
 
-Release QA round 7 passed on this code (Dec 20): the README sample three times, the fit words, the injection canary, the declined download, a clean uninstall, and a network log that saw no outside connection with offline on.
+Release QA round 7 passed on main 3b86574 (Dec 20): the README sample three times, the fit words, the injection canary, the declined download, a clean uninstall, and a network log that saw no outside connection with offline on. A full audit of 63 product claims ran on the same code the same day; PRs 294 and 296 to 300 fixed 14 of its 16 gaps, each with its own tests and live check. Still open for 1.4.1: a re-shot setup film with captions (#287) and a timed run from a clean Windows PC (#293).
+
+### Security
+- The Homeport page refuses cross-site `GET` and `HEAD` calls to its API (a foreign `Origin` or `Sec-Fetch-Site: cross-site`), not only `POST`.
 
 ### Added
 - `--offline` (or `HOMEPORT_OFFLINE=1`) keeps Homeport on this PC: no request to another host, no model download (the `ollama pull` command is printed instead), and one line saying what was skipped. With it off, the model menu still looks up sizes and upgrades online.
@@ -14,6 +17,11 @@ Release QA round 7 passed on this code (Dec 20): the README sample three times, 
 - The first setup run asks which coding app to set up (Homeport's shell, pi, opencode, codex or Claude Code) and saves the answer. The install is recorded, so uninstall removes it and puts the app's config back.
 - The model menu moves with the arrow keys or j/k, the mouse wheel and clicks. Typed answers, pipes and CI work as before.
 - `board.html` is a live scrum board read from GitHub Issues: stories, their tasks and a Done rule, laid out like Azure Boards with lanes, state columns and soft WIP limits.
+- `--cpu` (or `HOMEPORT_CPU_ONLY=1`) runs a model on the CPU: the menu fits models to RAM, relay calls send `num_gpu: 0`, and the coding shell (from `run.bat --cpu` or `code_agent.py --cpu`) offers a `-cpu` copy of the model with `num_gpu 0`. The copy reuses your weights, downloads nothing, and uninstall removes it.
+- On the first Windows setup, Homeport asks once where to keep its data and Ollama's models (default `<clone drive>:\homeport-data`) and sets `HOMEPORT_HOME`, plus `OLLAMA_MODELS` when Ollama has no models yet, for your user only. Uninstall puts both back.
+- Thinking models show their reasoning: folded under the answer in Home Chat, and as a short dim `Thinking:` block in the shell (`AGL_SHOW_THINKING=0` hides it). It is never saved or sent back to the model.
+- `/wiki <topic>` adds that wiki page as reference for your next request, not only to the screen.
+- README explains how the tool loop really runs (reason, act, observe) and says plainly that there is no custom ReAct or chain-of-thought template.
 
 ### Changed
 - Uninstall follows a setup record: setup writes one line for each thing it adds outside the repo (models it pulled, packages, Ollama, settings files, the agent's state folder), and `--uninstall` takes exactly those away.
@@ -21,6 +29,12 @@ Release QA round 7 passed on this code (Dec 20): the README sample three times, 
 - The big-prompt warning counts the instructions, the tools and the chat so far, not only what you typed. It still never cuts and never refuses.
 - The model menu labels each model `edits files`, `chat only` or `unknown`.
 - `docs/HOMEPORT.md` names the OWASP lists and editions Homeport is checked against.
+- `/steps` with a task too big for the window saves the whole task to `.agl/task.md`, plans from a summary of its parts, and counts 3 characters per token like the relay. The coding shell (`code_agent.py`) asks before sending a prompt over the window, with the same words as `run.py`.
+- The model menu hides installed models that can't chat on one `Can't chat (hidden)` line.
+- Offline mode also skips coding-app installs and prints the command instead.
+- Uninstall removes a data folder Homeport created itself once its own files are gone, and keeps anything else in it.
+- The live scrum board (`board.html`) uses the approved board look, still read from GitHub Issues.
+- The LLM wiki in `.wiki/` matches the code: the real `write_to_file` arguments, ask-first shell commands, measured page sizes, and no numbers without a source.
 
 ### Fixed
 - `/steps` names the workspace folder in each step, sends the checker the files' contents (capped, read only from inside the workspace), fails a step whose file is missing or empty before asking the model, and reads the checker's yes or no reliably.
@@ -40,6 +54,9 @@ Release QA round 7 passed on this code (Dec 20): the README sample three times, 
 - When Homeport can't write its data folder, setup now says so, prints the PowerShell fix, and starts no hidden copy. A background start that dies leaves its reason in `logs/homeport-start.log`.
 - `Memory index skipped` now names the index file and what to check.
 - The ready banner says the agent asks before running commands (unless you turned that off) and shows `127.0.0.1`.
+- The shell's start banner says shell commands ask first, not `policy.allow_all()`.
+- With no checkpoint, `--from-checkpoint` and `--continue-local` explain how to make one.
+- `run.bat --uninstall` in the same terminal right after setup finds the data folder setup chose.
 
 ## [1.3.1] - 2026-12-12
 

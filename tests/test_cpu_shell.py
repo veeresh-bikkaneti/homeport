@@ -155,3 +155,37 @@ class TestUninstallListsCpuCopy(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RunAgentUsesCpuCopyTests(unittest.TestCase):
+    """`run.bat --cpu` reaches the shell through agent.run_agent, so the -cpu copy must be chosen there too."""
+
+    def _run(self, environ):
+        import asyncio
+        import types
+        from unittest import mock
+        from agl.app import agent, agent_code
+        seen = {}
+        ports = types.SimpleNamespace(ollama=object())
+
+        async def fake_session(model, base_url, leave, **_kw):
+            seen["model"] = model
+
+        with mock.patch.dict(os.environ, environ, clear=True), \
+             mock.patch.object(agent_code, "maybe_cpu_copy", return_value="tiny:q4-cpu") as pick, \
+             mock.patch.object(agent, "_run_agent_session", fake_session), \
+             mock.patch.object(agent, "_log_dir", return_value="logs"):
+            ports.runlog = types.SimpleNamespace(file_logging=lambda _d: __import__("contextlib").nullcontext())
+            asyncio.run(agent.run_agent("tiny:q4", "http://127.0.0.1:11434/v1", ports=ports, out=lambda *_: None,
+                                        input_fn=lambda _p: "y"))
+        return seen["model"], pick.called
+
+    def test_cpu_mode_switches_the_shell_to_the_cpu_copy(self):
+        model, called = self._run({"HOMEPORT_CPU_ONLY": "1"})
+        self.assertTrue(called)
+        self.assertEqual(model, "tiny:q4-cpu")
+
+    def test_without_cpu_mode_the_model_is_untouched(self):
+        model, called = self._run({})
+        self.assertFalse(called)
+        self.assertEqual(model, "tiny:q4")

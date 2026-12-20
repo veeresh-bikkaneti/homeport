@@ -11,9 +11,9 @@ import logging
 import os
 import re
 
-from agl.app import agent_policy, agent_state, app_choice, big_prompt, step_shell
+from agl.app import agent_code, agent_policy, agent_state, app_choice, big_prompt, step_shell
 from agl.app.verifier import bind_verify_claims
-from agl.core import checkpoint, paths, prompt_fit, shell_detect, tool_prompts
+from agl.core import checkpoint, flags, paths, prompt_fit, shell_detect, tool_prompts
 from agl.core.agent_config import receives_window
 from agl.core.verification_prompts import MAIN_SYSTEM_PROMPT
 
@@ -489,6 +489,10 @@ async def _run_agent_session(model, base_url, leave, *, ports, out, input_fn=Non
 async def run_agent(model, base_url, *, ports, out, input_fn=None):
     """Run the demo and the shell. Leaving (exit word or Ctrl+C) ends quietly; the SDK's close-time error is not shown."""
     leave = {"left": False}  # set once the user chose to leave; Agent.__aexit__ may fail after that
+    if flags.cpu_only(os.environ) and getattr(ports, "ollama", None) is not None:
+        # The shell talks to Ollama's /v1 endpoint, which ignores per-request GPU options: use a -cpu copy.
+        model = agent_code.maybe_cpu_copy(model, base_url, environ=os.environ, ollama_mod=ports.ollama,
+                                          input_fn=input_fn or input, out=out)
     try:
         with ports.runlog.file_logging(_log_dir(ports)):  # the SDK's traces go to logs/, not the screen
             await _run_agent_session(model, base_url, leave, ports=ports, out=out, input_fn=input_fn)

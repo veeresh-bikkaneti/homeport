@@ -133,16 +133,17 @@ Next time, `run.bat` (Command Prompt) or `.\run.bat` (PowerShell) is quicker. It
 
 Still stuck? Every run is saved in the `logs` folder, named `run-<date>.log`. Send that file when you ask for help.
 
-## What a beginner sees (in order)
+## Questions setup can ask
 
-On a clean Windows PC with nothing pre-installed except Git, `.\run.bat` asks these questions in order:
+Read from the code, not yet timed on a clean PC (issue #293). `.\run.bat` can ask these, roughly in this order:
 
-1. **Data folder location (first run only):** where to keep Homeport data and Ollama models (`HOMEPORT_HOME`, and `OLLAMA_MODELS` if Ollama has no models yet). Default is a folder on the drive you cloned onto.
-2. **Low-integrity folder fix (only if Windows tagged the folder):** `Fix it now? [y/N]`.
-3. **Missing Python / Ollama (only if not installed):** offers to install Python 3.12 and/or Ollama via `winget` (`[y/N]`).
-4. **Model menu (Step 3):** numbered list of models (on a CPU-only PC, shown as `CPU only (--cpu)`). Press Enter to keep the default, or pick a number/tag.
-5. **Download confirmation (only if the picked model is not yet installed):** shows size and free disk, asks `[y/N]` before running `ollama pull`.
-6. **Context window copy (Step 4, if the model defaults to 4K):** `Make a 16K copy now? It reuses your weights. No download. [y/N]`.
-7. **Coding app choice (first run only):** which app to land in (`shell`, `pi`, `opencode`, `codex`, or `claude`). Saved as `HOMEPORT_CODING_APP` in `.env`.
-8. **CPU-only copy for the coding shell (only with `--cpu` / `HOMEPORT_CPU_ONLY=1`):** `Make a CPU-only copy (<tag>-cpu) now? It reuses your weights. No download. [y/N]`.
-9. **Quick demo & chat (`You >`):** writes `workspace/index.html`, then hands control to you.
+1. **Low-integrity folder fix (only if Windows tagged the folder):** `Fix it now? [y/N]`.
+2. **Missing Python (only if not installed):** offers to install Python 3.12 with `winget` (`[y/N]`).
+3. **Data folder location (first run only):** where to keep Homeport's data (`HOMEPORT_HOME`), and Ollama's models (`OLLAMA_MODELS`) only if Ollama has no models yet. Default is a folder on the drive you cloned onto.
+4. **Missing Ollama (only if not installed):** offers to install it with `winget` (`[y/N]`).
+5. **Model menu:** a numbered list of models (with `--cpu`, shown as `CPU only`). Press Enter to keep the default, or pick a number or tag.
+6. **Download confirmation (only if the picked model isn't installed):** shows the size and free disk, and asks `[y/N]` before `ollama pull`.
+7. **Context window copy (if the model defaults to 4K):** `Make a 16K copy now? It reuses your weights. No download. [y/N]`.
+8. **Coding app choice (first run only):** `shell`, `pi`, `opencode`, `codex` or `claude`, saved as `HOMEPORT_CODING_APP` in `.env`.
+9. **CPU copy for the coding shell (only with `--cpu`):** `Make a CPU-only copy (<tag>-cpu) now? It reuses your weights. No download. [y/N]`.
+10. **Quick demo and chat:** writes `workspace/index.html`, then hands you the `You >` prompt.

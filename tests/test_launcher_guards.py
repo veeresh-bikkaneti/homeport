@@ -27,9 +27,7 @@ WIN = sys.platform == "win32"
 PY_GUARD_TEXT = "Homeport cannot set up there"
 LAUNCHERS = ("run.bat", "setup.bat", "run.ps1")
 # run.py's top-level imports, walked from run.py with ast (imports inside functions are lazy and skipped)
-RUNTIME_MODULES = ("run", "agent_setup", "app_roots", "coding_apps", "download_size", "handoff",
-                   "hf_search", "ledger", "model_wizard", "ollama_library", "ollama_models", "probe",
-                   "pull_gate", "quant_pick", "runlog", "task_report", "userdata")
+RUNTIME_MODULES = ("run", "agent_setup", "app_roots", "handoff", "probe")
 
 
 def _run(args, cwd, env_extra, timeout=90):

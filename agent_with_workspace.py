@@ -3,8 +3,6 @@ import asyncio
 import os
 import sys
 
-import task_report
-
 # Ensure UTF-8 console output on Windows
 if sys.platform == "win32":
     try:
@@ -22,7 +20,9 @@ except ImportError:
 
 try:
     from agl.app.agent_session import resolve_model  # Phase 6c: the one model/base-url path for the side scripts
+    from agl.platform import task_report
 except ImportError:  # a bare copy of this script (no agl/ next to it, as tests copy it) must still answer
+    task_report = None
     def resolve_model(cli_model, *, environ, default_base_url):
         return (cli_model or environ.get("LOCAL_LLM_MODEL") or None,
                 environ.get("LOCAL_LLM_BASE_URL", default_base_url))

@@ -3,7 +3,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from pull_gate import ask_pull, check_disk  # noqa: E402
+from agl.core.pull_gate import ask_pull, check_disk  # noqa: E402
 
 
 def plan(**kw):

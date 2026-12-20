@@ -18,13 +18,11 @@ import time
 import types
 
 import agent_setup
-import download_size
 import probe
 import relay
-import runlog
 from agl.app import home_chat_http, homeport_actions, homeport_cli, homeport_facts, homeport_ops, homeport_serve, scripted_input
 from agl.app import homeport_life as life_app
-from agl.platform import home_chat_model, home_chat_store, homeport_exit, homeport_life as life, homeport_log, homeport_server, homeport_wiring, ollama, relay_server
+from agl.platform import download_size, home_chat_model, home_chat_store, homeport_exit, homeport_life as life, homeport_log, homeport_server, homeport_wiring, ollama, relay_server, runlog
 from agl.platform.home_chat_store import PersonaStore
 from agl.platform import state as ledger
 from agl.ui import homeport_deck

@@ -3,7 +3,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from quant_pick import pick_quant, quant_of  # noqa: E402
+from agl.core.quant_pick import pick_quant, quant_of  # noqa: E402
 
 
 def gguf(quant, gb):

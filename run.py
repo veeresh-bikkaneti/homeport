@@ -5,11 +5,12 @@ import argparse
 import os
 import sys
 
-import app_roots, runlog
+import app_roots
 from agl.app import agent, app_choice, bootstrap, doctor, pick, ports as app_ports, scripted_input
 from agl.app import probe as probe_app, server, uninstall
 from agl.platform import uninstall_ops
-from agl.platform import config, hardware, homeport_life, http, ollama, process, state, userdata
+from agl.platform import (config, hardware, homeport_life, http, ollama, process, runlog, state,
+                          userdata)
 from agl.ui import banner, pick_menu
 from agl.ui.cli_help import FLAGS
 
@@ -80,7 +81,7 @@ def _dispatch_simple(args, ports):
             out=banner.out, stop_server=homeport_life.stop_running, system=uninstall_ops,
             remove_startup=lambda: homeport_life.login_set(False)))
     if args.coding_apps:
-        import coding_apps
+        from agl.ui import coding_apps
 
         backend = "openai" if ports.environ_get("LOCAL_LLM_BACKEND") == "openai" else "ollama"
         model = args.model or ports.environ_get("LOCAL_LLM_MODEL") or "<your-model>"

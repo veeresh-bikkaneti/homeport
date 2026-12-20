@@ -242,6 +242,11 @@ def render_checkpoint(checkpoint, source, repo, now=None, git_text=None):
 
 # ---------- --install-hook ----------
 
+def hook_command(run_py, platform):
+    py = "python" if platform == "win32" else "python3"
+    return f'{py} "{run_py}" handoff'
+
+
 def our_hook(hook_cmd, matcher=None):
     entry = {"hooks": [{"type": "command", "command": hook_cmd}]}
     if matcher:

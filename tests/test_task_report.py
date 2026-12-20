@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT))
 
 class Pure(unittest.TestCase):
     def test_snapshot_and_summarize_find_created_and_changed(self):
-        import task_report
+        from agl.platform import task_report
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / "a.txt").write_text("one", encoding="utf-8")
             before = task_report.snapshot(d)
@@ -25,7 +25,7 @@ class Pure(unittest.TestCase):
         self.assertEqual((created, changed), (["b.txt"], ["a.txt"]))
 
     def test_same_size_edit_is_changed_but_touch_only_is_not(self):
-        import task_report
+        from agl.platform import task_report
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "a.txt"
             f.write_text("aaaa", encoding="utf-8")
@@ -37,7 +37,7 @@ class Pure(unittest.TestCase):
             self.assertEqual(task_report.summarize(snap, task_report.snapshot(d)), ([], []))
 
     def test_deleted_files_are_reported(self):
-        import task_report
+        from agl.platform import task_report
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / "gone.txt").write_text("x", encoding="utf-8")
             (Path(d) / "keep.txt").write_text("y", encoding="utf-8")
@@ -50,14 +50,14 @@ class Pure(unittest.TestCase):
         self.assertNotIn("created or changed no files", text)
 
     def test_nothing_written_gives_a_warning_not_task_completed(self):
-        import task_report
+        from agl.platform import task_report
         text = "\n".join(task_report.render("ws", ["old.txt"], [], []))
         self.assertNotIn("Task completed", text)
         self.assertIn("created or changed no files", text)
         self.assertIn("run the same command again", text.lower())
 
     def test_files_written_says_task_completed_with_counts(self):
-        import task_report
+        from agl.platform import task_report
         text = "\n".join(task_report.render("ws", ["a.txt", "b.txt"], ["b.txt"], ["a.txt"]))
         self.assertIn("Task completed. Created 1, changed 1.", text)
 

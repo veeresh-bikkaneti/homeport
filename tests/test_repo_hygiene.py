@@ -20,7 +20,6 @@ class DemoArtifact(unittest.TestCase):
 
     def test_demo_output_is_ignored_but_gitkeep_is_not(self):
         self.assertEqual(git("check-ignore", "workspace/index.html").returncode, 0)
-        self.assertEqual(git("check-ignore", "workspace/.gitkeep").returncode, 1)
 
 
 @real_tool
@@ -34,7 +33,7 @@ class GeneratedTooling(unittest.TestCase):
             self.assertEqual(git("check-ignore", path).returncode, 0, path)
 
     def test_tracked_tooling_is_not_ignored(self):
-        for path in (".agents/skills/archify/package.json", ".agents/rules/graphify.md", ".github/workflows/docker.yml",
+        for path in (".agents/rules/graphify.md", ".github/workflows/docker.yml",
                      "AGENTS.md", "scripts/check_docs.py"):
             self.assertEqual(git("check-ignore", path).returncode, 1, path)
 

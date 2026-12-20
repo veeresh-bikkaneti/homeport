@@ -256,6 +256,28 @@ def write_handoff(transcript, repo, now=None, git_run=None, out=None, *, is_trac
     return target
 
 
+def write_from_checkpoint(repo, now=None, git_run=None, out=None, *, is_tracked, read_text, render,
+                          backup_path, copy2, read_existing, write_file, marker, name="HANDOFF.md"):
+    """Write HANDOFF.md from <repo>/.agl/checkpoint.md. Refuses when there is no checkpoint yet."""
+    source = Path(repo) / ".agl" / "checkpoint.md"
+    if not source.is_file():
+        raise HandoffError(
+            f"No checkpoint at {source}.\n"
+            "To make one:\n"
+            "  - Run a task with /steps in Homeport chat (it writes .agl/checkpoint.md as it runs), or\n"
+            f'  - Run a coding app setup (for example: python run.py --agent claude --workspace "{repo}") '
+            "and answer y when it offers .agl/checkpoint.md, or\n"
+            f"  - Create {source} yourself with what is done and what is next.\n"
+            "If your checkpoint is in another folder, pass --workspace <your project folder>. "
+            "For a Claude Code transcript, use --transcript <path>."
+        )
+    return write_handoff(
+        source, repo, now=now, git_run=git_run, out=out, is_tracked=is_tracked,
+        read_records=lambda p: read_text(p, ""), summarize=lambda text: text,
+        render=render, backup_path=backup_path, copy2=copy2,
+        read_existing=read_existing, write_file=write_file, marker=marker, name=name)
+
+
 def install_hook(repo, input_fn=None, out=None, *, hook_cmd, merge, read_text, atomic_text_write, copy2, mkdir,
                  backup_suffix, record=None):
     """Add the hooks to <repo>/.claude/settings.local.json only, after showing the diff and a typed y."""

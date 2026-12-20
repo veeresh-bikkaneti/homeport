@@ -10,7 +10,7 @@ import json
 import os
 import tempfile
 
-from agl.core import flags
+from agl.core import flags, ollama_library
 from agl.core.menu import _norm
 from agl.platform import config, http
 
@@ -252,6 +252,11 @@ def library_page(opener=None, timeout=6):
             return resp.read(MAX_BYTES).decode("utf-8", errors="replace")
     except Exception:
         return None
+
+
+def scan(opener=None, timeout=6):
+    """Fetch and parse the page. Any failure is []."""
+    return ollama_library.parse_library(library_page(opener=opener, timeout=timeout))
 
 
 def chat_json(url, body, *, opener=None, timeout=60):

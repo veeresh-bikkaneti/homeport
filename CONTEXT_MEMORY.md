@@ -39,7 +39,7 @@
 
 ## 4. Current Progress & Milestones
 
-- Steps 1-40, the Nov 14-26 PR log and the section 6 harness Q&A moved word for word to `docs/handover/CONTEXT_ARCHIVE.md` (Dec 7, 2026). Read it only for the history of a past step; `git log` has the same story.
+- Steps 1-40, the Nov 14-26 PR log and the section 6 harness Q&A moved word for word to `docs/archive/CONTEXT_ARCHIVE.md` (Dec 7, 2026; moved from docs/handover/ on Dec 20). Read it only for the history of a past step; `git log` has the same story.
 
 ### Standing rules and live quirks (kept from the archived log)
 - **Standing user rule (Nov 26)**: stay inside the working directory. No scratch dirs, clones or worktrees elsewhere on the PC.
@@ -56,7 +56,7 @@
 - Quirk: re-check `git branch --show-current` before every commit (R7); a merge flow once left the worktree on `main`.
 - Quirk: `~/.claude/hooks/guard-delete.py` blocks forced local branch deletes; deleting needs the owner to approve the path in `~/.claude/delete-approvals.txt`.
 - Quirk: after a site build, restore the share image with `git show HEAD:site/public/og.png`.
-- Quirk: if the repo folder is renamed, re-run the archify global install (`npm install -g ./.agents/skills/archify`).
+- Quirk: archify is no longer in git (Dec 20); `skills-lock.json` records its source and hash. Where it is installed locally and the repo folder is renamed, re-run `npm install -g ./.agents/skills/archify`.
 - Rename leftovers (Dec 8, 2026, branch `fix/rename-leftovers`): `run.py` now takes `HOMEPORT_NO_RUN_LOG` first, then the old `ANTIGRAVITY_NO_RUN_LOG` (the pattern `HOMEPORT_HOME` set). `bootstrap`'s fallback header flag was `ANTIGRAVITY_HEADER_PRINTED` while banner reads `ANTIGRAVITY_HEADER_SHOWN` - the fallback would reprint the header after a venv relaunch; it now matches banner. Everything else still saying antigravity is deliberate: Google's own SDK/product names, historical disk markers (`.bak-antigravity-local`, `.antigravity-local-copied`, `.antigravity_upgrade_state.json`, handoff MARKER), and the documented `ANTIGRAVITY_LOCAL_HOME` fallback.
 - Quirk: the 26 tests in `tests/test_repo_hygiene.py` fail locally on this Windows box (15 failures, subprocess exit 3221225794 / 0xC0000002) both with and without any code change; they pass in CI on Linux. Do not chase them locally (measured Dec 8, 2026, identical on a clean tree).
 - **Issue #39 follow-up (Dec 8, 2026)**: branch `fix/issue-39-remaining-gaps` closes the last 3 gaps. Owner ruled junk Ollama capabilities mean "unknown": `ollama_badges` returns `None` for a bare string (test_capabilities.py:29 re-ruled with it). `ledger._epoch` now catches `OSError`/`OverflowError` (Windows `.timestamp()` on year 1/9999 dates). The 500-media-row test was re-pointed to the real flow ("i" opens the section, 300 shows hint299, two Enters keep the default); PR #44 had already recorded the old test's arithmetic as the fault, not the menu. Zero `expectedFailure` left in `test_interrogate_pr2.py`; full suite: 1984 tests, only the 15 pre-existing local hygiene failures; check_agents_md/check_docs/check_arch green; R17 reviewer seat ACCEPT.

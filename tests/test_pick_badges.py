@@ -12,10 +12,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 import run  # noqa: E402
-import hf_search  # noqa: E402
-import ledger  # noqa: E402
-import model_wizard  # noqa: E402
-import ollama_library  # noqa: E402
+from agl.core import menu as core_menu  # noqa: E402
+from agl.platform import hub, ollama, state  # noqa: E402
 import probe  # noqa: E402
 import test_run  # noqa: E402  (a module import, so its own tests are not collected here)
 import no_internet  # noqa: E402
@@ -148,7 +146,7 @@ class MenuRows(PickBase):
         n = None
         # find the media row number from a first dry render, then pick it and press Enter
         with contextlib.redirect_stdout(io.StringIO()):
-            rows = model_wizard.build_menu(["qwen2.5:14b"], 16, 128, media=media)
+            rows = core_menu.build_menu(["qwen2.5:14b"], 16, 128, media=media)
         n = "i"
         got, pulls, _ = self.sel({"qwen2.5:14b"}, [n, "1", "", ""], details=det, media=media)
         self.assertEqual((got, pulls), ("qwen2.5:14b", []))
@@ -157,7 +155,7 @@ class MenuRows(PickBase):
 
     def test_typing_words_at_the_hf_row_searches_and_a_pick_goes_through_the_download_gate(self):
         rows = [{"repo": "Org/Fast-GGUF", "badges": ("tools?",), "downloads": 5000}]
-        menu = model_wizard.build_menu([], 16, 128, recommended=ranking.hardware_tier_model(16.0, 128.0), media=lambda: [])  # run.py passes the lazy loader
+        menu = core_menu.build_menu([], 16, 128, recommended=ranking.hardware_tier_model(16.0, 128.0), media=lambda: [])  # run.py passes the lazy loader
         n = "h"  # the Hugging Face path is the letter h
         with mock.patch("agl.app.pick.hf_menu_search", return_value=rows):
             got, pulls, _ = self.sel(set(), [n, "fast coder", "1"], gate="y")
@@ -169,7 +167,7 @@ class MenuRows(PickBase):
 class Offline(PickBase):
     def test_hugging_face_unreachable_warns_exactly_once_for_the_whole_run(self):
         out = io.StringIO()
-        with mock.patch.object(hf_search, "fetch_json", return_value=(None, "offline")), \
+        with mock.patch.object(hub, "fetch_json", return_value=(None, "offline")), \
                 mock.patch.object(sys, "platform", "linux"), contextlib.redirect_stdout(out):
             self.assertEqual(pick.hf_menu_search("anything", ports=run.build_ports(), out=banner.out), [])
             pick.get_media_rows("ollama", ports=run.build_ports(), out=banner.out)  # two more searches (images, video)
@@ -179,7 +177,7 @@ class Offline(PickBase):
     def test_a_stale_cache_says_so_once_and_still_returns_rows(self):
         out = io.StringIO()
         data = [{"id": "u/r", "pipeline_tag": "text-generation", "downloads": 3}]
-        with mock.patch.object(hf_search, "fetch_json", return_value=(data, "stale")), contextlib.redirect_stdout(out):
+        with mock.patch.object(hub, "fetch_json", return_value=(data, "stale")), contextlib.redirect_stdout(out):
             rows = pick.hf_menu_search("x", ports=run.build_ports(), out=banner.out)
             pick.hf_menu_search("y", ports=run.build_ports(), out=banner.out)
         self.assertEqual([r["repo"] for r in rows], ["u/r"])
@@ -187,7 +185,7 @@ class Offline(PickBase):
 
     def test_offline_the_pick_still_uses_the_installed_models(self):
         det = details(d("qwen2.5:14b", ["completion", "tools"]))
-        with mock.patch.object(hf_search, "fetch_json", return_value=(None, "offline")):
+        with mock.patch.object(hub, "fetch_json", return_value=(None, "offline")):
             got, _, _ = self.sel({"qwen2.5:14b"}, interactive=False, details=det)
         self.assertEqual(got, "qwen2.5:14b")
 
@@ -197,7 +195,7 @@ class Offline(PickBase):
         def fake(url, **kw):
             seen.append(kw.get("token"))
             return [], "net"
-        with mock.patch.object(hf_search, "fetch_json", side_effect=fake):
+        with mock.patch.object(hub, "fetch_json", side_effect=fake):
             with mock.patch.dict(os.environ, {"HF_TOKEN": "hf_abc"}):
                 pick.hf_menu_search("x", ports=run.build_ports(), out=banner.out)
             with mock.patch.dict(os.environ, {}, clear=False):
@@ -228,16 +226,16 @@ class MediaAndLibrary(PickBase):
         self.assertEqual(pick.get_media_rows("openai", ports=run.build_ports(), out=banner.out), [])
 
     def test_library_rows_only_with_the_flag(self):
-        with mock.patch.object(ollama_library, "scan", side_effect=AssertionError("must not scan without the flag")):
+        with mock.patch.object(ollama, "scan", side_effect=AssertionError("must not scan without the flag")):
             self.assertEqual(pick.get_library_rows(False, ports=run.build_ports(), out=banner.out), [])
         scanned = [{"name": "newmodel", "badges": ("tools",), "sizes": ("7b",), "note": "Fast."}]
-        with mock.patch.object(ollama_library, "scan", return_value=scanned):
+        with mock.patch.object(ollama, "scan", return_value=scanned):
             rows = pick.get_library_rows(True, ports=run.build_ports(), out=banner.out)
         self.assertEqual(rows, [{"tag": "newmodel", "badges": ("tools",), "note": "sizes 7b: Fast."}])
 
     def test_an_unreadable_library_page_warns_once_and_changes_nothing(self):
         out = io.StringIO()
-        with mock.patch.object(ollama_library, "scan", return_value=[]), contextlib.redirect_stdout(out):
+        with mock.patch.object(ollama, "scan", return_value=[]), contextlib.redirect_stdout(out):
             self.assertEqual(pick.get_library_rows(True, ports=run.build_ports(), out=banner.out), [])
             pick.get_library_rows(True, ports=run.build_ports(), out=banner.out)
         self.assertEqual(out.getvalue().count("--scan-library is fragile"), 1)
@@ -270,7 +268,7 @@ class ProbeCommand(unittest.TestCase):
                     code = agl.app.probe.run_probe_command(run.parse_args(list(args)), ports=run.build_ports(), out=banner.out)
                 finally:
                     mock.patch.stopall()
-                entries = ledger.read()
+                entries = state.read()
         return code, out.getvalue(), calls, entries
 
     def test_a_pass_is_recorded_and_exits_zero(self):
@@ -300,7 +298,7 @@ class ProbeCommand(unittest.TestCase):
 
     def test_a_pass_from_the_last_five_minutes_is_not_repeated(self):
         def earlier_pass():
-            ledger.append("qwen3:8b", "pass", "earlier")
+            state.append("qwen3:8b", "pass", "earlier")
         code, text, calls, entries = self.go(result=self.PASS, before=earlier_pass)
         self.assertEqual((code, calls, len(entries)), (0, [], 1))
         self.assertIn("not repeating", text)
@@ -393,8 +391,8 @@ class ShortNamesAndTags(PickBase):
         for tag in bad:
             with self.subTest(tag=tag), contextlib.redirect_stdout(io.StringIO()):
                 self.assertIsNone(pick._plan_download(tag, HW, test_run.free_of(HW), ports=run.build_ports(), out=banner.out))
-        with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(model_wizard, "hf_repo_info", return_value=test_run.HF_INFO), \
-                mock.patch.object(model_wizard, "hf_tree_files", return_value=[]):
+        with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(hub, "hf_repo_info", return_value=test_run.HF_INFO), \
+                mock.patch.object(hub, "hf_tree_files", return_value=[]):
             self.assertIsNotNone(pick._plan_download("hf.co/u/r.name-1:q4_k_m", HW, test_run.free_of(HW), ports=run.build_ports(), out=banner.out))
 
 

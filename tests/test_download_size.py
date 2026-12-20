@@ -6,15 +6,11 @@ import unittest
 import urllib.error
 from unittest import mock
 
-import download_size
-import model_wizard
-import pull_gate
 import run
 from agl.app import pick
-from agl.platform import hub, registry
-from agl.ui import banner
-
-model_wizard._HF_OPENER = hub._HF_OPENER
+from agl.core import menu as core_menu, pull_gate
+from agl.platform import download_size, http as platform_http, hub, registry
+from agl.ui import banner, model_menu
 
 _REAL_GET_JSON = download_size._get_json  # kept before any test patches it
 
@@ -102,24 +98,24 @@ class SameHostRedirects(unittest.TestCase):  # pass/fail 5: no new host followed
 class MenuRows(_Net):
     def test_rows_show_registry_list_and_estimate_text(self):  # pass/fail 1, 3: every row has a size, and an estimate says so
         self.answers["manifests/27b"] = {"layers": [{"size": 12_300_000_000}]}
-        menu = model_wizard.build_menu([], 24.0, 32.0, catalog=[], recommended="qwen3.6:27b",
+        menu = core_menu.build_menu([], 24.0, 32.0, catalog=[], recommended="qwen3.6:27b",
                                        library=[{"tag": "llama3.1:70b", "badges": ()}],
                                        size_of=download_size.resolve)
-        text = "\n".join(model_wizard.render(menu, "qwen3.6:27b"))
+        text = "\n".join(model_menu.render(menu, "qwen3.6:27b"))
         lib = next(m for m in menu if m["tag"] == "llama3.1:70b")  # hidden behind "More downloads"
-        text += "\n" + model_wizard._row_line(2, lib, None, 12)
+        text += "\n" + model_menu._row_line(2, lib, None, 12)
         self.assertIn("12.3 GB", text)
         self.assertIn("~", text)  # llama3.1:70b has no registry answer here, so it is an estimate
         self.assertIn("est.", text)
         self.assertNotIn("size unknown", text)
 
     def test_no_size_source_still_says_unknown(self):
-        menu = model_wizard.build_menu([], 24.0, 32.0, catalog=[], library=[{"tag": "mystery", "badges": ()}])
+        menu = core_menu.build_menu([], 24.0, 32.0, catalog=[], library=[{"tag": "mystery", "badges": ()}])
         row = next(m for m in menu if m["tag"] == "mystery")  # library rows sit behind "More downloads"
-        self.assertIn("size unknown", model_wizard._row_line(1, row, None, 10))
+        self.assertIn("size unknown", model_menu._row_line(1, row, None, 10))
 
     def test_without_size_of_nothing_is_fetched(self):
-        model_wizard.build_menu([], 24.0, 32.0, recommended="qwen3.6:27b")
+        core_menu.build_menu([], 24.0, 32.0, recommended="qwen3.6:27b")
         self.assertEqual(self.calls, [])
 
 
@@ -127,25 +123,25 @@ class HuggingFaceSizes(_Net):
     FILES = [{"name": "m-Q4_K_M.gguf", "size": 2_400_000_000}, {"name": "m-Q8_0.gguf", "size": 8_500_000_000}]
 
     def test_search_row_shows_the_quant_that_would_be_pulled(self):  # pass/fail 2
-        with mock.patch.object(model_wizard, "hf_tree_files", return_value=self.FILES):
+        with mock.patch.object(hub, "hf_tree_files", return_value=self.FILES):
             info = download_size.hf_quant_size("u", "r", 24.0, 32.0)
         self.assertEqual(info["quant"], "Q8_0")  # the largest that fits 24 GB VRAM
         row = {"repo": "u/r", "quant": info["quant"], "size_gb": info["gb"], "size_source": info["source"]}
-        self.assertIn("Q8_0 8.5 GB download", model_wizard._search_size_text(row))
+        self.assertIn("Q8_0 8.5 GB download", model_menu._search_size_text(row))
 
     def test_no_files_means_no_size(self):
-        with mock.patch.object(model_wizard, "hf_tree_files", return_value=[]):
+        with mock.patch.object(hub, "hf_tree_files", return_value=[]):
             self.assertIsNone(download_size.hf_quant_size("u", "r", 24.0, 32.0))
-        self.assertEqual(model_wizard._search_size_text({"repo": "u/r"}), "")
+        self.assertEqual(model_menu._search_size_text({"repo": "u/r"}), "")
 
     def test_estimated_hf_size_is_labelled(self):
         # Q2_K is sized and only sets the parameter count; Q4_K_M has no size, so its size is an estimate.
         files = [{"name": "m-Q2_K.gguf", "size": 1_000_000_000}, {"name": "m-Q4_K_M.gguf", "size": None}]
-        with mock.patch.object(model_wizard, "hf_tree_files", return_value=files):
+        with mock.patch.object(hub, "hf_tree_files", return_value=files):
             info = download_size.hf_quant_size("u", "r", 24.0, 32.0)
         self.assertEqual(info["quant"], "Q4_K_M")
         self.assertEqual(info["source"], "estimate")
-        self.assertIn("(estimate)", model_wizard._search_size_text({"quant": "Q4_K_M", "size_gb": 2.0,
+        self.assertIn("(estimate)", model_menu._search_size_text({"quant": "Q4_K_M", "size_gb": 2.0,
                                                                     "size_source": "estimate"}))
 
 
@@ -188,16 +184,16 @@ class CouncilFixes(unittest.TestCase):
             self.assertIsNone(download_size.ollama_registry_size("qwen3:8b"))
 
     def test_the_hub_path_uses_the_same_host_opener(self):
-        handlers = download_size.model_wizard._HF_OPENER.handlers
-        self.assertTrue(any(isinstance(h, model_wizard._SameHostOnly) for h in handlers))
+        handlers = download_size.hub._HF_OPENER.handlers
+        self.assertTrue(any(isinstance(h, platform_http._SameHostOnly) for h in handlers))
 
     def test_a_network_failure_on_the_hub_stops_later_calls_in_the_run(self):
-        model_wizard._STATE["offline"] = False
-        self.addCleanup(lambda: model_wizard._STATE.__setitem__("offline", False))
+        hub._STATE["offline"] = False
+        self.addCleanup(lambda: hub._STATE.__setitem__("offline", False))
         with mock.patch.object(hub._HF_OPENER, "open", side_effect=urllib.error.URLError("down")):
-            self.assertEqual(model_wizard.hf_tree_files("u", "r"), [])
-        self.assertTrue(model_wizard._STATE["offline"])
-        with mock.patch.object(model_wizard, "hf_tree_files") as tree:
+            self.assertEqual(hub.hf_tree_files("u", "r"), [])
+        self.assertTrue(hub._STATE["offline"])
+        with mock.patch.object(hub, "hf_tree_files") as tree:
             self.assertIsNone(download_size.hf_quant_size("u", "r", 24.0, 32.0))
             tree.assert_not_called()
 
@@ -220,16 +216,16 @@ class FixPass(unittest.TestCase):
         download_size._STATE["started"] = 0.0
         with mock.patch.object(time, "monotonic", return_value=download_size.SIZE_BUDGET_S + 1.0), \
                 mock.patch.object(registry._OPENER, "open") as opened, \
-                mock.patch.object(model_wizard, "hf_tree_files") as tree:
+                mock.patch.object(hub, "hf_tree_files") as tree:
             self.assertIsNone(download_size._get_json("https://registry.ollama.ai/v2/x"))
             self.assertIsNone(download_size.hf_quant_size("u", "r", 24.0, 32.0))
         opened.assert_not_called()
         tree.assert_not_called()
 
     def test_the_hub_is_not_asked_again_when_it_is_offline(self):
-        model_wizard._STATE["offline"] = True
+        hub._STATE["offline"] = True
         res = {"free_disk_gb": 100, "disk_total_gb": 500}
-        with mock.patch("agl.app.pick._free_for_fit", return_value=(24.0, 32.0)),                 mock.patch.object(model_wizard, "hf_repo_info") as info,                 mock.patch.object(model_wizard, "hf_tree_files") as tree, mock.patch("builtins.print"):
+        with mock.patch("agl.app.pick._free_for_fit", return_value=(24.0, 32.0)),                 mock.patch.object(hub, "hf_repo_info") as info,                 mock.patch.object(hub, "hf_tree_files") as tree, mock.patch("builtins.print"):
             plan = pick._plan_download("hf.co/u/r:Q4_K_M", {}, res, ports=run.build_ports(), out=lambda *a, **k: None)
         self.assertIsNotNone(plan)
         info.assert_not_called()
@@ -258,7 +254,7 @@ class LookupWindow(unittest.TestCase):
         download_size._CACHE["qwen3:8b"] = 5_000_000_000
         download_size._STATE["started"] = 0.0
         download_size._STATE["offline"] = True
-        model_wizard._STATE["offline"] = True
+        hub._STATE["offline"] = True
         with mock.patch.object(time, "monotonic", return_value=download_size.SIZE_BUDGET_S + 1.0), \
                 mock.patch.object(registry._OPENER, "open") as opened:
             self.assertIsNone(download_size._get_json("https://registry.ollama.ai/v2/x"))

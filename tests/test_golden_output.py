@@ -13,7 +13,8 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import model_wizard  # noqa: E402
+from agl.core import menu  # noqa: E402
+from agl.ui import model_menu  # noqa: E402
 from env_fakes import color_env  # noqa: E402
 from real_tool import real_tool  # noqa: E402
 
@@ -27,7 +28,7 @@ def expected(name):
 
 class WizardMenuGolden(unittest.TestCase):
     def _render(self, vram_gb, ram_gb):
-        lines = model_wizard.render(model_wizard.build_menu([], vram_gb, ram_gb), None)
+        lines = model_menu.render(menu.build_menu([], vram_gb, ram_gb), None)
         return "\n".join(lines) + "\n"
 
     @color_env()

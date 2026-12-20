@@ -20,7 +20,9 @@ ROOT = Path(__file__).resolve().parent.parent
 ALLOWED_PREFIXES = ("google.antigravity",)
 # the root shells and the most lines each may have
 SHELL_CAPS = {"run.py": 199, "homeport.py": 120, "memory.py": 120, "agent_setup.py": 120,
-              "code_agent.py": 120, "serve.py": 120, "probe.py": 120}
+              "code_agent.py": 120, "serve.py": 120, "probe.py": 120,
+              "handoff.py": 120, "relay.py": 120}
+ALLOWED_ROOT_SHELLS = frozenset(SHELL_CAPS) | {"agent_with_workspace.py", "test_local.py", "app_roots.py"}
 
 
 def const_str(node):
@@ -98,8 +100,17 @@ def check_shell_caps(root):
     return found
 
 
+def check_root_files(root):
+    """Root .py files outside ALLOWED_ROOT_SHELLS, as 'path:1: message' strings."""
+    found = []
+    for path in sorted(root.glob("*.py")):
+        if path.name not in ALLOWED_ROOT_SHELLS:
+            found.append(f"{path.name}:1: root .py file outside the Layer contract shell list")
+    return found
+
+
 def main():
-    found = check(ROOT) + check_shell_caps(ROOT)
+    found = check(ROOT) + check_shell_caps(ROOT) + check_root_files(ROOT)
     for line in found:
         sys.stdout.write(line + "\n")
     if found:

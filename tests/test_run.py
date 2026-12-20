@@ -19,17 +19,15 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
-import download_size  # noqa: E402
 import memory  # noqa: E402
-import model_wizard  # noqa: E402
 import run  # noqa: E402
 import agl.app.agent  # noqa: E402
 import agl.app.probe  # noqa: E402
 import agl.app.server  # noqa: E402
 from agl.app import pick  # noqa: E402
-from agl.core import ranking  # noqa: E402
-from agl.platform import config, hardware, hub, ollama, process, registry, state  # noqa: E402
-from agl.ui import banner, pick_menu  # noqa: E402
+from agl.core import menu as core_menu, ranking  # noqa: E402
+from agl.platform import config, download_size, hardware, http, hub, ollama, process, registry, state  # noqa: E402
+from agl.ui import banner, model_menu, pick_menu  # noqa: E402
 from homeport_fakes import fake_homeport  # noqa: E402
 from env_fakes import color_env, no_hardware_probes  # noqa: E402
 from real_tool import real_tool  # noqa: E402
@@ -134,7 +132,7 @@ class Hardware(unittest.TestCase):
         with mock.patch("agl.platform.hardware.get_hardware_profile", return_value=hw), \
                 mock.patch("agl.platform.hardware.free_resources", return_value=free_of(hw)), \
                 mock.patch("agl.platform.ollama.installed_details", return_value={}), \
-                mock.patch("ledger.read", return_value=[]), \
+                mock.patch("agl.platform.state.read", return_value=[]), \
                 mock.patch("agl.app.pick.get_media_rows", return_value=[]), \
                 mock.patch("agl.platform.ollama.installed_models", return_value=set()), \
                 mock.patch.object(process.subprocess, "check_call", side_effect=lambda c: calls.append(c)), \
@@ -191,12 +189,12 @@ class ModelWizardInRun(unittest.TestCase):
                 mock.patch("agl.platform.hardware.get_hardware_profile", return_value=hw or self.HW), \
                 mock.patch("agl.platform.hardware.free_resources", return_value=free or free_of(hw or self.HW)), \
                 mock.patch("agl.platform.ollama.installed_details", return_value=details or {}), \
-                mock.patch("ledger.read", return_value=entries or []), \
+                mock.patch("agl.platform.state.read", return_value=entries or []), \
                 mock.patch("agl.app.pick.get_media_rows", return_value=list(media)), \
-                mock.patch.object(model_wizard, "hf_repo_info", return_value=HF_INFO), \
-                mock.patch.object(model_wizard, "hf_tree_files", return_value=list(hf_files)), \
+                mock.patch.object(hub, "hf_repo_info", return_value=HF_INFO), \
+                mock.patch.object(hub, "hf_tree_files", return_value=list(hf_files)), \
                 mock.patch("agl.platform.ollama.installed_models", return_value=set(installed)), \
-                mock.patch.object(model_wizard, "tag_exists", return_value=registry), \
+                mock.patch("agl.platform.registry.tag_exists", return_value=registry), \
                 mock.patch.object(process.subprocess, "check_call", side_effect=fake_pull), \
                 mock.patch("builtins.input", side_effect=ask), \
                 contextlib.redirect_stdout(out):
@@ -216,7 +214,7 @@ class ModelWizardInRun(unittest.TestCase):
     INSTALLED = {"gemma2:27b", "qwen2.5:14b"}
 
     def row(self, tag, installed=None):
-        menu = model_wizard.build_menu(installed or self.INSTALLED, 16.0, 128.0)
+        menu = core_menu.build_menu(installed or self.INSTALLED, 16.0, 128.0)
         return str([m["tag"] for m in menu].index(tag) + 1)
 
     def test_not_interactive_is_the_old_automatic_pick_and_never_asks(self):
@@ -269,7 +267,7 @@ class ModelWizardInRun(unittest.TestCase):
     HF = "hf.co/mradermacher/nanbeige4.1-3b-gguf:q4_k_m"
 
     def sel_hf(self, status, detail=None, **kw):
-        with mock.patch.object(model_wizard, "hf_check", return_value=(status, detail)) as check:
+        with mock.patch.object(hub, "hf_check", return_value=(status, detail)) as check:
             got, pulls, wrote = self.sel(self.INSTALLED, [self.HF], **kw)
         return got, pulls, wrote, check
 
@@ -281,7 +279,7 @@ class ModelWizardInRun(unittest.TestCase):
 
     def test_typed_hf_tag_that_is_a_404_is_refused_and_nothing_is_pulled(self):
         # v1.2.2: a refused tag re-asks; Enter then keeps the current model
-        with mock.patch.object(model_wizard, "hf_check", return_value=("missing", None)):
+        with mock.patch.object(hub, "hf_check", return_value=("missing", None)):
             got, pulls, _ = self.sel(self.INSTALLED, [self.HF, ""])
         self.assertEqual((got, pulls), ("qwen2.5:14b", []))
         self.assertIn("not found on Hugging Face", self.printed)
@@ -296,7 +294,7 @@ class ModelWizardInRun(unittest.TestCase):
         self.assertIn("Quants it has: Q4_K_M, Q8_0", self.printed)
 
     def test_cli_hf_model_is_vetted_too(self):
-        with mock.patch.object(model_wizard, "hf_check", return_value=("missing", None)):
+        with mock.patch.object(hub, "hf_check", return_value=("missing", None)):
             got, pulls, _ = self.sel(self.INSTALLED, interactive=False, requested="hf.co/nobody/nothing:q4_k_m")
         self.assertEqual((got, pulls), (None, []))
 
@@ -384,7 +382,7 @@ class ModelWizardInRun(unittest.TestCase):
 
     def test_typed_hf_repo_that_does_not_exist_is_refused_before_the_prompt(self):
         missing = {"status": "missing", "gated": False, "license": None}
-        with mock.patch.object(model_wizard, "hf_repo_info", return_value=missing), \
+        with mock.patch.object(hub, "hf_repo_info", return_value=missing), \
                 mock.patch("builtins.input", side_effect=AssertionError("must not ask for a repo that is not there")), \
                 mock.patch.object(process.subprocess, "check_call", side_effect=AssertionError("must not pull")), \
                 contextlib.redirect_stdout(io.StringIO()) as shown:
@@ -401,7 +399,7 @@ class ModelWizardInRun(unittest.TestCase):
     def test_gated_repo_is_skipped_with_its_page(self):
         plan_out = io.StringIO()
         info = {"status": "ok", "gated": True, "license": "llama3"}
-        with mock.patch.object(model_wizard, "hf_repo_info", return_value=info), \
+        with mock.patch.object(hub, "hf_repo_info", return_value=info), \
                 mock.patch("builtins.input", side_effect=AssertionError("must not ask for a gated repo")), \
                 mock.patch.object(process.subprocess, "check_call", side_effect=AssertionError("must not pull")), \
                 contextlib.redirect_stdout(plan_out):
@@ -413,8 +411,8 @@ class ModelWizardInRun(unittest.TestCase):
         tier = ranking.hardware_tier_model(0.0, 32.0)
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            menu = model_wizard.build_menu(set(), 0.0, 32.0, recommended=tier)
-            model_wizard.choose(menu, tier, input_fn=lambda _="": "")
+            menu = core_menu.build_menu(set(), 0.0, 32.0, recommended=tier)
+            model_menu.choose(menu, tier, input_fn=lambda _="": "")
         text = out.getvalue()
         self.assertIn("qwen2.5-coder:7b", text)
         self.assertIn("current", text)
@@ -424,7 +422,7 @@ class ModelWizardInRun(unittest.TestCase):
     def test_empty_machine_menu_printed_by_run_marks_the_tier_pick(self):
         """Goes through the pick use case, so dropping recommended= there fails this."""
         hw = {"ram_gb": 32.0, "vram_gb": 0.0, "gpu_name": "x"}
-        import download_size
+        from agl.platform import download_size
         download_size.reset_cache()
         with mock.patch.object(download_size, "_get_json", return_value=None):  # offline: no registry answer
             self.sel(set(), [""], hw=hw)
@@ -510,10 +508,10 @@ class ModelWizardInRun(unittest.TestCase):
                 mock.patch("agl.platform.hardware.get_hardware_profile", return_value={"ram_gb": 32.0, "vram_gb": 0.0, "gpu_name": "x"}), \
                 mock.patch("agl.platform.hardware.free_resources", return_value=free_of({"ram_gb": 32.0, "vram_gb": 0.0})), \
                 mock.patch("agl.platform.ollama.installed_details", return_value={}), \
-                mock.patch("ledger.read", return_value=[]), \
+                mock.patch("agl.platform.state.read", return_value=[]), \
                 mock.patch("agl.app.pick.get_media_rows", return_value=[]), \
                 mock.patch("agl.platform.ollama.installed_models", return_value=set()), \
-                mock.patch.object(model_wizard, "tag_exists", return_value=True), \
+                mock.patch.object(registry, "tag_exists", return_value=True), \
                 mock.patch.object(process.subprocess, "check_call", side_effect=lambda c: pulls.append(c)), \
                 mock.patch.object(sys, "stdin", _Tty()), \
                 mock.patch.object(sys, "stdout", out), \
@@ -720,7 +718,7 @@ class PullFailure(unittest.TestCase):
         with mock.patch("agl.platform.hardware.get_hardware_profile", return_value={"ram_gb": 32.0, "vram_gb": 0.0, "gpu_name": "x"}), \
                 mock.patch("agl.platform.hardware.free_resources", return_value=free_of({"ram_gb": 32.0, "vram_gb": 0.0})), \
                 mock.patch("agl.platform.ollama.installed_details", return_value={}), \
-                mock.patch("ledger.read", return_value=[]), \
+                mock.patch("agl.platform.state.read", return_value=[]), \
                 mock.patch("agl.app.pick.get_media_rows", return_value=[]), \
                 mock.patch("agl.platform.ollama.installed_models", return_value=set()), \
                 mock.patch.object(process.subprocess, "check_call", side_effect=OSError("boom")), \
@@ -897,7 +895,7 @@ DAY = 24 * 3600
 class CheckUpgradesCommand(unittest.TestCase):
     def run_cmd(self, installed, reachable=True, argv=("--check-upgrades",)):
         out = io.StringIO()
-        with mock.patch.object(model_wizard, "registry_reachable", return_value=reachable), \
+        with mock.patch.object(registry, "registry_reachable", return_value=reachable), \
                 mock.patch("agl.platform.hardware.get_hardware_profile", return_value=HW), \
                 mock.patch("agl.platform.hardware.free_resources", return_value={}), \
                 mock.patch("agl.app.pick._free_for_fit", return_value=(24.0, 64.0)), \
@@ -923,7 +921,7 @@ class CheckUpgradesCommand(unittest.TestCase):
         self.assertIn("couldn't check", text)
 
     def test_an_exception_still_exits_0(self):
-        with mock.patch.object(model_wizard, "registry_reachable", side_effect=RuntimeError("boom")), \
+        with mock.patch.object(registry, "registry_reachable", side_effect=RuntimeError("boom")), \
                 contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertEqual(pick.run_check_upgrades(ports=run.build_ports(), out=banner.out), 0)
         self.assertIn("couldn't check", out.getvalue())
@@ -952,7 +950,7 @@ class InteractiveOffer(unittest.TestCase):
 
     def test_offer_is_a_catalog_row_and_never_prompts(self):
         row = self.offer()
-        self.assertIn(row["tag"], [t for t, _, _ in model_wizard.CATALOG])
+        self.assertIn(row["tag"], [t for t, _, _ in core_menu.CATALOG])
         self.assertEqual(row["current"], "llama3.2:3b")
 
     def test_a_stay_is_written_for_seven_days(self):
@@ -990,27 +988,27 @@ class InteractiveOffer(unittest.TestCase):
 class SameHostRegistry(unittest.TestCase):
     def test_a_cross_host_redirect_is_not_followed(self):
         req = urllib.request.Request("https://registry.ollama.ai/v2/library/x/manifests/latest", method="HEAD")
-        handler = model_wizard._SameHostOnly()
+        handler = http._SameHostOnly()
         self.assertIsNone(handler.redirect_request(req, None, 302, "Found", {}, "https://elsewhere.example/blob"))
 
     def test_tag_exists_is_unknown_when_the_registry_redirects_away(self):
         redirect = urllib.error.HTTPError("https://registry.ollama.ai/v2/x", 302, "Found", {}, None)
         with mock.patch.object(registry._OPENER, "open", side_effect=redirect), \
                 mock.patch.object(urllib.request, "urlopen", side_effect=AssertionError("must use the same-host opener")):
-            self.assertIsNone(model_wizard.tag_exists("qwen3.6:27b"))
+            self.assertIsNone(registry.tag_exists("qwen3.6:27b"))
 
     def test_hf_repo_info_goes_through_the_same_host_opener(self):
         missing = urllib.error.HTTPError("https://huggingface.co/api/models/u/r", 404, "Not Found", {}, None)
         with mock.patch.object(hub._HF_OPENER, "open", side_effect=missing), \
                 mock.patch.object(urllib.request, "urlopen", side_effect=AssertionError("must use the same-host opener")):
-            self.assertEqual(model_wizard.hf_repo_info("u", "r")["status"], "missing")
-            self.assertEqual(model_wizard.hf_check("hf.co/u/r:Q4_K_M")[0], "missing")
+            self.assertEqual(hub.hf_repo_info("u", "r")["status"], "missing")
+            self.assertEqual(hub.hf_check("hf.co/u/r:Q4_K_M")[0], "missing")
 
 
 class CatalogRefresh(unittest.TestCase):
     def test_refreshed_sizes_and_new_entries(self):
-        sizes = {t: s for t, s, _ in model_wizard.CATALOG}
-        self.assertEqual(model_wizard.CATALOG_VERIFIED, "2026-11-15")
+        sizes = {t: s for t, s, _ in core_menu.CATALOG}
+        self.assertEqual(core_menu.CATALOG_VERIFIED, "2026-11-15")
         self.assertEqual(sizes["gpt-oss:20b"], 14.0)
         self.assertEqual(sizes["qwen3-coder:30b"], 19.0)
         self.assertEqual(sizes["devstral-small-2:24b"], 15.0)

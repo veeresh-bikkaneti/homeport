@@ -22,7 +22,7 @@ NAMED = (
     "site/index.html", "site/public/game/index.html", "site/scripts/build-docs.mjs",
     "site/scripts/og-image.mjs", "site/src/steps.js", "site/src/styles.css", "site/package.json",
     "run.py", "memory.py", "serve.py", "code_agent.py", "agent_with_workspace.py", "test_local.py",
-    "run.ps1", "setup.bat", "setup.sh", "docker-test-drive.sh",
+    "run.ps1", "setup.bat", "setup.sh", "scripts/docker-test-drive.sh",
 )
 OLD_NAME = re.compile(
     r"local (google )?antigravity\b(?! sdk)|antigravity local\b(?![- ]models)|google antigravity - "

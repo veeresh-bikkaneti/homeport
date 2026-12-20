@@ -13,6 +13,7 @@ import re
 import socket
 import time
 
+from agl.core.ledger import _stamp_epoch as _stamp
 from agl.platform import userdata
 from agl.platform.setup_record import read_record, record_setup, start_record  # noqa: F401  (setup writes go through this port)
 from agl.platform.userdata import restore_user_env, set_user_env  # noqa: F401  (user-scope env vars go through this port)
@@ -25,11 +26,6 @@ UPGRADE_STAY_SECONDS = 7 * 24 * 3600  # a "stay" answer quiets that one model fo
 
 def ledger_path(home=None, env=None):
     return userdata.data_dir(home, env) / LEDGER_NAME
-
-
-def _stamp(epoch):
-    # same one-line body as ledger._stamp_epoch (kept there for the pure read side): the format lives in both places until Phase 6
-    return datetime.datetime.fromtimestamp(epoch, datetime.timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
 def _ends_mid_line(path):

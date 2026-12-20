@@ -71,14 +71,11 @@ logs/
 *.bak
 .pytest_cache/
 
-# Agent workspace outputs (only .gitkeep is tracked; the setup demo regenerates index.html each run)
-workspace/*
-!workspace/.gitkeep
+# Agent workspace outputs (the setup demo regenerates index.html each run)
+workspace/
 
 # Memory Fabric database (rebuilt locally with 'python memory.py index')
-.memory/*.sqlite
-.memory/*.db
-!.memory/.gitkeep
+.memory/
 
 # Local claim checks (rebuilt on this machine)
 .claim_cache.sqlite
@@ -123,3 +120,9 @@ workspace/*
 
 # Island stills: rebuilt by assets/island/build_island.py
 /assets/island/renders/
+
+# Untracked tool/archive/handover artifacts and local run state
+.agl-run/
+.agents/skills/archify/
+docs/handover/
+docs/swarm-dec04.zip

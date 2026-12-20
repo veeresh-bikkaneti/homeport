@@ -8,8 +8,6 @@ import asyncio
 import os
 import sys
 
-import task_report
-
 try:  # load .env next to this script, not from the working folder
     from dotenv import load_dotenv
     load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
@@ -26,11 +24,11 @@ if sys.platform == "win32":  # UTF-8 console output, so charmap errors cannot st
 try:
     from agl.app import agent_code, agent_state
     from agl.app.agent_session import resolve_model
-    from agl.platform import config, ollama, step_io, userdata
+    from agl.platform import config, ollama, step_io, task_report, userdata
     from agl.ui import agent_print, cli_help
     import agent_setup  # the stage 4 window reader; `/steps` reads the window when it runs
 except ImportError:  # a bare copy of this script, with no agl/ beside it (tests copy it that way)
-    agent_code = agent_state = config = ollama = step_io = userdata = cli_help = agent_setup = None
+    agent_code = agent_state = config = ollama = step_io = task_report = userdata = cli_help = agent_setup = None
 try:
     import memory
     from agl.platform.embeddings import EmbeddingProvider

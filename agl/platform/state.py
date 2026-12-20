@@ -14,7 +14,8 @@ import socket
 import time
 
 from agl.platform import userdata
-from agl.platform.setup_record import record_setup, start_record  # noqa: F401  (setup writes go through this port)
+from agl.platform.setup_record import read_record, record_setup, start_record  # noqa: F401  (setup writes go through this port)
+from agl.platform.userdata import restore_user_env, set_user_env  # noqa: F401  (user-scope env vars go through this port)
 
 LEDGER_NAME = "ledger.jsonl"
 REASON_CAP = 500

@@ -151,8 +151,16 @@ def write_from_checkpoint(repo, now=None, git_run=None, out=print):  # same guar
     """Write HANDOFF.md from <repo>/.agl/checkpoint.md. Refuses when there is no checkpoint yet."""
     source = Path(repo) / ".agl" / "checkpoint.md"
     if not source.is_file():
-        raise HandoffError(f"No checkpoint at {source}. Run a task with /steps first, pass --workspace <your "
-                           "project folder>, or use --transcript.")
+        raise HandoffError(
+            f"No checkpoint at {source}.\n"
+            "To make one:\n"
+            "  - Run a task with /steps in Homeport chat (it writes .agl/checkpoint.md as it runs), or\n"
+            f'  - Run a coding app setup (for example: python run.py --agent claude --workspace "{repo}") '
+            "and answer y when it offers .agl/checkpoint.md, or\n"
+            f"  - Create {source} yourself with what is done and what is next.\n"
+            "If your checkpoint is in another folder, pass --workspace <your project folder>. "
+            "For a Claude Code transcript, use --transcript <path>."
+        )
     return agent_session.write_handoff(
         source, repo, now=now, git_run=git_run, out=out, is_tracked=agent_proc.is_tracked,
         read_records=lambda p: agent_files.read_text_or(p, ""), summarize=lambda text: text,

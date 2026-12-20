@@ -52,7 +52,78 @@ def check_safe_install_dir(project_dir, *, ports, out=print):
     return True
 
 
-def bootstrap_venv(*, ports, out=print):
+def default_data_dir(project_dir):
+    """Default data folder on the same drive as the clone (e.g. D:\\homeport-data)."""
+    drive, _rest = os.path.splitdrive(os.path.abspath(str(project_dir)))
+    return os.path.join(drive + os.sep, "homeport-data") if drive else os.path.join(os.path.expanduser("~"), ".homeport")
+
+
+def _env_has_data_dir(env):
+    upper = {k.upper(): (v or "").strip() for k, v in env.items()}
+    return bool(upper.get("HOMEPORT_HOME") or upper.get("ANTIGRAVITY_LOCAL_HOME"))
+
+
+def _prompt_data_dir(default, *, args, input_fn, out):
+    """Ask once where data and models go; --yes and --answers keep the default and say so."""
+    out("  Where should Homeport keep its data and Ollama models?")
+    if getattr(args, "yes", False):
+        out(f"  --yes: using default {default}.")
+        return default
+    if getattr(args, "answers", None) is not None:
+        out(f"  --answers: using default {default}.")
+        return default
+    if input_fn is input and not getattr(sys.stdin, "isatty", lambda: False)():
+        out(f"  Using default {default}.")
+        return default
+    try:
+        typed = input_fn(f"  [Enter keeps {default}] > ").strip()
+    except (EOFError, KeyboardInterrupt):
+        typed = ""
+    return typed or default
+
+
+def choose_data_dir(*, project_dir, ports, out=print, input_fn=input, args=None):
+    """On the first Windows setup run without HOMEPORT_HOME, ask once where data and models go.
+
+    Sets HOMEPORT_HOME and OLLAMA_MODELS at user scope (no admin rights) and records them plus the
+    created data folder so uninstall puts everything back. Never restarts Ollama.
+    """
+    state = getattr(ports, "state", None)
+    if not ports.IS_WIN or state is None or not hasattr(state, "set_user_env"):
+        return None
+    if _env_has_data_dir(ports.environ_copy()):
+        return None
+    read_record = getattr(state, "read_record", None)
+    if read_record is not None and read_record() is not None:
+        return None
+    default = default_data_dir(project_dir)
+    chosen = _prompt_data_dir(default, args=args, input_fn=input_fn, out=out)
+    from agl.app.uninstall import data_problem
+    problem = data_problem(chosen)
+    if problem:
+        out(f"  Cannot use {chosen}: {problem} Keeping the default location.")
+        return None
+    models_dir = os.path.join(chosen, "models")
+    had_home, old_home = state.set_user_env("HOMEPORT_HOME", chosen)
+    had_models, old_models = state.set_user_env("OLLAMA_MODELS", models_dir)
+    os.environ["HOMEPORT_HOME"] = chosen
+    os.environ["OLLAMA_MODELS"] = models_dir
+    try:
+        os.makedirs(chosen, exist_ok=True)
+    except OSError:
+        pass
+    getattr(state, "start_record", lambda: None)()
+    rec = getattr(state, "record_setup", lambda *a, **k: None)
+    rec("folder", chosen)
+    rec("env", "HOMEPORT_HOME", backup=old_home if had_home else None)
+    rec("env", "OLLAMA_MODELS", backup=old_models if had_models else None)
+    out(f"  Set HOMEPORT_HOME={chosen} (user scope, no admin rights).")
+    out(f"  Set OLLAMA_MODELS={models_dir} (user scope, no admin rights).")
+    out("  Note: Ollama reads OLLAMA_MODELS only when it starts (Homeport will not restart it).")
+    return chosen
+
+
+def bootstrap_venv(*, ports, out=print, args=None, input_fn=input):
     """Create virtual environment and install requirements if not inside one."""
     # The system-folder guard moved to run.py's entry so it also fires when the venv exists.
     project_dir = getattr(ports, "PROJECT_DIR", os.getcwd())
@@ -65,6 +136,7 @@ def bootstrap_venv(*, ports, out=print):
         os.path.join(venv_dir, "Scripts" if ports.IS_WIN else "bin", "python.exe" if ports.IS_WIN else "python"),
     )
 
+    choose_data_dir(project_dir=project_dir, ports=ports, out=out, input_fn=input_fn, args=args)
     getattr(getattr(ports, "state", None), "start_record", lambda: None)()  # the record starts empty, kept once made
     if os.environ.get("HOMEPORT_INSTALLED_PYTHON") == "1":  # run.bat installed Python with winget just now
         getattr(ports.state, "record_setup", lambda *a, **k: None)("app", "python")

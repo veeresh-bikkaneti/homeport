@@ -88,6 +88,9 @@ def _handoff_prompt(workspace, find_handoff, continue_prompt, out):
     found = find_handoff(workspace)
     if found is None:
         out(f"       Continue : no HANDOFF.md found from {workspace} up to the repo root, so starting without the prompt.")
+        out("       To make one: create .agl/checkpoint.md (run /steps in Homeport chat, or answer y when Homeport offers it),")
+        out(f'       then run: python run.py handoff --from-checkpoint --workspace "{workspace}"')
+        out("       (for a Claude Code transcript, use: python run.py handoff --transcript <path>).")
         return None
     out(f"       Continue : starting with the prompt that names {found}.")
     return continue_prompt(found)

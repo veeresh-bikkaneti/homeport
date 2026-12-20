@@ -10,7 +10,7 @@ import os
 from typing import Any
 
 from agl.app import step_runner
-from agl.core import checkpoint, steps
+from agl.core import prompt_fit, steps
 from agl.core.verification_prompts import MAIN_SYSTEM_PROMPT
 
 COMMAND = "/steps"
@@ -50,6 +50,87 @@ def plain_text(text: str, *, keep_newlines: bool = False) -> str:
     return "".join(ch for ch in text if ch in keep or ch.isprintable())
 
 
+_HIDE_THINKING = frozenset({"0", "false", "no", "off"})
+THINK_OPEN, THINK_CLOSE = "<think>", "</think>"
+THINK_MAX_LINES, THINK_MAX_CHARS = 8, 600
+
+
+def show_thinking_enabled(environ: Any = None) -> bool:
+    """True unless AGL_SHOW_THINKING is set to 0/false/no/off."""
+    env = os.environ if environ is None else environ
+    value = (env.get("AGL_SHOW_THINKING") or "").strip().lower()
+    return value not in _HIDE_THINKING
+
+
+def extract_chunk_thinking(chunk: Any) -> tuple[str, str]:
+    """`(thinking, answer)` from one streamed chunk. Handles object attributes or plain text."""
+    for key in ("thinking", "reasoning", "reasoning_content"):
+        value = getattr(chunk, key, None)
+        if isinstance(value, str) and value:
+            answer = getattr(chunk, "content", None)
+            if not isinstance(answer, str):
+                answer = "" if type(chunk) is not str else str(chunk)
+            return value, answer
+    return "", str(chunk)
+
+
+def format_thinking_block(text: str, *, color: bool = True, max_lines: int = THINK_MAX_LINES,
+                          max_chars: int = THINK_MAX_CHARS) -> str:
+    """A dim, short `Thinking:` block capped to `max_lines` / `max_chars`."""
+    cleaned = plain_text((text or "").strip(), keep_newlines=True)
+    if not cleaned:
+        return ""
+    lines = cleaned.splitlines()
+    clipped = False
+    if len(lines) > max_lines:
+        lines = lines[:max_lines]
+        clipped = True
+    body = "\n".join(lines)
+    if len(body) > max_chars:
+        body = body[:max_chars].rstrip()
+        clipped = True
+    indented = "\n".join(f"  {line}" for line in body.splitlines())
+    if clipped:
+        indented += "\n  ..."
+    block = f"Thinking:\n{indented}\n"
+    if color and not os.environ.get("NO_COLOR"):
+        return f"\x1b[2m{block}\x1b[0m"
+    return block
+
+
+class ThinkStreamSplitter:
+    """Splits streamed text chunks into `(thinking_parts, answer_parts)` across `<think>...</think>` tags."""
+
+    def __init__(self) -> None:
+        self._buf = ""
+        self._in_think = False
+
+    def feed(self, text: str) -> tuple[str, str]:
+        self._buf += text
+        think_out: list[str] = []
+        ans_out: list[str] = []
+        while self._buf:
+            tag = THINK_CLOSE if self._in_think else THINK_OPEN
+            pos = self._buf.find(tag)
+            if pos >= 0:
+                target = think_out if self._in_think else ans_out
+                target.append(self._buf[:pos])
+                self._buf = self._buf[pos + len(tag):]
+                self._in_think = not self._in_think
+                continue
+            keep = len(tag) - 1
+            if len(self._buf) > keep:
+                target = think_out if self._in_think else ans_out
+                target.append(self._buf[:-keep])
+                self._buf = self._buf[-keep:]
+            break
+        return "".join(think_out), "".join(ans_out)
+
+    def flush(self) -> tuple[str, str]:
+        rest, self._buf = self._buf, ""
+        return (rest, "") if self._in_think else ("", rest)
+
+
 def _io(ports: Any, workspace: Any) -> Any:
     """The step I/O port, or None when step mode can't run here (no port, or no workspace)."""
     io = getattr(ports, "step_io", None)
@@ -82,7 +163,7 @@ async def _run(task: str, *, io: Any, new_agent: Any, workspace: Any, window: in
         read_ck=lambda: io.read_checkpoint(workspace),
         write_ck=lambda text: io.write_checkpoint(workspace, text),
         snapshot=lambda: ports.task_report.snapshot(workspace),
-        window=window, system_tokens=checkpoint.tokens(MAIN_SYSTEM_PROMPT),
+        window=window, system_tokens=prompt_fit.fixed_tokens(MAIN_SYSTEM_PROMPT),
         input_fn=input_fn, out=_Writer(out), now=_now,
         checkpoint_path=str(io.checkpoint_path(workspace)),
         run_test=lambda cmd: io.run_test(cmd, workspace),

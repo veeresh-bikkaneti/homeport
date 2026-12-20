@@ -26,19 +26,27 @@ def forget(store, persona_id, index, expected=None):
     return store.forget_fact(persona_id, index, expected)
 
 
+def _extract_thinking(result):
+    value = getattr(result, "thinking", "")
+    return value if isinstance(value, str) else ""
+
+
 def chat(store, model_call, persona_id, message):
-    """Send one message, record both sides in this persona's history, return the reply text."""
+    """Send one message, record both sides in this persona's history (never thinking), return the reply text."""
     message, result, generation = _run(store, model_call, persona_id, message)
-    reply = result if isinstance(result, str) else "".join(result)
+    thinking = _extract_thinking(result)
+    reply = str(result) if isinstance(result, str) else "".join(result)
     store.append_exchange(persona_id, message, reply, generation)
-    return reply
+    return core.ModelReply(reply, thinking) if thinking else reply
 
 
 def stream_chat(store, model_call, persona_id, message):
-    """Yield reply chunks as they come; history is recorded once the stream finishes."""
+    """Yield reply chunks as they come; history is recorded once the stream finishes (never thinking)."""
     message, result, generation = _run(store, model_call, persona_id, message)
+    thinking = _extract_thinking(result)
     parts = []
     for chunk in (result if not isinstance(result, str) else [result]):
-        parts.append(chunk)
-        yield chunk
+        text = str(chunk)
+        parts.append(text)
+        yield core.ModelReply(text, thinking) if thinking and len(parts) == 1 else text
     store.append_exchange(persona_id, message, "".join(parts), generation)

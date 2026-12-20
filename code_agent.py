@@ -61,20 +61,20 @@ def _sdk():
     return agent_code.Sdk(Agent, agent_state.with_state(LocalOpenAIAgentConfig, userdata.data_dir), policy, CapabilitiesConfig)
 
 
+def _steps_cfg(model, base_url):
+    win = lambda: None if agent_setup is None or os.environ.get("LOCAL_LLM_BACKEND") == "openai" else agent_setup.live_window(model, base_url)  # noqa: E731
+    return {"ports": argparse.Namespace(step_io=step_io, task_report=task_report), "window_of": win}
+
 async def run_interactive_session(base_url, model, workspace_dir, with_memory=False):
-    """Run an interactive pair-programming session with the local agent."""
-    steps ={"ports": argparse.Namespace(step_io=step_io, task_report=task_report),
-             "window_of": lambda: None if agent_setup is None or os.environ.get("LOCAL_LLM_BACKEND") == "openai"
-             else agent_setup.live_window(model, base_url)}
     await agent_code.run_interactive_session(base_url, model, workspace_dir, with_memory, sdk=_sdk(),
                                              input_fn=input, memory_search=_memory_search, wiki_dir=WIKI_DIR,
-                                             view=agent_print, steps=steps)
-
+                                             view=agent_print, steps=_steps_cfg(model, base_url))
 
 async def run_one_shot(base_url, model, workspace_dir, task, with_memory=False):
-    """Run a single autonomous task from CLI arguments and exit."""
+    steps = _steps_cfg(model, base_url)
     await agent_code.run_one_shot(base_url, model, workspace_dir, task, with_memory, sdk=_sdk(),
-                                  memory_search=_memory_search, task_report=task_report, view=agent_print)
+                                  memory_search=_memory_search, task_report=task_report, view=agent_print,
+                                  input_fn=input, window_of=steps["window_of"], steps=steps)
 
 
 def _parser():

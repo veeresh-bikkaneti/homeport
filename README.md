@@ -498,7 +498,15 @@ Add `--config` to set an app up without starting it, for example `ollama launch 
 
 ## Step mode: `/steps <task>` in the shell
 
-Big task, small model? Type `/steps <task>` and the shell splits it into 2 to 8 steps. You type `y` to accept the plan. Each step runs in a fresh chat, so the model sees only the checkpoint and that one step. Quit any time: the next start offers to resume at the first open step. Optional: type a test command after the plan, and a step passes only when the model says yes and the test exits 0. The test command is kept for that run only and is asked again on resume. A prompt is never cut, even when it is too big. When it is bigger than the window once you add the instructions, the tools, the chat so far and room for the reply, the shell says so and asks `Send anyway? [Y/n]`: Enter sends it unchanged, `n` or end of input holds it, and `/steps` turns it into a step-mode task.
+Big task, small model? Type `/steps <task>` and the shell splits it into 2 to 8 steps. You type `y` to accept the plan. If the task itself does not fit the model's window, the full text is saved to `.agl/task.md` in the workspace and planned from chunks that each fit, so nothing is cut silently or refused. Each step runs in a fresh chat, so the model sees only the checkpoint and that one step. Quit any time: the next start offers to resume at the first open step. Optional: type a test command after the plan, and a step passes only when the model says yes and the test exits 0. The test command is kept for that run only and is asked again on resume. A prompt is never cut, even when it is too big. When it is bigger than the window once you add the instructions, the tools, the chat so far and room for the reply, the shell (and `code_agent.py`) says so and asks `Send anyway? [Y/n]`: Enter sends it unchanged, `n` or end of input holds it, and `/steps` turns it into a step-mode task.
+
+## How the tool loop runs (reason, act, observe)
+
+Homeport does not add a custom ReAct or chain-of-thought prompt template. Instead, the `google-antigravity` SDK drives the reason → act → observe loop around each `agent.chat(...)` call:
+
+- **Reason:** The model reads the prompt, tool instructions (`agl/core/tool_prompts.py`), and workspace context. When a thinking model returns a `thinking`, `reasoning`, or `reasoning_content` field (or `<think>` block), the shell shows a short dim `Thinking:` block (hide with `AGL_SHOW_THINKING=0`) and Home Chat folds it under the answer. Thinking is never saved to history or sent back to the model.
+- **Act:** The SDK executes file and shell tool calls allowed by `agl/app/agent_policy.py` (which asks `[y/N]` before shell commands unless `AGL_AUTONOMOUS=1`).
+- **Observe:** Tool results return to the model inside the same turn until it replies. In the built-in shell this runs through `agl/app/agent.py` (`_run_shell`, `_send_turn`, `_stream_reply`); in `code_agent.py` through `agl/app/agent_code.py` (`chat_loop`, `execute_task`); and in step mode through `agl/app/step_runner.py` (`_plan`, `_attempt`, `_check`).
 
 ## Run without a terminal
 

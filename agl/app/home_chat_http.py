@@ -48,6 +48,15 @@ def bound_handler(store, model_call, log=None):
     return handle_request
 
 
+def _chat_response(store, model_call, data):
+    chunks = list(chat_app.stream_chat(store, model_call, data.get("persona_id", ""), data.get("message", "")))
+    thinking = next((getattr(c, "thinking", "") for c in chunks if getattr(c, "thinking", "")), "")
+    payload = {"reply": "".join(str(c) for c in chunks)}  # the page reads one reply; no chunk list goes back
+    if thinking:
+        payload["thinking"] = thinking
+    return 200, payload
+
+
 def _route(method, path, data, store, model_call):
     if path == "/api/chat/personas" and method == "GET":
         return 200, {"personas": store.list()}
@@ -55,8 +64,7 @@ def _route(method, path, data, store, model_call):
         persona = store.create(data.get("name", ""), data.get("system_prompt", ""), data.get("model", ""))
         return 201, {"persona": persona}
     if path == "/api/chat" and method == "POST":
-        chunks = list(chat_app.stream_chat(store, model_call, data.get("persona_id", ""), data.get("message", "")))
-        return 200, {"reply": "".join(chunks)}  # the page reads one reply; no chunk list goes back
+        return _chat_response(store, model_call, data)
     if path == "/api/chat/reset" and method == "POST":
         store.hard_reset(data.get("persona_id", ""), confirm=data.get("confirm") is True)
         return 200, {"reset": data.get("persona_id", "")}

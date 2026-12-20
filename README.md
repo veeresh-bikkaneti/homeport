@@ -515,14 +515,14 @@ python run.py --answers docs/examples/qa-answers.txt
 The file has no comments, because every line is an answer. A file for a card that needs no download looks like this (the real one is [docs/examples/qa-answers.txt](docs/examples/qa-answers.txt)):
 
 ```
-shell
 1
+shell
 n
 n
 n
 ```
 
-That is the app (`shell`), the model (row 1), then `n` for any `Download it now? [y/N]` style question. Two things to know:
+That is the model (row 1), the coding app (`shell`), then `n` for any `Download it now? [y/N]`, context-window, or VS Code Chat question. Row 1 should be a model that shows `edits files`, because `/steps` needs one that can edit files. Two things to know:
 
 - **A `y` downloads, same as typing it.** `Download it now? [y/N]` with a `y` pulls the model, however big it is. In an unattended file, say `n`.
 - **Running out stops the run.** When the file has no line left for a question, the run prints `answers file ran out at: <the question>` and exits with code 3. A missing answer never means yes.

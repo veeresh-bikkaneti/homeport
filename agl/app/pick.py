@@ -389,16 +389,15 @@ def _plan_download(tag, hw, res, *, ports, out):
     return plan
 
 
-def _pull_with_gate(tag, interactive, hw, res, *, ports, out):
-    """The only way a model gets downloaded. Asks first, every time, whatever the size. Only a typed y pulls.
-    --yes, piped input and CI never download: they print the exact command and return None."""
+def _pull_with_gate_status(tag, interactive, hw, res, *, ports, out):
+    """The only way a model gets downloaded. Returns (pulled_tag_or_None, status)."""
     if flags.offline(os.environ):
         text = str(tag or "")
         if not text.isascii() or ".." in text or not menu.TAG_RE.fullmatch(text.lower()):
             out(f"       {tag!r} is not a model tag. Nothing was downloaded.")
         else:
             out(f"\n🛑 {flags.offline_pull_line(text)}\n")
-        return None
+        return None, "offline"
     plan_fn = getattr(ports, "_plan_download", None)
     if plan_fn is not None:
         try:
@@ -408,12 +407,12 @@ def _pull_with_gate(tag, interactive, hw, res, *, ports, out):
     else:
         plan = _plan_download(tag, hw, res, ports=ports, out=out)
     if plan is None:
-        return None
+        return None, "no_plan"
     decision = ports.pull_gate.ask_pull(plan, interactive)
     if decision == "non_interactive":
         out(f"\n🛑 '{plan['tag']}' is not installed, and this run cannot ask you. Nothing was downloaded.")
         out(f"   To get it yourself: ollama pull {plan['tag']}\n")
-        return None
+        return None, "non_interactive"
     if decision == "yes":
         out(f"\n📥 Downloading '{plan['tag']}' via Ollama...")
         try:
@@ -421,15 +420,24 @@ def _pull_with_gate(tag, interactive, hw, res, *, ports, out):
         except Exception as exc:
             out(f"\n❌ Failed to pull model: {exc}")
             out(f"   You can manually pull it via: ollama pull {plan['tag']}\n")
-            return None
+            return None, "failed"
         getattr(ports.state, "record_setup", _no_record)("model", plan["tag"])
         ports._FACTS["source"] = "pulled"
         out(f"✅ Model '{plan['tag']}' successfully pulled!\n")
         ports.update_env_model(plan["tag"])  # so the next run's menu default and --yes start from this pick
-        return plan["tag"]
-    if decision == "no":
+        return plan["tag"], "yes"
+    if decision in ("no", "eof"):
         out("       Nothing downloaded.")
-    return None
+        out(f"       To get it yourself: ollama pull {plan['tag']}")
+        return None, decision
+    return None, decision
+
+
+def _pull_with_gate(tag, interactive, hw, res, *, ports, out):
+    """The only way a model gets downloaded. Asks first, every time, whatever the size. Only a typed y pulls.
+    --yes, piped input and CI never download: they print the exact command and return None."""
+    pulled, _ = _pull_with_gate_status(tag, interactive, hw, res, ports=ports, out=out)
+    return pulled
 
 
 def _print_vitals(hw, res, free_vram, free_ram, *, out):
@@ -550,27 +558,32 @@ def select_and_pull_model(base_url, requested_model=None, interactive=False, sca
     #     not a separate question, so there is one list and one prompt.
     upgrade = getattr(ports, "offer_upgrade", offer_upgrade)(installed_models, hw, free_vram, free_ram, ports=ports) if interactive and not requested_model else None
     cli_requested_model = requested_model  # 1. Did the user explicitly pass a model via CLI command-line?
-    # 1b. On a real terminal, offer a short menu (installed + newer candidates) instead of silently auto-picking.
-    #     Enter keeps the current pick. Piped runs, CI and --yes skip this, and they never download.
-    from_menu = False
-    if interactive and not cli_requested_model:
-        cli_requested_model = ask(display_names, installed_models, vram_gb, ram_gb, free_vram, free_ram,
-                                  pool=pool, scan_library=scan_library, upgrade=upgrade)
-        from_menu = True  # the menu already vetted a typed tag
+    while True:
+        # 1b. On a real terminal, offer a short menu (installed + newer candidates) instead of silently auto-picking.
+        #     Enter keeps the current pick. Piped runs, CI and --yes skip this, and they never download.
+        from_menu = False
+        if interactive and not cli_requested_model:
+            cli_requested_model = ask(display_names, installed_models, vram_gb, ram_gb, free_vram, free_ram,
+                                      pool=pool, scan_library=scan_library, upgrade=upgrade)
+            from_menu = True  # the menu already vetted a typed tag
 
-    if cli_requested_model:
-        kind, value = _cli_pick(cli_requested_model, installed_models, pool, entries, from_menu, ports=ports, out=out)
-        if kind != "pull":
-            return value
-        target_to_pull = value
-    elif best:  # 2. ZERO-DOWNLOAD BEST PRACTICE: If models are already installed on this machine, REUSE THEM!
-        return _installed_pick(best, ports.environ_get("LOCAL_LLM_MODEL"), installed_models, pool, entries,
-                               ports=ports, out=out, kept=from_menu)
-    else:  # 3. No models installed on machine at all: evaluate PC build and select optimal cutting-edge model
-        target_to_pull = _tier_pick(display_names, vram_gb, ram_gb, ports=ports, out=out)
-    # 4. Not installed: the gate asks first (and --yes, piped input and CI never download)
-    out(f"\n📥 Model '{target_to_pull}' is not installed on this machine.")
-    return _pull_with_gate(target_to_pull, interactive, hw, res, ports=ports, out=out)
+        if cli_requested_model:
+            kind, value = _cli_pick(cli_requested_model, installed_models, pool, entries, from_menu, ports=ports, out=out)
+            if kind != "pull":
+                return value
+            target_to_pull = value
+        elif best:  # 2. ZERO-DOWNLOAD BEST PRACTICE: If models are already installed on this machine, REUSE THEM!
+            return _installed_pick(best, ports.environ_get("LOCAL_LLM_MODEL"), installed_models, pool, entries,
+                                   ports=ports, out=out, kept=from_menu)
+        else:  # 3. No models installed on machine at all: evaluate PC build and select optimal cutting-edge model
+            target_to_pull = _tier_pick(display_names, vram_gb, ram_gb, ports=ports, out=out)
+        # 4. Not installed: the gate asks first (and --yes, piped input and CI never download)
+        out(f"\n📥 Model '{target_to_pull}' is not installed on this machine.")
+        pulled, status = _pull_with_gate_status(target_to_pull, interactive, hw, res, ports=ports, out=out)
+        if interactive and status == "no":
+            cli_requested_model = None
+            continue
+        return pulled
 
 
 def pick_model(args, base_api, ollama_host, backend, interactive, *, ports, out):

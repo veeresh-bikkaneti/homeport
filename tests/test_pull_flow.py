@@ -90,11 +90,13 @@ class NeverDownloads(unittest.TestCase):
         self.assertIsNone(code, text)
         self.assertEqual(pulls, [])
 
-    def test_a_terminal_answer_of_n_downloads_nothing_and_exits_1(self):
-        with mock.patch("builtins.input", side_effect=["", "n"]):  # Enter at the menu, then "n" at the download prompt
-            code, text, pulls, _ = self.main_with([], _Tty(), tty_out=True)
-        self.assertEqual((code, pulls), (1, []))
-        self.assertIn("Nothing downloaded", text)
+    def test_a_terminal_answer_of_n_downloads_nothing_and_returns_to_menu(self):
+        with mock.patch("model_wizard.tag_exists", return_value=True), \
+                mock.patch("builtins.input", side_effect=["devstral-small-2:24b", "n", "qwen2.5:14b", "shell"]):
+            code, text, pulls, _ = self.main_with([], _Tty(), installed={"qwen2.5:14b"}, tty_out=True)
+        self.assertEqual((code, pulls), (None, []))
+        self.assertIn("Nothing downloaded.", text)
+        self.assertIn("ollama pull devstral-small-2:24b", text)
 
     def test_every_printed_line_also_lands_in_the_run_log(self):
         code, text, pulls, log = self.main_with(["--yes"], _Tty(), env={"ANTIGRAVITY_NO_RUN_LOG": ""})

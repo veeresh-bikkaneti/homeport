@@ -38,7 +38,10 @@ class PickUseCase(unittest.TestCase):
         ports = _FakePorts()
         result = pick._pull_with_gate("q:1", False, {}, {}, ports=ports, out=lines.append)
         self.assertIsNone(result)
-        self.assertEqual(lines, ["       Nothing downloaded."])
+        self.assertEqual(lines, [
+            "       Nothing downloaded.",
+            "       To get it yourself: ollama pull q:1",
+        ])
         self.assertEqual(ports.env_updates, [])  # update_env_model was not called
         self.assertEqual(len(GATE_CALLS), 1)
         self.assertEqual(GATE_CALLS[0][0]["tag"], "q:1")

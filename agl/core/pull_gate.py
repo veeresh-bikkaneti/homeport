@@ -38,7 +38,7 @@ def _say_pull(plan, out):
     free_text = f"{free:.1f}".removesuffix(".0")
     out(f"  {plan['tag']} is a {size_text} download. You have {free_text} GB free.")
     out(f"  quant: {plan.get('quant') or 'unknown'}")
-    out(f"  license: {lic or 'unknown'}{flag}")
+    out(f"  license: {lic or 'not listed, check the model page'}{flag}")
 
 
 def ask_pull(plan, interactive, input_fn=None, out=None):
@@ -61,5 +61,5 @@ def ask_pull(plan, interactive, input_fn=None, out=None):
     try:
         answer = input_fn("  Download it now? [y/N] ")
     except EOFError:
-        return "no"
+        return "eof"
     return "yes" if answer.strip().lower() in ("y", "yes") else "no"

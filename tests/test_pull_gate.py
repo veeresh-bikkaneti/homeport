@@ -36,8 +36,9 @@ class AskPull(unittest.TestCase):
     def test_only_y_downloads(self):
         for a in ("y", "Y", "yes", "YES"):
             self.assertEqual(run(a)[0], "yes", a)
-        for a in ("", "n", "N", "no", "junk", EOFError()):
+        for a in ("", "n", "N", "no", "junk"):
             self.assertEqual(run(a)[0], "no", repr(a))
+        self.assertEqual(run(EOFError())[0], "eof")
 
     def test_ctrl_c_propagates(self):
         with self.assertRaises(KeyboardInterrupt):
@@ -77,7 +78,7 @@ class AskPull(unittest.TestCase):
         self.assertNotIn("NON-COMMERCIAL", run("n")[1])
 
     def test_unknown_license(self):
-        self.assertIn("license: unknown", run("n", plan(license=None))[1])
+        self.assertIn("license: not listed, check the model page", run("n", plan(license=None))[1])
 
 
 class Hostile(unittest.TestCase):

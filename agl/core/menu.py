@@ -83,8 +83,10 @@ SPLIT_RAM_SHARE = 0.7      # share of free RAM we count on when part of the mode
 SPEED_FIT = {"Fast": "fits GPU", "Moderate": "part on CPU", "Slow": "mostly CPU"}
 
 
-def fit_word(speed):
+def fit_word(speed, cpu_only=False):
     """Plain fit phrase shared by the model menu and views, or '' when speed is unknown."""
+    if cpu_only:
+        return "CPU only" if speed else ""
     return SPEED_FIT.get(speed or "", "")
 
 
@@ -219,6 +221,13 @@ def build_menu(installed, vram_gb, ram_gb, catalog=CATALOG, recommended=None, ba
     return menu
 
 
+def _is_non_chat(tag, known_badges):
+    """True when an installed model is an embedding model that cannot drive a chat or coding agent."""
+    if known_badges is None:
+        return capabilities.kind_from_name(tag) == "embedding"
+    return "embedding" in _badge_list(known_badges)
+
+
 def _installed_rows(tags, info, vram_gb, ram_gb, badges, backend):
     menu = []
     for m in tags:
@@ -228,10 +237,16 @@ def _installed_rows(tags, info, vram_gb, ram_gb, badges, backend):
         # adds the KV cache for the model's own num_ctx to the weights.
         live = placement_speed(i.get("ps_size"), i.get("ps_vram"))
         speed = live or ((speed_label(gb, vram_gb, ram_gb, headroom=FIT_HEADROOM, kv_gb=i.get("kv_gb")) or "Slow") if gb else None)
-        menu.append({"tag": m, "installed": True, "size_gb": gb, "size_source": "installed" if gb else None,
-                     "fit": None, "speed": speed, "badges": _badges(m, badges),
-                     "note": "already on this machine" if backend != "openai" else "loaded on your server",
-                     "twin": _has_twin(m, tags, info)})
+        known = badges.get(_norm(m)) if badges else None
+        non_chat = backend != "openai" and _is_non_chat(m, known)
+        row = {"tag": m, "installed": True, "size_gb": gb, "size_source": "installed" if gb else None,
+               "fit": None, "speed": speed, "badges": _badges(m, badges),
+               "note": "already on this machine" if backend != "openai" else "loaded on your server",
+               "twin": _has_twin(m, tags, info)}
+        if non_chat:
+            row["hidden"] = True
+            row["non_chat"] = True
+        menu.append(row)
     return menu
 
 
@@ -291,7 +306,7 @@ def _listed_media_rows(menu, have, media):
 
 def _special_rows(menu, have, loader):
     """The 'More downloads' row when anything is hidden and plain, the media row, and the Hugging Face row."""
-    if any(m.get("hidden") and not m.get("media") for m in menu):
+    if any(m.get("hidden") and not m.get("media") and not m.get("non_chat") for m in menu):
         menu.append({"tag": MORE_ROW_TAG, "installed": False, "size_gb": None, "fit": None, "more": True})
     if loader or any(m.get("media") for m in menu):
         menu.append({"tag": MEDIA_ROW_TAG, "installed": False, "size_gb": None, "fit": None, "media_row": True,
@@ -335,8 +350,8 @@ def _visible(menu):
 
 
 def _is_pick(m):
-    """A row that is a real model the user can choose (not a section row, not media)."""
-    return not any(m.get(k) for k in ("hf", "media", "more", "media_row"))
+    """A row that is a real model the user can choose (not a section row, not media, not non-chat)."""
+    return not any(m.get(k) for k in ("hf", "media", "more", "media_row", "non_chat"))
 
 
 def _has_tools(badges):

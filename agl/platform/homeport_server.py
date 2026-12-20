@@ -91,12 +91,23 @@ def _json(value) -> bytes:
     return json.dumps(value, ensure_ascii=False).encode("utf-8")
 
 
-def _get(path, handlers, assets, token):
+def _own_origin(h, host):
+    """True when Origin is absent (non-browser/same-origin) or matches this page, and Sec-Fetch-Site isn't cross-site."""
+    origin = h.get("origin")
+    if origin is not None and origin != f"http://{host}":
+        return False
+    return (h.get("sec-fetch-site") or "").strip().lower() != "cross-site"
+
+
+def _get(path, host, headers, handlers, assets, token):
     if path in ("/", "/index.html"):
         return 200, "text/html; charset=utf-8", _page(assets, token)
     if path == "/healthz":
         return 200, JSON_TYPE, _json({"status": "ok", "app": "homeport"})
     if path in API_PATHS:
+        h = {k.lower(): v for k, v in headers.items()}
+        if not _own_origin(h, host):
+            return 403, TEXT_TYPE, b"Forbidden."
         return 200, JSON_TYPE, _json(handlers[API_PATHS[path]]())
     name = path[1:]
     if name in assets and _safe(name):
@@ -157,7 +168,7 @@ def _chat(method, path, host, headers, body, handlers, token):
     if "chat" not in handlers:
         return 404, TEXT_TYPE, b"Not found."
     h = {k.lower(): v for k, v in headers.items()}
-    if not _token_ok(h, token) or (method != "GET" and not _own_json_post(h, host)):
+    if not _token_ok(h, token) or not _own_origin(h, host) or (method != "GET" and not _own_json_post(h, host)):
         return 403, TEXT_TYPE, b"Forbidden."
     if _size(h) > CHAT_MAX_BODY:
         return 413, TEXT_TYPE, b"Too large."
@@ -180,7 +191,7 @@ def route(method, path, host, headers, body, *, handlers, assets, token, loopbac
         return _reply(*_post(clean, host, headers, body, handlers, token))
     if method not in ("GET", "HEAD"):
         return _reply(405, TEXT_TYPE, b"Method not allowed.", {"Allow": ALLOW})
-    status, ctype, payload = _get(path.split("?", 1)[0], handlers, assets, token)
+    status, ctype, payload = _get(clean, host, headers, handlers, assets, token)
     return _reply(status, ctype, payload, head=method == "HEAD")
 
 

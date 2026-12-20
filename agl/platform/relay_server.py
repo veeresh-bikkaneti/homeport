@@ -14,7 +14,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from agl.core import relay_trim, requests
+from agl.core import flags, relay_trim, requests
 from agl.platform import http, port_probe
 
 HOST = "127.0.0.1"   # loopback only: the relay is never reachable from another machine
@@ -106,6 +106,8 @@ class Relay(BaseHTTPRequestHandler):
         meta = requests.meta_for(path, data, self.headers.get("User-Agent"), time.monotonic())
         if data and path in self.chat_paths:
             data = self._trimmed(data)
+        if data and (path in self.chat_paths or path == "/api/generate"):
+            data = self._with_cpu_option(data)
         headers = {k: v for k, v in self.headers.items() if k.lower() not in SKIP_HEADERS}
         tail = Tail()
         self._notify(self.on_request, meta)
@@ -203,6 +205,16 @@ class Relay(BaseHTTPRequestHandler):
         what = relay_trim.describe(cut, getattr(cut, "shortened", 0), getattr(cut, "last", False))
         self.log(f"[relay] trimmed the request to fit the {window}-token window: {what}")
         return json.dumps(new, ensure_ascii=False).encode("utf-8")
+
+    def _with_cpu_option(self, data):
+        if not flags.cpu_only(os.environ):
+            return data
+        try:
+            body = json.loads(data.decode("utf-8"))
+        except ValueError:
+            return data
+        updated = flags.apply_cpu_option(body, os.environ)
+        return json.dumps(updated, ensure_ascii=False).encode("utf-8")
 
     def _shown(self, raw):
         try:

@@ -198,8 +198,26 @@ This is the full list. If a list isn't named here, nobody has checked Homeport a
 
 - Every server binds `127.0.0.1`. That address is not a setting, so other machines on your network can't reach it.
 - Commands from the page carry a random token made fresh for each run. A request without it, or from another origin, gets refused.
+- GET and HEAD calls to `/api/view`, `/api/snapshot`, and `/api/chat*` also refuse a foreign `Origin` header or `Sec-Fetch-Site: cross-site` with `403 Forbidden.` (requests without an `Origin` header, such as local CLI calls, still work; `/api/chat*` always requires the per-run token).
+- Offline mode (`--offline` / `HOMEPORT_OFFLINE=1`) is opt-in and off by default. When on, it skips runtime network lookups, model downloads, and coding-app installers (`npm install -g ...` and the Claude Code install script), printing the manual command instead. Initial venv bootstrap still installs Python packages if no venv exists yet.
+- CPU-only mode (`--cpu` / `HOMEPORT_CPU_ONLY=1`) sends `options.num_gpu: 0` on every Ollama request Homeport makes, and shows `CPU only` in the model menu and vitals line.
 - Prompts and answers are never stored. `record_prompts` stays `off`.
 - The request log keeps one line per request: time, agent, endpoint, model, token counts, durations, and status. It stays in your user data folder.
+
+## Checking the page's numbers against Ollama
+
+To compare Homeport's telemetry with Ollama's own counters for one request:
+
+1. Start Homeport and note its `page_port` and `pass_port` (from `homeport-state.json` or the startup line).
+2. Send one non-streaming request through the relay, e.g. `POST http://127.0.0.1:<pass_port>/api/generate` with `{"model":"<tag>","prompt":"Count from 1 to 10 in words, separated by commas.","stream":false,"options":{"num_predict":32}}`.
+3. Read `prompt_eval_count`, `eval_count`, and `eval_duration` from Ollama's JSON reply, and compute `eval_count / (eval_duration / 1e9)`.
+4. Fetch `http://127.0.0.1:<page_port>/api/view` (and `/api/snapshot`) and compare `requests.rows[0]` (`prompt`, `answer`, `write_s`, `speed`).
+
+Expected result: `prompt` matches `prompt_eval_count`, `answer` matches `eval_count`, and `write_s` matches `round(eval_duration / 1e9, 3)`. `speed` can differ by up to `0.1 tok/s` because `agl/core/requests.py` rounds `write_s` to 3 decimal places before dividing `answer / write_s`.
+
+Live check (2026-12-20, `hf.co/mradermacher/nanbeige4.1-3b-gguf:q4_k_m`, `num_predict: 32`):
+- Ollama `/api/generate`: `prompt_eval_count=28`, `eval_count=32`, `eval_duration_ns=362574000` (`0.363 s`), `tok_s=88.3`
+- Homeport `/api/view`: `prompt=28`, `reused=27`, `answer=32`, `write_s=0.363`, `speed=88.2`, `reuse_pct=96.4`
 
 ## Start at login
 

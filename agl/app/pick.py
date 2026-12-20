@@ -45,9 +45,9 @@ def is_model_installed(target_model, installed_models):
 
 
 def _free_for_fit(hw, res):
-    """(free_vram, free_ram) to fit models against. An unknown GPU counts as 0 VRAM (fit on RAM only);
+    """(free_vram, free_ram) to fit models against. CPU mode or an unknown GPU counts as 0 VRAM (fit on RAM only);
     unknown free RAM falls back to total RAM so we never fit against zero by accident."""
-    vram = res["free_vram_gb"] if res.get("gpu_known") else 0.0
+    vram = 0.0 if flags.cpu_only(os.environ) else (res["free_vram_gb"] if res.get("gpu_known") else 0.0)
     ram = res.get("free_ram_gb") or hw.get("ram_gb") or 0.0
     return vram, ram
 
@@ -475,7 +475,10 @@ def _print_vitals(hw, res, free_vram, free_ram, *, out):
     gpu_name = hw["gpu_name"]
     ram_txt = f"{ram_gb:.1f} GB RAM" if ram_gb else "RAM unknown"
     out(f"       Detected PC Build: {gpu_name} ({vram_gb:.1f} GB VRAM) | {ram_txt}")
-    gpu_txt = f"{free_vram:.1f} GB VRAM free" if res.get("gpu_known") else "GPU unknown (fitting on RAM only)"
+    if flags.cpu_only(os.environ):
+        gpu_txt = "CPU mode on (--cpu / HOMEPORT_CPU_ONLY=1) | fitting on RAM only"
+    else:
+        gpu_txt = f"{free_vram:.1f} GB VRAM free" if res.get("gpu_known") else "GPU unknown (fitting on RAM only)"
     out(f"       Free right now: {gpu_txt} | {free_ram:.1f} GB RAM free | {res['free_disk_gb']:.0f} GB disk free")
 
 
@@ -530,7 +533,8 @@ def _tier_pick(display_names, vram_gb, ram_gb, *, ports, out):
             "Looking at the hardware pick instead...")
     else:
         out("       Zero models found on machine. Evaluating hardware build for optimal cutting-edge model...")
-    target_to_pull = ports.hardware_tier_model(vram_gb, ram_gb)
+    eff_vram = 0.0 if flags.cpu_only(os.environ) else vram_gb
+    target_to_pull = ports.hardware_tier_model(eff_vram, ram_gb)
     if target_to_pull == "qwen2.5-coder:14b":  # Workstation / Enthusiast PC
         out(f"       PC Build: High-performance workstation ({vram_gb:.1f}GB VRAM, {ram_gb:.1f}GB RAM)")
         out(f"       Selected cutting-edge agent model: '{target_to_pull}' (100% VRAM tool fit, flagship coding)")

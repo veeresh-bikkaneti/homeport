@@ -7,7 +7,7 @@ options and their validation, the sentences a user reads live here.
 import argparse
 import os
 
-from agl.core.flags import OFFLINE_FLAG
+from agl.core.flags import CPU_ONLY_FLAG, OFFLINE_FLAG
 
 HELP = {
     "model": "Ollama model to use (pulled if missing)",
@@ -83,6 +83,7 @@ HELP = {
         "write every prompt and reply, with a timestamp and tokens hidden, to FILE (needs --script)"
     ),
     "offline": "no online lookups and no model downloads (same as HOMEPORT_OFFLINE=1)",
+    "cpu": "run models on CPU only by sending num_gpu: 0 (same as HOMEPORT_CPU_ONLY=1)",
     "uninstall": (
         "remove Homeport's own runtime state (venv, .env, logs, caches and the data folder), "
         "show the exact paths first and ask before deleting; your workspace/ projects are kept"
@@ -97,6 +98,17 @@ class _Offline(argparse.Action):
 
     def __call__(self, parser, namespace, values, option_string=None):
         os.environ[OFFLINE_FLAG] = "1"
+        setattr(namespace, self.dest, True)
+
+
+class _Cpu(argparse.Action):
+    """Sets HOMEPORT_CPU_ONLY=1 as it parses, so the whole process and its children see it."""
+
+    def __init__(self, option_strings, dest, **kwargs):
+        super().__init__(option_strings, dest, nargs=0, default=False, **kwargs)
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        os.environ[CPU_ONLY_FLAG] = "1"
         setattr(namespace, self.dest, True)
 
 
@@ -118,6 +130,7 @@ FLAGS = (
     (("--sync-memory",), {**_TRUE, "help": HELP["sync_memory"]}),
     (("--plain",), {**_TRUE, "help": HELP["plain"]}),
     (("--offline",), {"action": _Offline, "help": HELP["offline"]}),
+    (("--cpu",), {"action": _Cpu, "help": HELP["cpu"]}),
     (("--agent",), {"choices": _SHELL_AGENTS, "default": None, "help": HELP["agent"]}),
     (("--agent-config-only",), {**_TRUE, "help": HELP["agent_config_only"]}),
     (("--workspace",), {"metavar": "PATH", "help": HELP["workspace"]}),

@@ -7,6 +7,8 @@ import os
 import sys
 import shutil
 
+from agl.app import app_choice
+from agl.core import flags
 from agl.core.flags import HEADER_FLAG
 from agl.core.paths import is_under
 
@@ -206,6 +208,19 @@ def _ensure_dependencies(venv_python, project_dir, *, ports, out, healthy):
     if import_rc != 0:
         _fail_dependencies(out, "google-antigravity failed to import after install", import_out, ports=ports)
     out(f"  {_check_mark(ports)} Dependencies successfully installed.")
+
+
+def ensure_in_venv(*, args, ports, out=print):
+    """run.bat starts the venv's Python directly, so a failed first install is caught here, before any model step."""
+    if (args.agent or ports.environ_get(app_choice.CHOICE_KEY)) not in (None, "", "shell"):
+        return  # an external coding app runs without google-antigravity
+    try:
+        ports.agent_sdk()  # the agent imports it anyway, so a healthy start costs nothing extra
+    except Exception as exc:  # a blocked DLL is an ImportError, a broken install can raise anything
+        if flags.offline(os.environ):
+            _fail_dependencies(out, "google-antigravity failed to import; offline, so nothing was installed",
+                               str(exc), ports=ports)
+        _ensure_dependencies(sys.executable, ports.PROJECT_DIR, ports=ports, out=out, healthy=False)
 
 
 def bootstrap_venv(*, ports, out=print, args=None, input_fn=input):

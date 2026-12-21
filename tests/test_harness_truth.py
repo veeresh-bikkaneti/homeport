@@ -147,6 +147,7 @@ class TestOneFitAnswer(unittest.TestCase):
         fake_ports = types.SimpleNamespace(
             PROJECT_DIR=".",
             print_header=lambda: None,
+            agent_sdk=lambda: object(),  # a healthy library: the second-start gate passes
         )
         with mock.patch.object(run, "parse_args", return_value=fake_args), \
              mock.patch.object(run, "build_ports", return_value=fake_ports), \

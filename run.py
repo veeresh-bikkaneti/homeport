@@ -160,6 +160,7 @@ def _main(argv=None):
     base_api, host, backend, interactive = setup
     if _monitor(args):
         return
+    bootstrap.ensure_in_venv(args=args, ports=ports, out=banner.out)
     model = pick.pick_model(args, base_api, host, backend, interactive, ports=ports, out=banner.out)
     agent.handle_agent(args, model, base_api, interactive, ports=ports, out=banner.out)
     probe_app.check_or_update_memory(ports=ports, out=banner.out)

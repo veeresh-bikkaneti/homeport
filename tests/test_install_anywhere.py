@@ -9,7 +9,7 @@ from unittest import mock
 
 import run
 from agl.app import bootstrap, uninstall, uninstall_extras as extras
-from agl.platform import setup_record
+from agl.platform import setup_record, uninstall_ops
 
 
 def _write(path, text="x"):
@@ -212,6 +212,7 @@ class OwnedCustomDataFolderTests(unittest.TestCase):
             read_record=lambda _data_dir: record,
             ollama_tags=lambda: [],
             has_local_work=lambda _proj: True,
+            is_git_checkout=lambda _proj: True,
             stop_server=lambda: None,
             remove_startup=lambda: None,
             after_exit=None,
@@ -254,6 +255,43 @@ class OwnedCustomDataFolderTests(unittest.TestCase):
             self.assertFalse(os.path.lexists(os.path.join(custom, "personas")))
             self.assertTrue(os.path.isfile(os.path.join(custom, "models", "blob.gguf")))
             self.assertIn("Kept in", "\n".join(lines))
+
+
+class KeptRepoFolderMessageTests(unittest.TestCase):
+    """The folder stays in both cases. What we tell the user about why has to match the folder."""
+
+    def _preview(self, project, data):
+        system = types.SimpleNamespace(
+            read_record=lambda _data_dir: [],
+            ollama_tags=lambda: [],
+            has_local_work=lambda _proj: True,
+            is_git_checkout=uninstall_ops.is_git_checkout,
+            stop_server=lambda: None,
+            remove_startup=lambda: None,
+            after_exit=None,
+        )
+        lines = []
+        uninstall.run_uninstall(project_dir=project, data_dir=data, home=os.path.dirname(project),
+                                input_fn=lambda _prompt: "n", out=lines.append, system=system)
+        return "\n".join(lines)
+
+    def test_zip_download_is_not_blamed_on_git(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = os.path.join(tmp, "homeport-zip")
+            _write(os.path.join(project, "run.py"))
+            text = self._preview(project, os.path.join(tmp, "data"))
+            self.assertIn("it is not a git clone, for example a zip download", text)
+            self.assertIn("Copy what you need, then delete it yourself.", text)
+            self.assertNotIn("git shows changes", text)
+            self.assertTrue(os.path.isfile(os.path.join(project, "run.py")))
+
+    def test_git_clone_keeps_the_git_message(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = os.path.join(tmp, "homeport")
+            _write(os.path.join(project, ".git", "HEAD"))
+            text = self._preview(project, os.path.join(tmp, "data"))
+            self.assertIn("(git shows changes that are not committed or not pushed)", text)
+            self.assertNotIn("not a git clone", text)
 
 
 class DirectRunRecordTests(unittest.TestCase):

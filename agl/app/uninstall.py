@@ -236,8 +236,11 @@ class _Extras:
         if self.clear_repo:
             out(f"  The repo folder {project_dir} itself (git shows no unsaved or unpushed work),"
                 " except workspace/ when it holds your files")
-        else:
+        elif self.system.is_git_checkout(project_dir):
             out(f"  Kept: the repo folder {project_dir} (git shows changes that are not committed or not pushed)")
+        else:
+            out(f"  Kept: the repo folder {project_dir} (it is not a git clone, for example a zip download, so Homeport"
+                " can't tell whether it holds your files. Copy what you need, then delete it yourself.)")
 
     def manual(self, out, project_dir):
         if self.legacy:

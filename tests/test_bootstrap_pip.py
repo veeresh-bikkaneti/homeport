@@ -18,13 +18,16 @@ class FakeProcess:
         self.installed = False
         self.fail_post_import = fail_post_import
 
-    def check_call(self, cmd, **kwargs):
+    def run(self, cmd, **kwargs):
         self.calls.append((cmd, kwargs))
         if "-r" in cmd:
             self.installed = True
-            return
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
         if "-c" in cmd and (not self.installed or self.fail_post_import):
-            raise subprocess.CalledProcessError(1, cmd)
+            err = ("ImportError: DLL load failed while importing _pydantic_core: An Application Control policy has blocked this file."
+                   if self.fail_post_import == "app_control" else "")
+            return SimpleNamespace(returncode=1, stdout="", stderr=err)
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
 
     def call(self, cmd, **kwargs):
         return 0
@@ -35,6 +38,7 @@ def run_bootstrap(process):
         stage=lambda *a: None, process=process, IS_WIN=False,
         PROJECT_DIR="proj", VENV_DIR="proj/venv", VENV_PYTHON="proj/venv/bin/python",
         script_path="proj/run.py",
+        sys=SimpleNamespace(exit=mock.Mock(side_effect=SystemExit(1))),
     )
     out = mock.Mock()
     relaunch = None
@@ -79,6 +83,16 @@ class FirstRunInstall(unittest.TestCase):
         printed = "\n".join(str(call.args[0]) for call in out.call_args_list)
         self.assertNotIn("successfully installed", printed.lower())
         self.assertIn("could not be loaded", printed.lower())
+
+    def test_app_control_block_names_file_and_exits_through_port(self):
+        process = FakeProcess(fail_post_import="app_control")
+        exit_, out = run_bootstrap(process)
+        self.assertIsNotNone(exit_)
+        self.assertEqual(exit_.code, 1)
+        printed = "\n".join(str(call.args[0]) for call in out.call_args_list)
+        self.assertIn("'_pydantic_core'", printed)
+        self.assertIn("Smart App Control", printed)
+        self.assertNotIn("Allow Python packages", printed)
 
 
 if __name__ == "__main__":

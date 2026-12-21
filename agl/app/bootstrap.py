@@ -150,32 +150,37 @@ def _tail_lines(text, limit=6):
     return lines[-limit:]
 
 
+def _blocked_target(output):
+    """Name what Windows blocked: the module in Python's DLL error, else a compiled file path."""
+    import re
+
+    module = re.search(r"DLL load failed while importing (\w+)", output or "")
+    if module:
+        return f"the compiled module '{module.group(1)}'"
+    path = re.search(r"[\w./\\-]+\.(?:pyd|dll)", output or "", re.IGNORECASE)
+    return f"'{path.group(0)}'" if path else "a compiled dependency (.pyd/.dll)"
+
+
 def _run_captured(proc, cmd):
-    """Run `cmd` quietly, returning (returncode, combined_output). Falls back to check_call for simple test fakes."""
-    run_fn = getattr(proc, "run", None)
-    if callable(run_fn):
-        done = run_fn(cmd, capture_output=True, text=True)
-        rc = getattr(done, "returncode", None)
-        if isinstance(rc, int):
-            parts = [p for p in (getattr(done, "stdout", None), getattr(done, "stderr", None)) if isinstance(p, str) and p]
-            return rc, "\n".join(parts)
-    try:
-        proc.check_call(cmd, stdout=proc.DEVNULL, stderr=proc.DEVNULL)
-        return 0, ""
-    except proc.CalledProcessError as exc:
-        return exc.returncode or 1, str(exc)
+    """Run `cmd` quietly, returning (returncode, combined_output)."""
+    done = proc.run(cmd, capture_output=True, text=True)
+    parts = [p for p in (getattr(done, "stdout", None), getattr(done, "stderr", None)) if isinstance(p, str) and p]
+    return done.returncode, "\n".join(parts)
 
 
-def _fail_dependencies(out, reason, output):
+def _fail_dependencies(out, reason, output, *, ports):
     out(f"  ❌ Dependencies could not be loaded ({reason}).")
     for line in _tail_lines(output):
         out(f"     {line}")
-    if "application control" in (output or "").lower():
-        out("  Next step: Windows Application Control blocked a compiled dependency (.pyd/.dll).")
-        out("  Allow Python packages in Windows Security or run outside the restricted environment, then run .\\run.bat again.")
+    low = (output or "").lower()
+    if "application control" in low or "integrity policy" in low:
+        out(f"  Next step: Windows Application Control blocked {_blocked_target(output)}.")
+        out("  Smart App Control can't allow just one app. Turning it off (Windows Security > App & browser control)")
+        out("  lowers protection for every app, and only recent Windows updates let you turn it back on without a reset.")
+        out("  On a managed PC, ask your administrator. More: docs/FIRST_RUN_WINDOWS.md, step 3.")
     else:
         out("  Next step: check your internet connection and run .\\run.bat again (see docs/FIRST_RUN_WINDOWS.md).")
-    sys.exit(1)
+    ports.sys.exit(1)
 
 
 def _ensure_dependencies(venv_python, project_dir, *, ports, out, healthy):
@@ -196,10 +201,10 @@ def _ensure_dependencies(venv_python, project_dir, *, ports, out, healthy):
         [venv_python, "-m", "pip", "install", "-r", req_file, "--no-cache-dir"],
     )
     if pip_rc != 0:
-        _fail_dependencies(out, f"pip exited {pip_rc}", pip_out)
+        _fail_dependencies(out, f"pip exited {pip_rc}", pip_out, ports=ports)
     import_rc, import_out = _run_captured(ports.process, [venv_python, "-c", "import google.antigravity"])
     if import_rc != 0:
-        _fail_dependencies(out, "google-antigravity failed to import after install", import_out)
+        _fail_dependencies(out, "google-antigravity failed to import after install", import_out, ports=ports)
     out(f"  {_check_mark(ports)} Dependencies successfully installed.")
 
 

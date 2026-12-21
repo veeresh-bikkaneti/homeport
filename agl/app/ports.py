@@ -40,7 +40,7 @@ class AppPorts:
     def __init__(self, banner, pick_menu, config, hardware, ollama, process, state, http, *,
                  roots, project_dir, env_file, upgrade_state_file, setup_only=False, out=None,
                  index_memory=None, claim_store=None, open_claim_store=None, web_search=None,
-                 step_io=None, homeport=None, open_browser=None, open_page=None):
+                 step_io=None, homeport=None, open_browser=None, open_page=None, missing_sdk=None):
         self._banner = banner
         self.pick_menu = pick_menu
         self.config = config
@@ -63,6 +63,7 @@ class AppPorts:
         self.web_search = web_search
         self.step_io = step_io  # agl/platform/step_io.py: checkpoint, git guard, test command (C4)
         self.homeport = homeport  # agl/platform/homeport_life.py: state file, start, stop (None: no Homeport)
+        self._missing_sdk = missing_sdk
         self.open_browser = open_browser if open_browser is not None else _noop
         self.open_page = open_page if open_page is not None else _noop  # opens the demo page in the browser
         self.owned_ollama_pid = None  # set by step 2 when it starts `ollama serve` itself
@@ -283,6 +284,9 @@ class AppPorts:
     def agent_sdk(self):
         sdk = self.sys.modules.get("google.antigravity")
         return sdk or getattr(__import__("google.antigravity"), "antigravity", None)
+
+    def missing_sdk(self, detail=None, out=None):
+        return self._missing_sdk(detail=detail, out=out or self._out)
 
     def complete(self, system, user):
         """One local chat completion for the claim verifier. Never pulls a model."""

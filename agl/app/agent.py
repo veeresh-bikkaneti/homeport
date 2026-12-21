@@ -83,10 +83,18 @@ def _is_harness_error(exc):
     return any(cls.__name__ == "AntigravityExecutionError" for cls in type(exc).__mro__)
 
 
+def _set_sdk_error(ports, detail):
+    try:
+        ports._last_sdk_error = detail
+    except AttributeError:
+        pass
+
+
 def _get_sdk(ports):
     """Access the agent SDK through ports, falling back to sys.modules for tests."""
     import sys
 
+    _set_sdk_error(ports, None)
     sdk_key = "google." + "antigravity"
     sys_mod = getattr(ports, "sys", None)
     sys_modules = getattr(sys_mod, "modules", None)
@@ -100,8 +108,8 @@ def _get_sdk(ports):
             if hasattr(sdk, "_mock_return_value") and "Agent" not in getattr(sdk, "__dict__", {}):
                 return sys_modules.get(sdk_key, sdk)
             return sdk
-        except Exception:
-            pass
+        except Exception as exc:
+            _set_sdk_error(ports, str(exc))
     return sys_modules.get(sdk_key)
 
 
@@ -452,16 +460,8 @@ async def _run_agent_session(model, base_url, leave, *, ports, out, input_fn=Non
 
     sdk, LocalOpenAIAgentConfig, CapabilitiesConfig, policy = _sdk_parts(ports)
     if sdk is None or getattr(sdk, "Agent", None) is None:
-        detail = None
-        if not hasattr(ports, "agent_sdk"):
-            detail = None
-        else:
-            import importlib
-            try:
-                importlib.import_module("google." + "antigravity")
-            except Exception as exc:
-                detail = str(exc)
-        agent_code.report_missing_sdk(out=out, detail=detail)
+        detail = getattr(ports, "_last_sdk_error", None)
+        ports.missing_sdk(detail=detail, out=out)
         sys_mod = getattr(ports, "sys", None)
         if sys_mod is not None and hasattr(sys_mod, "exit"):
             sys_mod.exit(1)

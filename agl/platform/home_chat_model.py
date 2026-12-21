@@ -6,6 +6,7 @@ import http.client
 import ipaddress
 import logging
 import os
+import re
 import urllib.request
 from urllib.parse import urlsplit
 
@@ -15,6 +16,7 @@ from agl.platform import config, ollama
 log = logging.getLogger(__name__)
 
 TIMEOUT_S = 180  # a cold, partly offloaded model can take minutes to load
+_AUTHORITY_RE = re.compile(r"^(?:\[([^\]]+)\]|([^:@/\[\]]+))(?::(\d+))?$")
 
 # The default opener honours HTTP_PROXY, which could carry saved facts off this PC. This one never uses a proxy.
 _NO_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -23,8 +25,12 @@ _NO_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 def is_loopback_base(base):
     """True when the base URL names this PC only: localhost, 127.0.0.0/8 or ::1. Anything else, or no host, is False."""
     try:
-        host = (urlsplit(base).hostname or "").lower()
+        parsed = urlsplit(base)
+        host = (parsed.hostname or "").lower()
     except ValueError:
+        return False
+    m = _AUTHORITY_RE.match(parsed.netloc or "")
+    if not m or (m.group(1) or m.group(2) or "").lower() != host:
         return False
     if host == "localhost":
         return True

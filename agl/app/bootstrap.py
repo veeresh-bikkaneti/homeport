@@ -145,6 +145,61 @@ def choose_data_dir(*, project_dir, ports, out=print, input_fn=input, args=None)
     return chosen
 
 
+def _tail_lines(text, limit=6):
+    lines = [line.rstrip() for line in (text or "").splitlines() if line.strip()]
+    return lines[-limit:]
+
+
+def _run_captured(proc, cmd):
+    """Run `cmd` quietly, returning (returncode, combined_output). Falls back to check_call for simple test fakes."""
+    run_fn = getattr(proc, "run", None)
+    if callable(run_fn):
+        done = run_fn(cmd, capture_output=True, text=True)
+        return done.returncode, "\n".join(part for part in (done.stdout, done.stderr) if part)
+    try:
+        proc.check_call(cmd, stdout=proc.DEVNULL, stderr=proc.DEVNULL)
+        return 0, ""
+    except proc.CalledProcessError as exc:
+        return exc.returncode or 1, str(exc)
+
+
+def _fail_dependencies(out, reason, output):
+    out(f"  ❌ Dependencies could not be loaded ({reason}).")
+    for line in _tail_lines(output):
+        out(f"     {line}")
+    if "application control" in (output or "").lower():
+        out("  Next step: Windows Application Control blocked a compiled dependency (.pyd/.dll).")
+        out("  Allow Python packages in Windows Security or run outside the restricted environment, then run .\\run.bat again.")
+    else:
+        out("  Next step: check your internet connection and run .\\run.bat again (see docs/FIRST_RUN_WINDOWS.md).")
+    sys.exit(1)
+
+
+def _ensure_dependencies(venv_python, project_dir, *, ports, out, healthy):
+    """Verify google-antigravity imports; install requirements if missing and verify again."""
+    rc, err = _run_captured(ports.process, [venv_python, "-c", "import google.antigravity"])
+    if rc == 0:
+        version = sys.version_info
+        out(
+            f"  {_check_mark(ports)} Python {version.major}.{version.minor} venv ready"
+            if healthy
+            else "  Dependencies verified: 'google-antigravity' is ready."
+        )
+        return
+    out("  Installing dependencies from requirements.txt (first run only)...")
+    req_file = os.path.join(project_dir, "requirements.txt")
+    pip_rc, pip_out = _run_captured(
+        ports.process,
+        [venv_python, "-m", "pip", "install", "-r", req_file, "--no-cache-dir"],
+    )
+    if pip_rc != 0:
+        _fail_dependencies(out, f"pip exited {pip_rc}", pip_out)
+    import_rc, import_out = _run_captured(ports.process, [venv_python, "-c", "import google.antigravity"])
+    if import_rc != 0:
+        _fail_dependencies(out, "google-antigravity failed to import after install", import_out)
+    out(f"  {_check_mark(ports)} Dependencies successfully installed.")
+
+
 def bootstrap_venv(*, ports, out=print, args=None, input_fn=input):
     """Create virtual environment and install requirements if not inside one."""
     # The system-folder guard moved to run.py's entry so it also fires when the venv exists.
@@ -175,25 +230,8 @@ def bootstrap_venv(*, ports, out=print, args=None, input_fn=input):
         out("       Generating default .env from .env.example...")
         shutil.copyfile(env_example, env_file)
 
-    # Check if google-antigravity is installed in venv
-    try:
-        ports.process.check_call(
-            [venv_python, "-c", "import google.antigravity"],
-            stdout=ports.process.DEVNULL,
-            stderr=ports.process.DEVNULL,
-        )
-        version = sys.version_info
-        out(
-            f"  {_check_mark(ports)} Python {version.major}.{version.minor} venv ready"
-            if healthy
-            else "  Dependencies verified: 'google-antigravity' is ready."
-        )
-    except ports.process.CalledProcessError:
-        healthy = False
-        out("  Installing dependencies from requirements.txt (first run only)...")
-        req_file = os.path.join(project_dir, "requirements.txt")
-        ports.process.check_call([venv_python, "-m", "pip", "install", "-r", req_file, "--quiet", "--no-cache-dir"])
-        out(f"  {_check_mark(ports)} Dependencies successfully installed.")
+    # Check if google-antigravity is installed and importable in venv
+    _ensure_dependencies(venv_python, project_dir, ports=ports, out=out, healthy=healthy)
 
     # Relaunch script using the venv python
     if not healthy:

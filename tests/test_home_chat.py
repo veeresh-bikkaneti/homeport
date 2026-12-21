@@ -747,6 +747,17 @@ class TestModelAdapter(unittest.TestCase):
                 {"model": "m", "messages": []}, "http://[::1]:11434", environ={}), "ok")
             call.assert_called_once()
 
+    def test_loopback_base_refuses_junk_after_ipv6_even_when_urlsplit_returns_host(self):
+        from urllib.parse import SplitResult
+        from unittest import mock
+        from agl.platform import home_chat_model
+        fake_split = SplitResult("http", "[::1]x:1", "", "", "")
+        with mock.patch.object(home_chat_model, "urlsplit", return_value=fake_split), \
+                mock.patch.object(home_chat_model.ollama, "chat_json") as call:
+            with self.assertLogs(home_chat_model.log, level="WARNING"), self.assertRaises(core.ModelError):
+                home_chat_model.ollama_model_call({"model": "m", "messages": []}, "http://[::1]x:1", environ={})
+            call.assert_not_called()
+
     def test_the_model_call_never_goes_through_a_proxy(self):
         import threading
         from http.server import BaseHTTPRequestHandler, HTTPServer

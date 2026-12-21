@@ -451,6 +451,21 @@ async def _run_agent_session(model, base_url, leave, *, ports, out, input_fn=Non
         agent_policy.announce(agent_policy.WARNING, out)
 
     sdk, LocalOpenAIAgentConfig, CapabilitiesConfig, policy = _sdk_parts(ports)
+    if sdk is None or getattr(sdk, "Agent", None) is None:
+        detail = None
+        if not hasattr(ports, "agent_sdk"):
+            detail = None
+        else:
+            import importlib
+            try:
+                importlib.import_module("google." + "antigravity")
+            except Exception as exc:
+                detail = str(exc)
+        agent_code.report_missing_sdk(out=out, detail=detail)
+        sys_mod = getattr(ports, "sys", None)
+        if sys_mod is not None and hasattr(sys_mod, "exit"):
+            sys_mod.exit(1)
+        raise SystemExit(1)
 
     workspace_dir = ports.path_join(ports.PROJECT_DIR, "workspace")
     ports.makedirs(workspace_dir, exist_ok=True)

@@ -13,12 +13,17 @@ class FakeProcess:
     TimeoutExpired = subprocess.TimeoutExpired
     DEVNULL = subprocess.DEVNULL
 
-    def __init__(self):
+    def __init__(self, fail_post_import=False):
         self.calls = []
+        self.installed = False
+        self.fail_post_import = fail_post_import
 
     def check_call(self, cmd, **kwargs):
         self.calls.append((cmd, kwargs))
-        if "-c" in cmd:  # the "import google.antigravity" probe: fail so the install branch runs
+        if "-r" in cmd:
+            self.installed = True
+            return
+        if "-c" in cmd and (not self.installed or self.fail_post_import):
             raise subprocess.CalledProcessError(1, cmd)
 
     def call(self, cmd, **kwargs):
@@ -63,7 +68,17 @@ class FirstRunInstall(unittest.TestCase):
         process = FakeProcess()
         exit_, _ = run_bootstrap(process)
         self.assertIsNotNone(exit_, "bootstrap must reach the relaunch")
+        self.assertEqual(exit_.code, 0)
         self.assertTrue(any("-r" in cmd for cmd, _ in process.calls), "requirements install skipped")
+
+    def test_post_install_import_failure_exits_1_without_success_message(self):
+        process = FakeProcess(fail_post_import=True)
+        exit_, out = run_bootstrap(process)
+        self.assertIsNotNone(exit_)
+        self.assertEqual(exit_.code, 1)
+        printed = "\n".join(str(call.args[0]) for call in out.call_args_list)
+        self.assertNotIn("successfully installed", printed.lower())
+        self.assertIn("could not be loaded", printed.lower())
 
 
 if __name__ == "__main__":

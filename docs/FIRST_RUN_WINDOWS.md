@@ -94,6 +94,8 @@ If the extra fact-check tool cannot load, you will see one line saying the sessi
 
 **If you see `This project folder is labelled Low integrity` (or `Homeport can't write ... Low integrity`).** Windows has tagged your project folder as low trust (some code sandboxes do this), so Homeport can't save its files. Good news: `.\run.bat` spots it and asks `Fix it now? [y/N]`. Type `y` and it relabels the folder and carries on. Press Enter or type `n` and it stops, then prints the `icacls` line so you can run it by hand. Know the trade first: whatever is already in there, sandbox edits included, then runs with your normal rights. Rather not relabel at all? The cleanest option is still a fresh clone in your home folder, made from a normal PowerShell and not inside another project folder. If the terminal itself is low trust, `run.bat` tells you to open a normal PowerShell and run `.\run.bat` again. And if you got the `Homeport can't write` message, your venv is likely outside the project folder: paste the `icacls` line from that message into PowerShell, then run `.\run.bat` again.
 
+**If you see `Dependencies could not be loaded` or `Missing dependency: 'google-antigravity' could not load`.** Check the `Cause:` lines printed right above it. If your network dropped during `pip install`, run `.\run.bat` again. If Windows Application Control or Smart App Control blocked a compiled `.pyd`/`.dll` file (common inside Windows Sandbox), allow Python packages in Windows Security or run Homeport in a normal Windows user session instead.
+
 ## Step 4: chat
 
 When you see `You >`, you are in the chat. Type a message and press Enter:

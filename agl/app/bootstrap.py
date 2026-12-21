@@ -155,7 +155,10 @@ def _run_captured(proc, cmd):
     run_fn = getattr(proc, "run", None)
     if callable(run_fn):
         done = run_fn(cmd, capture_output=True, text=True)
-        return done.returncode, "\n".join(part for part in (done.stdout, done.stderr) if part)
+        rc = getattr(done, "returncode", None)
+        if isinstance(rc, int):
+            parts = [p for p in (getattr(done, "stdout", None), getattr(done, "stderr", None)) if isinstance(p, str) and p]
+            return rc, "\n".join(parts)
     try:
         proc.check_call(cmd, stdout=proc.DEVNULL, stderr=proc.DEVNULL)
         return 0, ""

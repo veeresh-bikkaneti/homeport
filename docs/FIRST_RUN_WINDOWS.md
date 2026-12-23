@@ -125,12 +125,12 @@ No graphics card and 8 GB of RAM? Homeport still installs, opens the chat, and c
 
 Below 8 GB of RAM isn't supported: setup may stop, or the first request may crash (seen once in 7 runs at 4 GB, Dec 2026).
 
-Here's what we saw, tested in a Hyper-V VM, Dec 2026 (Windows 11, no GPU, virtual cores of a fast desktop-class laptop chip, so your PC may well be slower). The 8 GB, 4-core row puts together three separate runs: a first run, a second start and a `--probe` run. Only `--probe` measures speed.
+Here's what we saw, tested in a Hyper-V VM, Dec 2026 (Windows 11, no GPU, virtual cores of a fast desktop-class laptop chip, so your PC may well be slower). The 8 GB, 4-core row puts together three separate runs: a first run, a second start and a `--probe` run. The tok/s figures come from `--probe`.
 
 | Setup | What happened |
 |---|---|
-| 8 GB, 4 cores, `llama3.2:3b` | The demo wrote no file. The whole first run took under 2.5 minutes; on a second start the demo alone took about 7. `--probe` failed at 6.4 tok/s. A chat "hi" got back internal tags instead of an answer. |
-| 8 GB, 2 cores, `llama3.2:3b` | `--probe` failed at 5.2 tok/s. |
+| 8 GB, 4 cores, `llama3.2:3b` | The demo did not write the web page it was asked for. The whole first run took under 2.5 minutes; on a second start the demo alone took about 7. `--probe` failed because the model did not write its test file; it ran at 6.4 tok/s. A chat "hi" got back internal tags instead of an answer. |
+| 8 GB, 2 cores, `llama3.2:3b` | `--probe` failed the same way, at 5.2 tok/s. |
 | 4 GB, 4 cores, `llama3.2:1b` (not supported) | The demo wrote no file in 6 of 7 runs. In the other one it crashed. |
 
 When that happens, Homeport says so: `The agent finished, but it did not write a dark-mode page to workspace/index.html.` That message means the model didn't do the job. To check any model, run `python run.py --probe <model>`; a fail there means don't hand it coding work.

@@ -245,6 +245,11 @@ def _close_run():
         tee.close()
 
 
+def hand_off():
+    """A relaunched run read the script, so its exit code is the verdict; this process must not add its own."""
+    _ACTIVE["reader"] = None
+
+
 def chat_input():
     """What the chat reads `You >` from: the --script reader when there is one, else input() as it is right now."""
     return _ACTIVE["reader"] or builtins.input

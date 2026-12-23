@@ -7,7 +7,7 @@ import os
 import sys
 import shutil
 
-from agl.app import app_choice
+from agl.app import app_choice, scripted_input
 from agl.core import flags
 from agl.core.flags import HEADER_FLAG
 from agl.core.paths import is_under
@@ -266,7 +266,9 @@ def bootstrap_venv(*, ports, out=print, args=None, input_fn=input):
     os.environ[header_flag] = "1"
     if ports.IS_WIN:
         try:
-            sys.exit(ports.process.call([venv_python, script_path] + sys.argv[1:]))
+            code = ports.process.call([venv_python, script_path] + sys.argv[1:])
+            scripted_input.hand_off()
+            sys.exit(code)
         except KeyboardInterrupt:
             sys.exit(0)
     else:

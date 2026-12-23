@@ -4,15 +4,22 @@ All the notable changes to Homeport live here, newest first. The format follows 
 
 ## [Unreleased]
 
-## [1.4.1] - 2026-12-20
+## [1.4.1] - 2026-12-23
 
-Fixes and live checks after 1.4.0 (PRs 301 and 302). Still open: a screen-recorded setup film (#287), a timed run from a clean Windows PC (#293), and opencode editing a file end to end (#191).
+Fixes and live checks after 1.4.0 (PRs 301 to 305). Still open: a screen-recorded setup film (#287) and a timed run from a clean Windows PC (#293). Test VMs ran setup at 8 GB and 4 GB, but Python and Ollama were installed before the clock started, so those runs are not a beginner's first run. opencode now starts on Windows (#191) and created a file in a live run; editing an existing file with it is still unmeasured.
 
 ### Security
 - Web requests made without their own opener refuse a redirect to another host or from https down to http, like the same-host opener already did.
 - `serve.py` (Memory search) drops a client that sits silent for 30 seconds, and a route that crashes answers a short 500 with no traceback, the same as the Homeport page.
 
 ### Fixed
+- Setup checks that the agent library loads after `pip install`. If it does not, setup prints the real error with a next step and stops, instead of reporting success.
+- A missing agent library gives one plain message, not a Python traceback, in both the shell and `code_agent.py`.
+- A second start checks the agent library before any model step.
+- `--probe` no longer cuts a single model call off at 60 seconds; a slow CPU model gets the whole 120 seconds.
+- A malformed local address such as `http://[::1]x:1` is refused on every supported Python version.
+- Uninstalling a zip download says the folder is not a git clone, instead of claiming git shows changes.
+- On Windows, a first run with `--script` exits with the real result.
 - On npm 12 or newer, which blocks install scripts by default, setting up opencode passes `--allow-scripts=opencode-ai` (that package only), so its install script puts the real `opencode.exe` in place. Before, npm left a 479-byte stub and Windows refused to start it.
 - A model already running with 8,192 tokens or more no longer says the GPU "cannot fit an 8,192 window"; it says there is no free room for a bigger window.
 - After Ollama restarts, the deck tries a failed read of a model's shape again after 30 seconds instead of keeping it until Homeport restarts.
@@ -21,6 +28,7 @@ Fixes and live checks after 1.4.0 (PRs 301 and 302). Still open: a screen-record
 ### Changed
 - The 8K `/steps` test uses real model replies and counts the real system prompt and tools, at 3 characters per token.
 - `docs/FIRST_RUN_WINDOWS.md` and the README say the setup demo writes `workspace/index.html` only with about a 16K window, and add a Windows Sandbox checklist for a clean-PC run.
+- The README, the Windows guide and the site say what a PC without a graphics card can do, and that below 8 GB of RAM is not supported.
 - Site version labels say 1.4.1.
 
 ## [1.4.0] - 2026-12-20

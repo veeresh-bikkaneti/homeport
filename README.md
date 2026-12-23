@@ -606,7 +606,7 @@ Before you start, make sure you have:
 | :--- | :--- | :--- | :--- |
 | **Operating System** | Windows 10/11, macOS, Linux | Any modern 64-bit OS | Native setup tested on Windows 11 only. The Docker image runs on Linux in CI. |
 | **Python** | 3.11, 3.12 or 3.13 | 3.12 or 3.13 | Check with `python --version`. |
-| **System RAM** | 8 GB (setup and chat; coding tasks may fail) | 16 GB - 32 GB | More RAM allows running larger models. |
+| **System RAM** | 8 GB (setup runs; small models may give poor chat answers and fail coding tasks) | 16 GB - 32 GB | More RAM allows running larger models. |
 | **GPU (Optional)** | None (runs on CPU) | NVIDIA RTX (8GB+) or Apple Silicon | GPU speeds up token generation. |
 | **Ollama** | Installed & running | [ollama.com](https://ollama.com/download) | Local LLM inference server. Free disk: about 10 GB for the 14B model. |
 
@@ -650,7 +650,7 @@ If you prefer to configure each component step-by-step rather than using the 1-c
 | **Mid-Tier PC** | 8 GB or more VRAM, or 16 GB or more RAM | **`qwen2.5-coder:7b`**<br/>**`hf.co/mradermacher/nanbeige4.1-3b-gguf:q4_k_m`** *(2.4 GB, from Hugging Face)*<br/>**`deepseek-coder:6.7b`**<br/>**`glm4:9b`** | `ollama pull qwen2.5-coder:7b` |
 | **Entry / CPU Only** | Anything smaller | **`llama3.2:3b`**<br/>**`qwen2.5:3b`** | `ollama pull llama3.2:3b` |
 
-> **Honest note on the Entry tier.** With no graphics card and 8 GB of RAM, setup and chat start, but the small model may not manage coding tasks. Tested in a Hyper-V VM, Dec 2026 (4 cores, 8 GB, `llama3.2:3b`): `--probe` failed at 6.4 tok/s. Details: [Low-spec PCs: what to expect](docs/FIRST_RUN_WINDOWS.md#low-spec-pcs-what-to-expect).
+> **Honest note on the Entry tier.** With no graphics card and 8 GB of RAM, setup runs, but the small model may give poor chat answers and fail coding tasks. Tested in a Hyper-V VM, Dec 2026 (4 cores, 8 GB, `llama3.2:3b`): `--probe` failed at 6.4 tok/s. Details: [Low-spec PCs: what to expect](docs/FIRST_RUN_WINDOWS.md#low-spec-pcs-what-to-expect).
 
 ### Step 3: clone the repository & 1-command setup
 

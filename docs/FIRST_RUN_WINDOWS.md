@@ -121,7 +121,7 @@ Next time, `run.bat` (Command Prompt) or `.\run.bat` (PowerShell) is quicker. It
 
 ## Low-spec PCs: what to expect
 
-No graphics card and 8 GB of RAM? Homeport still installs, opens the chat, and can test your model. Just don't expect the little model to write your code yet. Better you hear that from us now than after an evening of staring at an empty folder.
+No graphics card and 8 GB of RAM? Homeport still installs, opens the chat, and can test your model. Just don't expect much from the little model yet: its chat answers may not make sense, and it may not write your code. Better you hear that from us now than after an evening of staring at an empty folder.
 
 Here's what we saw, tested in a Hyper-V VM, Dec 2026 (Windows 11, no GPU, 4 virtual cores of a fast desktop-class laptop chip, so your PC may well be slower):
 

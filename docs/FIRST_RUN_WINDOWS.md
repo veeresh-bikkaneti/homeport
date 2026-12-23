@@ -131,7 +131,7 @@ Here's what we saw, tested in a Hyper-V VM, Dec 2026 (Windows 11, no GPU, 4 virt
 | 8 GB, 2 cores | `--probe` failed at 5.2 tok/s. |
 | 4 GB, `llama3.2:1b` (below the minimum) | The demo wrote no file. |
 
-When that happens, Homeport says so: `The agent finished, but it did not write a dark-mode page to workspace/index.html.` Nothing is broken. The model just didn't do the job. To check any model, run `python run.py --probe <model>`; a fail there means don't hand it coding work.
+When that happens, Homeport says so: `The agent finished, but it did not write a dark-mode page to workspace/index.html.` That message means the model didn't do the job. To check any model, run `python run.py --probe <model>`; a fail there means don't hand it coding work.
 
 For coding-agent tasks, plan on a graphics card, or more RAM and a bigger model. We haven't measured exactly where it starts working, so let `--probe` be the judge.
 

@@ -66,6 +66,9 @@ class FakeSystem:
     def has_local_work(self, _project_dir):
         return self.local_work
 
+    def is_git_checkout(self, _project_dir):
+        return True
+
 
 class RecordTests(unittest.TestCase):
     def test_nothing_is_written_without_the_launcher_switch(self):

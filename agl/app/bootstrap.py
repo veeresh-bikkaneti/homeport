@@ -7,6 +7,8 @@ import os
 import sys
 import shutil
 
+from agl.app import app_choice, scripted_input
+from agl.core import flags
 from agl.core.flags import HEADER_FLAG
 from agl.core.paths import is_under
 
@@ -145,6 +147,82 @@ def choose_data_dir(*, project_dir, ports, out=print, input_fn=input, args=None)
     return chosen
 
 
+def _tail_lines(text, limit=6):
+    lines = [line.rstrip() for line in (text or "").splitlines() if line.strip()]
+    return lines[-limit:]
+
+
+def _blocked_target(output):
+    """Name what Windows blocked: the module in Python's DLL error, else a compiled file path."""
+    import re
+
+    module = re.search(r"DLL load failed while importing (\w+)", output or "")
+    if module:
+        return f"the compiled module '{module.group(1)}'"
+    path = re.search(r"[\w./\\-]+\.(?:pyd|dll)", output or "", re.IGNORECASE)
+    return f"'{path.group(0)}'" if path else "a compiled dependency (.pyd/.dll)"
+
+
+def _run_captured(proc, cmd):
+    """Run `cmd` quietly, returning (returncode, combined_output)."""
+    done = proc.run(cmd, capture_output=True, text=True)
+    parts = [p for p in (getattr(done, "stdout", None), getattr(done, "stderr", None)) if isinstance(p, str) and p]
+    return done.returncode, "\n".join(parts)
+
+
+def _fail_dependencies(out, reason, output, *, ports):
+    out(f"  ❌ Dependencies could not be loaded ({reason}).")
+    for line in _tail_lines(output):
+        out(f"     {line}")
+    low = (output or "").lower()
+    if "application control" in low or "integrity policy" in low:
+        out(f"  Next step: Windows Application Control blocked {_blocked_target(output)}.")
+        out("  Smart App Control can't allow just one app. Turning it off (Windows Security > App & browser control)")
+        out("  lowers protection for every app, and only recent Windows updates let you turn it back on without a reset.")
+        out("  On a managed PC, ask your administrator. More: docs/FIRST_RUN_WINDOWS.md, step 3.")
+    else:
+        out("  Next step: check your internet connection and run .\\run.bat again (see docs/FIRST_RUN_WINDOWS.md).")
+    ports.sys.exit(1)
+
+
+def _ensure_dependencies(venv_python, project_dir, *, ports, out, healthy):
+    """Verify google-antigravity imports; install requirements if missing and verify again."""
+    rc, err = _run_captured(ports.process, [venv_python, "-c", "import google.antigravity"])
+    if rc == 0:
+        version = sys.version_info
+        out(
+            f"  {_check_mark(ports)} Python {version.major}.{version.minor} venv ready"
+            if healthy
+            else "  Dependencies verified: 'google-antigravity' is ready."
+        )
+        return
+    out("  Installing dependencies from requirements.txt (first run only)...")
+    req_file = os.path.join(project_dir, "requirements.txt")
+    pip_rc, pip_out = _run_captured(
+        ports.process,
+        [venv_python, "-m", "pip", "install", "-r", req_file, "--no-cache-dir"],
+    )
+    if pip_rc != 0:
+        _fail_dependencies(out, f"pip exited {pip_rc}", pip_out, ports=ports)
+    import_rc, import_out = _run_captured(ports.process, [venv_python, "-c", "import google.antigravity"])
+    if import_rc != 0:
+        _fail_dependencies(out, "google-antigravity failed to import after install", import_out, ports=ports)
+    out(f"  {_check_mark(ports)} Dependencies successfully installed.")
+
+
+def ensure_in_venv(*, args, ports, out=print):
+    """run.bat starts the venv's Python directly, so a failed first install is caught here, before any model step."""
+    if (args.agent or ports.environ_get(app_choice.CHOICE_KEY)) not in (None, "", "shell"):
+        return  # an external coding app runs without google-antigravity
+    try:
+        ports.agent_sdk()  # the agent imports it anyway, so a healthy start costs nothing extra
+    except Exception as exc:  # a blocked DLL is an ImportError, a broken install can raise anything
+        if flags.offline(os.environ):
+            _fail_dependencies(out, "google-antigravity failed to import; offline, so nothing was installed",
+                               str(exc), ports=ports)
+        _ensure_dependencies(sys.executable, ports.PROJECT_DIR, ports=ports, out=out, healthy=False)
+
+
 def bootstrap_venv(*, ports, out=print, args=None, input_fn=input):
     """Create virtual environment and install requirements if not inside one."""
     # The system-folder guard moved to run.py's entry so it also fires when the venv exists.
@@ -175,25 +253,8 @@ def bootstrap_venv(*, ports, out=print, args=None, input_fn=input):
         out("       Generating default .env from .env.example...")
         shutil.copyfile(env_example, env_file)
 
-    # Check if google-antigravity is installed in venv
-    try:
-        ports.process.check_call(
-            [venv_python, "-c", "import google.antigravity"],
-            stdout=ports.process.DEVNULL,
-            stderr=ports.process.DEVNULL,
-        )
-        version = sys.version_info
-        out(
-            f"  {_check_mark(ports)} Python {version.major}.{version.minor} venv ready"
-            if healthy
-            else "  Dependencies verified: 'google-antigravity' is ready."
-        )
-    except ports.process.CalledProcessError:
-        healthy = False
-        out("  Installing dependencies from requirements.txt (first run only)...")
-        req_file = os.path.join(project_dir, "requirements.txt")
-        ports.process.check_call([venv_python, "-m", "pip", "install", "-r", req_file, "--quiet", "--no-cache-dir"])
-        out(f"  {_check_mark(ports)} Dependencies successfully installed.")
+    # Check if google-antigravity is installed and importable in venv
+    _ensure_dependencies(venv_python, project_dir, ports=ports, out=out, healthy=healthy)
 
     # Relaunch script using the venv python
     if not healthy:
@@ -205,7 +266,9 @@ def bootstrap_venv(*, ports, out=print, args=None, input_fn=input):
     os.environ[header_flag] = "1"
     if ports.IS_WIN:
         try:
-            sys.exit(ports.process.call([venv_python, script_path] + sys.argv[1:]))
+            code = ports.process.call([venv_python, script_path] + sys.argv[1:])
+            scripted_input.hand_off()
+            sys.exit(code)
         except KeyboardInterrupt:
             sys.exit(0)
     else:

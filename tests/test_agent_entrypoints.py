@@ -35,6 +35,62 @@ class TestEntrypointHelp(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("pip install -r requirements.txt", r.stdout)
 
+    def test_agent_session_missing_sdk_prints_plain_message_and_exits_1(self):
+        import asyncio
+        from types import SimpleNamespace
+        from unittest import mock
+        import agl.app.agent as agent_mod
+        from agl.ui import agent_print
+
+        lines = []
+        ports = SimpleNamespace(
+            _SETUP_ONLY=False,
+            stage=lambda *a: None,
+            context_check=lambda **k: (16384, "model"),
+            path_join=os.path.join,
+            makedirs=lambda *a, **k: None,
+            missing_sdk=agent_print.missing_sdk,
+            PROJECT_DIR=ROOT,
+            sys=SimpleNamespace(modules={}, exit=mock.Mock(side_effect=SystemExit(1))),
+        )
+        with mock.patch.object(agent_mod, "_sdk_parts", return_value=(None, None, None, None)):
+            with self.assertRaises(SystemExit) as ctx:
+                asyncio.run(agent_mod._run_agent_session("m", "http://127.0.0.1:11434/v1", {"left": False},
+                                                         ports=ports, out=lines.append))
+        self.assertEqual(ctx.exception.code, 1)
+        printed = "\n".join(lines)
+        self.assertIn("google-antigravity", printed)
+        self.assertIn("FIRST_RUN_WINDOWS.md", printed)
+        self.assertNotIn("Traceback", printed)
+
+    def test_agent_session_reports_port_import_error_once(self):
+        import asyncio
+        from types import SimpleNamespace
+        from unittest import mock
+        import agl.app.agent as agent_mod
+        from agl.ui import agent_print
+
+        lines = []
+        agent_sdk = mock.Mock(side_effect=ImportError("DLL load failed: _x.pyd"))
+        ports = SimpleNamespace(
+            _SETUP_ONLY=False,
+            stage=lambda *a: None,
+            context_check=lambda **k: (16384, "model"),
+            path_join=os.path.join,
+            makedirs=lambda *a, **k: None,
+            agent_sdk=agent_sdk,
+            missing_sdk=agent_print.missing_sdk,
+            PROJECT_DIR=ROOT,
+            sys=SimpleNamespace(modules={}, exit=mock.Mock(side_effect=SystemExit(1))),
+        )
+        with self.assertRaises(SystemExit) as ctx:
+            asyncio.run(agent_mod._run_agent_session("m", "http://127.0.0.1:11434/v1", {"left": False},
+                                                     ports=ports, out=lines.append))
+        self.assertEqual(ctx.exception.code, 1)
+        self.assertEqual(agent_sdk.call_count, 1)
+        printed = "\n".join(lines)
+        self.assertIn("DLL load failed: _x.pyd", printed)
+
 
 class TestClear(unittest.TestCase):
     @real_tool

@@ -91,6 +91,7 @@ class TestBootstrapFact(unittest.TestCase):
     def test_a_healthy_environment_is_one_check_line_for_this_python(self):
         import agl.app.bootstrap as bootstrap
         ports = mock.Mock()
+        ports.process.run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
         ports.IS_WIN = False
         ports.PROJECT_DIR = "proj"
         ports.VENV_DIR = "proj/venv"

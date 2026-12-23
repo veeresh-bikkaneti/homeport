@@ -81,3 +81,59 @@ class ContinueLocalFromVenvTests(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertEqual(captured["name"], "pi")
             self.assertIn(handoff_file, captured["prompt"])
+
+
+BLOCKED = ("DLL load failed while importing _pydantic_core: "
+           "An Application Control policy has blocked this file.")
+
+
+class SecondStartInVenvTests(unittest.TestCase):
+    """run.bat starts the venv's Python directly, so a failed first install has to be caught on this path."""
+
+    def _start(self, argv, environ=None):
+        lines, commands = [], []
+
+        def fake_run(cmd, **_kwargs):
+            commands.append(cmd)
+            if "-c" in cmd:
+                return types.SimpleNamespace(returncode=1, stdout="", stderr="ImportError: " + BLOCKED)
+            return types.SimpleNamespace(returncode=0, stdout="", stderr="")
+
+        backend = ("http://127.0.0.1:11434/v1", "127.0.0.1:11434", "ollama", False)
+        with mock.patch.dict(os.environ, environ or {}), \
+             mock.patch.object(bootstrap, "is_in_venv", return_value=True), \
+             mock.patch.object(run.app_ports.AppPorts, "agent_sdk", side_effect=ImportError(BLOCKED)), \
+             mock.patch.object(run.process, "run", side_effect=fake_run), \
+             mock.patch.object(run.banner, "out", side_effect=lambda *a, **k: lines.append(" ".join(map(str, a)))), \
+             mock.patch.object(server, "setup_backend", return_value=backend), \
+             mock.patch.object(run.pick, "pick_model", return_value="m") as pick_spy, \
+             mock.patch.object(run.probe_app, "check_or_update_memory"), \
+             mock.patch.object(run, "_run_shell"), \
+             mock.patch.object(agent, "handle_agent"):
+            code = 0
+            try:
+                run._main(argv)
+            except SystemExit as exit_:
+                code = exit_.code
+        return code, "\n".join(lines), commands, pick_spy
+
+    def test_a_blocked_library_stops_before_any_model_step_with_the_advice(self):
+        code, printed, _commands, pick_spy = self._start(["--agent", "shell", "--no-monitor"])
+        self.assertEqual(code, 1)
+        self.assertIn("'_pydantic_core'", printed)
+        self.assertIn("Smart App Control", printed)
+        self.assertNotIn("successfully installed", printed)
+        self.assertFalse(pick_spy.called)
+
+    def test_offline_stops_without_trying_to_install(self):
+        code, printed, commands, _pick = self._start(["--agent", "shell", "--no-monitor", "--offline"],
+                                                     {"HOMEPORT_OFFLINE": "1"})
+        self.assertEqual(code, 1)
+        self.assertIn("offline", printed)
+        self.assertEqual([c for c in commands if "pip" in c], [])
+
+    def test_an_external_coding_app_still_starts_without_the_library(self):
+        code, _printed, commands, pick_spy = self._start(["--agent", "pi", "--no-monitor"])
+        self.assertEqual(code, 0)
+        self.assertEqual(commands, [])
+        self.assertTrue(pick_spy.called)

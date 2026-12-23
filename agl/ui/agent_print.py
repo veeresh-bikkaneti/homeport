@@ -140,9 +140,12 @@ def task_report(lines):
     _OUT("\n".join(lines) + "\n")
 
 
-def missing_sdk():
-    _OUT("\n❌ [ERROR] Missing dependency: 'google-antigravity' is not installed.")
-    _OUT("👉 Run: pip install -r requirements.txt\n")
+def missing_sdk(detail=None, out=None):
+    emit = out or _OUT
+    emit("\n❌ [ERROR] Missing dependency: 'google-antigravity' is not installed or could not load.")
+    if detail:
+        emit(f"   Cause: {detail}")
+    emit("👉 Run: .\\run.bat (or pip install -r requirements.txt). See docs/FIRST_RUN_WINDOWS.md.\n")
 
 
 def no_model():

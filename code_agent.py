@@ -53,8 +53,8 @@ def _sdk():
         from google.antigravity import Agent, LocalOpenAIAgentConfig
         from google.antigravity.hooks import policy
         from google.antigravity.types import CapabilitiesConfig
-    except ImportError:
-        agent_print.missing_sdk()
+    except ImportError as exc:
+        agent_print.missing_sdk(detail=str(exc))
         sys.exit(1)
     return agent_code.Sdk(Agent, agent_state.with_state(LocalOpenAIAgentConfig, userdata.data_dir), policy, CapabilitiesConfig)
 

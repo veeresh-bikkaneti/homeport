@@ -251,6 +251,16 @@ class Probe(unittest.TestCase):
         self.assertEqual(result["verdict"], "fail")
         self.assertIn("timed out after 120 s", result["reason"])
 
+    def test_cold_first_call_over_60s_passes_on_fake_clock(self):
+        result = self.run_probe(good(), tick=65.0, timeout=180)
+        self.assertEqual(result["verdict"], "pass")
+        self.assertGreater(self.server.requests[0][3], 60)
+
+    def test_model_that_never_answers_still_fails_with_timeout_reason(self):
+        result = self.run_probe(lambda step, req: TimeoutError("timed out"))
+        self.assertEqual(result["verdict"], "fail")
+        self.assertIn("the server did not answer properly (TimeoutError)", result["reason"])
+
     # --- speed, cleanup, leaks ----------------------------------------------------------------------------
     def test_tokens_per_second_is_completion_tokens_over_elapsed_rounded_to_a_tenth(self):
         result = self.run_probe(good(), tokens=(30, 30, 0), tick=5.0)  # 60 tokens over 15 s

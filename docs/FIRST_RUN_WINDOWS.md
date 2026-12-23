@@ -60,7 +60,7 @@ cd homeport
 
 On your first setup run, Homeport asks once where to keep its data and Ollama models (default: the drive you cloned it onto, e.g. `D:\homeport-data`). It sets `HOMEPORT_HOME` for your user with no admin rights. It sets `OLLAMA_MODELS` too only when Ollama has no models yet, so models you already downloaded never seem to vanish; otherwise it says so and leaves them where they are. Uninstall puts the old values back. Ollama reads `OLLAMA_MODELS` only when it starts. You can also set either variable yourself before you start.
 
-Updating later is easy: `git pull` in this folder, then run it again. If the folder was moved or renamed and `git pull` complains, a fresh clone into a new folder is a fine fix too. And when you ever want it gone, `.\run.bat --uninstall` shows you the list, then removes what setup added: Homeport's files, the models it downloaded, the apps it installed (Ollama, npm packages), the settings it changed (put back as they were) and the repo folder. Your `workspace/` projects stay, and so does anything that was on your PC before. If git shows work that is not committed or not pushed, the repo folder stays too. Python stays (the uninstall runs on it); it prints the `winget uninstall` line for it.
+Updating later is easy: `git pull` in this folder, then run it again. If the folder was moved or renamed and `git pull` complains, a fresh clone into a new folder is a fine fix too. And when you ever want it gone, `.\run.bat --uninstall` shows you the list, then removes what setup added: Homeport's files, the models it downloaded, the apps it installed (Ollama, npm packages), the settings it changed (put back as they were) and the repo folder. Your `workspace/` projects stay, and so does anything that was on your PC before. If git shows work that is not committed or not pushed, the repo folder stays too. So does a folder that is not a git clone (a zip download): Homeport can't tell what in it is yours, so copy what you need, then delete the folder. Python stays (the uninstall runs on it); it prints the `winget uninstall` line for it.
 
 You should see `Cloning into 'homeport'...` and end up in the new folder. Stay in it for everything below.
 
@@ -94,6 +94,8 @@ If the extra fact-check tool cannot load, you will see one line saying the sessi
 
 **If you see `This project folder is labelled Low integrity` (or `Homeport can't write ... Low integrity`).** Windows has tagged your project folder as low trust (some code sandboxes do this), so Homeport can't save its files. Good news: `.\run.bat` spots it and asks `Fix it now? [y/N]`. Type `y` and it relabels the folder and carries on. Press Enter or type `n` and it stops, then prints the `icacls` line so you can run it by hand. Know the trade first: whatever is already in there, sandbox edits included, then runs with your normal rights. Rather not relabel at all? The cleanest option is still a fresh clone in your home folder, made from a normal PowerShell and not inside another project folder. If the terminal itself is low trust, `run.bat` tells you to open a normal PowerShell and run `.\run.bat` again. And if you got the `Homeport can't write` message, your venv is likely outside the project folder: paste the `icacls` line from that message into PowerShell, then run `.\run.bat` again.
 
+**If you see `Dependencies could not be loaded` or `Missing dependency: 'google-antigravity' is not installed or could not load`.** Check the `Cause:` lines printed right above it. If your network dropped during `pip install`, run `.\run.bat` again. Seeing `An Application Control policy has blocked this file`? That one isn't you, it's Windows being a very strict bouncer (we've met it in Windows Sandbox). There's [no way to let one app past Smart App Control](https://support.microsoft.com/en-us/windows/smart-app-control-frequently-asked-questions-285ea03d-fa88-4d56-882e-6698afdb7003). You can turn it off under **Windows Security > App & browser control > Smart App Control settings**, but that lowers protection for *every* app, and only recent Windows updates let you flip it back on without resetting the PC. Think before you click. On a work PC, App Control for Business is run by your administrator, so ask them. Or run Homeport on a PC or account where the block doesn't apply.
+
 ## Step 4: chat
 
 When you see `You >`, you are in the chat. Type a message and press Enter:
@@ -116,6 +118,26 @@ Two pages that are **not** the chat:
 - Stop Homeport: type `python homeport.py stop` in a PowerShell or Command Prompt window opened in the `homeport` folder. The command is the same in both.
 
 Next time, `run.bat` (Command Prompt) or `.\run.bat` (PowerShell) is quicker. It skips what is already set up.
+
+## Low-spec PCs: what to expect
+
+No graphics card and 8 GB of RAM? Homeport still installs, opens the chat, and can test your model. Just don't expect much from the little model yet: its chat answers may not make sense, and it may not write your code. Better you hear that from us now than after an evening of staring at an empty folder.
+
+Below 8 GB of RAM isn't supported: setup may stop, or the first request may crash (seen once in 7 runs at 4 GB, Dec 2026).
+
+Here's what we saw, tested in a Hyper-V VM, Dec 2026 (Windows 11, no GPU, virtual cores of a fast desktop-class laptop chip, so your PC may well be slower). The 8 GB, 4-core row puts together three separate runs: a first run, a second start and a `--probe` run. Only `--probe` measures speed.
+
+| Setup | What happened |
+|---|---|
+| 8 GB, 4 cores, `llama3.2:3b` | The demo wrote no file. The whole first run took under 2.5 minutes; on a second start the demo alone took about 7. `--probe` failed at 6.4 tok/s. A chat "hi" got back internal tags instead of an answer. |
+| 8 GB, 2 cores, `llama3.2:3b` | `--probe` failed at 5.2 tok/s. |
+| 4 GB, 4 cores, `llama3.2:1b` (not supported) | The demo wrote no file in 6 of 7 runs. In the other one it crashed. |
+
+When that happens, Homeport says so: `The agent finished, but it did not write a dark-mode page to workspace/index.html.` That message means the model didn't do the job. To check any model, run `python run.py --probe <model>`; a fail there means don't hand it coding work.
+
+For coding-agent tasks, plan on a graphics card, or more RAM and a bigger model. We haven't measured exactly where it starts working, so let `--probe` be the judge.
+
+**One thing we could not prove:** that VM had Smart App Control in evaluation mode only. A PC that enforces Smart App Control may block the agent library, as Windows Sandbox did. If you see `Dependencies could not be loaded`, step 3 above explains it.
 
 ## If something goes wrong
 

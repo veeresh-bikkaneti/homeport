@@ -63,7 +63,7 @@ One friendly heads-up: use a normal terminal for this, not an Admin one, and clo
 
 - **The setup record:** `run.bat` (and `run.ps1`, `run.sh`) has setup write one line to `setup-record.jsonl` in the data folder for each thing it adds outside the repo: a model it pulled or a `-ctx` copy it made, an npm package, Ollama or Python when it installed them, a settings file it created or changed, and `~/.claude-local`. Uninstall reads that list, so it takes away exactly what setup added and nothing that was there before.
 - **Goes:** the venv, `.env`, logs, the caches, the `__pycache__` folders in the repo, and Homeport's own files in its data folder, including `agent-state/`, where the coding agent keeps its session files. In the default `~/.homeport` (or `~/.antigravity-local`) folder, the `personas/` and `cache/` folders go too, and the folder itself goes once it is empty. From the setup record: those models (`ollama rm`), npm packages (`npm uninstall -g`), Ollama itself (`winget uninstall`), the settings files (put back from their backups, or removed when Homeport created them) and `~/.claude-local`. It also stops a running Homeport and takes out the Windows Startup entry.
-- **The repo folder goes too** when `git status` shows nothing uncommitted or unpushed. With such work, the folder stays and you get the line to remove it. `workspace/` stays whenever it holds your files.
+- **The repo folder goes too** when `git status` shows nothing uncommitted or unpushed. With such work, the folder stays and you get the line to remove it. A folder that is not a git clone (a zip download) stays too: Homeport can't tell whether it holds your files, so copy what you need and delete it yourself. `workspace/` stays whenever it holds your files.
 - **Stays:** your `workspace/` projects (the setup demo's `index.html` goes if you never changed it), any file or model Homeport did not add, and a custom `HOMEPORT_HOME` folder's `personas/` and `cache/` folders when you created that folder yourself (if Homeport created it during setup, they go with the rest). Python is printed with its `winget uninstall` line, because the uninstall runs on it.
 - **On Windows:** the venv, the `__pycache__` folders and the repo folder wait until the uninstall finishes. A background cleaner with no window removes them after this window closes, retrying for up to 60 seconds. Links and junctions are unlinked, never followed. If you ran it from a terminal inside the folder, an empty folder may stay: `cd ..` and remove it.
 - **Older installs** (set up before the record) get the old behavior plus one safe extra: a `~/.claude-local` that Homeport marked as its copy goes. No model is removed, because nothing shows which ones Homeport made: `-ctx` copies are listed with their `ollama rm` line, and other models and npm packages are printed as hand-removals. A new install starts an empty record on its first run, so it is never treated as an older one. Two clones on one account share the data folder and its record, so uninstalling one clone removes what setup added for both; the second clone's uninstall then finds no record and says so.
@@ -606,9 +606,11 @@ Before you start, make sure you have:
 | :--- | :--- | :--- | :--- |
 | **Operating System** | Windows 10/11, macOS, Linux | Any modern 64-bit OS | Native setup tested on Windows 11 only. The Docker image runs on Linux in CI. |
 | **Python** | 3.11, 3.12 or 3.13 | 3.12 or 3.13 | Check with `python --version`. |
-| **System RAM** | 8 GB | 16 GB - 32 GB | More RAM allows running larger models. |
+| **System RAM** | 8 GB (setup runs; small models may give poor chat answers and fail coding tasks) | 16 GB - 32 GB | More RAM allows running larger models. |
 | **GPU (Optional)** | None (runs on CPU) | NVIDIA RTX (8GB+) or Apple Silicon | GPU speeds up token generation. |
 | **Ollama** | Installed & running | [ollama.com](https://ollama.com/download) | Local LLM inference server. Free disk: about 10 GB for the 14B model. |
+
+Below 8 GB of RAM isn't supported: setup may stop, or the first request may crash (seen once in 7 runs at 4 GB, Dec 2026).
 
 ---
 
@@ -649,6 +651,8 @@ If you prefer to configure each component step-by-step rather than using the 1-c
 | **High-End Workstation** | 15 GB or more VRAM, or 8 GB VRAM with 32 GB RAM | **`qwen2.5-coder:14b`** *(Fits 100% in 16GB VRAM)*<br/>**`deepseek-coder-v2:16b`** *(Deep code synthesis)*<br/>**`command-r:35b`** *(Layer offload to RAM)* | `ollama pull qwen2.5-coder:14b` |
 | **Mid-Tier PC** | 8 GB or more VRAM, or 16 GB or more RAM | **`qwen2.5-coder:7b`**<br/>**`hf.co/mradermacher/nanbeige4.1-3b-gguf:q4_k_m`** *(2.4 GB, from Hugging Face)*<br/>**`deepseek-coder:6.7b`**<br/>**`glm4:9b`** | `ollama pull qwen2.5-coder:7b` |
 | **Entry / CPU Only** | Anything smaller | **`llama3.2:3b`**<br/>**`qwen2.5:3b`** | `ollama pull llama3.2:3b` |
+
+> **Honest note on the Entry tier.** With no graphics card and 8 GB of RAM, setup runs, but the small model may give poor chat answers and fail coding tasks. Tested in a Hyper-V VM, Dec 2026 (4 cores, 8 GB, `llama3.2:3b`): `--probe` failed at 6.4 tok/s. Details: [Low-spec PCs: what to expect](docs/FIRST_RUN_WINDOWS.md#low-spec-pcs-what-to-expect).
 
 ### Step 3: clone the repository & 1-command setup
 
@@ -903,7 +907,7 @@ flowchart LR
     AnyInstalled -- No --> CheckTier{"Evaluate PC Build"}
     CheckTier -- Workstation (VRAM 15 GB+ or 8 GB+ with 32 GB RAM) --> PullWorkstation["Pull qwen2.5-coder:14b"]
     CheckTier -- Mid-tier (VRAM 8 GB+ or RAM 16 GB+) --> PullMid["Pull qwen2.5-coder:7b"]
-    CheckTier -- Otherwise --> PullEntry["Pull llama3.2:3b"]
+    CheckTier -- Otherwise --> PullEntry["Pull llama3.2:3b (may not manage coding tasks)"]
     
     PullWorkstation --> Bind["Bind to LocalOpenAIConnectionStrategy"]
     PullMid --> Bind

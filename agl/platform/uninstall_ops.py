@@ -85,6 +85,11 @@ def restore_env(name, old_value=None):
     return userdata.restore_user_env(name, old_value)
 
 
+def is_git_checkout(project_dir):
+    """True when the folder has a .git entry: a folder in a clone, a file in a linked worktree. A zip download has none."""
+    return os.path.lexists(os.path.join(str(project_dir), ".git"))
+
+
 def has_local_work(project_dir):
     """True when the repo holds work of the user's that is not on GitHub: changed or new files git does not ignore, commits not
     pushed, or no upstream branch to compare with. A folder that is not a git clone (a zip download) cannot

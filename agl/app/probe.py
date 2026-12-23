@@ -48,7 +48,7 @@ class _Run:
             return None
         try:  # transport, HTTP status, bad JSON, missing fields: all "the server did not work"
             message, raw_calls, used = parse_reply(
-                self.chat(self.url, request_body(self.model, self.messages), min(left, 60)))
+                self.chat(self.url, request_body(self.model, self.messages), left))
         except Exception as exc:
             self.state.errored = type(exc).__name__
             self.state.errored_reason = error_reason(self.state.errored, _read_error_body(exc), self.model)

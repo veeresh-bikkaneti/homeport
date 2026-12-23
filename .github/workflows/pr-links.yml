@@ -1,0 +1,23 @@
+name: pr-links
+
+# A merged PR closes only the issues its body lists, so the body has to list them
+# (or say why there are none). The rule lives in scripts/check_pr_links.py.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          sparse-checkout: scripts
+      - name: Check the PR body names its issue
+        run: python3 scripts/check_pr_links.py
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}

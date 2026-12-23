@@ -169,7 +169,7 @@ Want to choose the model yourself? Pull the one `run.py` would pick for your mac
 # What run.py picks when no model is installed:
 #   15 GB+ VRAM (or 8 GB VRAM and 32 GB RAM):  ollama pull qwen2.5-coder:14b   (about 9 GB)
 #   8 GB+ VRAM or 16 GB+ RAM:                  ollama pull qwen2.5-coder:7b
-#   anything smaller:                          ollama pull llama3.2:3b
+#   anything smaller:                          ollama pull llama3.2:3b   (chats; may not manage coding tasks)
 ```
 
 You should see the model in `ollama list`.

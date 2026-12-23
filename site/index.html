@@ -60,7 +60,7 @@
 
   <div class="pre rise" style="animation-delay:.55s">
     <div><b>Windows 11</b>The only system tested natively</div>
-    <div><b>~10 GB disk</b>For the 14B model. 8 GB RAM minimum, 16 GB or more recommended</div>
+    <div><b>~10 GB disk</b>For the 14B model. 8 GB RAM minimum for setup and chat; 16 GB or more recommended for coding</div>
     <div><b>Python · Git · Ollama</b>You install them in stop 1</div>
     <div><b>Minutes</b>Setup, plus a ~9 GB model download</div>
   </div>
@@ -107,7 +107,7 @@ python run.py</code></pre><button class="copy" type="button" aria-label="Copy th
           <p class="time">Activation blocked by PowerShell? <a href="docs/#common-gotchas--troubleshooting">Set-ExecutionPolicy fix</a>.</p></details><div class="meta">run.bat does this. Nothing to type.</div></li>
 <li class="step" data-step="4" id="step-4" data-focus="server"><div class="head"><span class="num">4</span><h3>Server</h3></div><p>Step 2 of 5: checks that Ollama answers on <code>:11434</code>. If it is down, it starts Ollama on <code>127.0.0.1</code> only. If Ollama is not installed, it prints the install line and exits.</p><div class="meta">run.bat does this. Nothing to type.</div></li>
 <li class="step" data-step="5" id="step-5" data-focus="homeport"><div class="head"><span class="num">5</span><h3>Homeport</h3></div><p>A live page about your local model opens on a free port, and the terminal prints its address. Your browser opens it once; a second run reuses it. <code>--no-monitor</code> skips it; <code>--monitor</code> and an OpenAI-compatible server skip it too. To end it, type <code>stop</code> on that page, or run <code>python homeport.py stop</code>.</p><div class="meta">run.bat does this. Nothing to type.</div></li>
-<li class="step" data-step="6" id="step-6" data-focus="pick"><div class="head"><span class="num">6</span><h3>Model</h3></div><p>Step 3 of 5: your installed models plus a few to download, each marked by fit. Press Enter to keep the pick. Nothing downloads until you type <code>y</code>.</p><details><summary>Full steps</summary><p><code>run.bat</code> picks a model that fits your machine here, so you can skip this. On a normal terminal it shows a short menu where every row says fits GPU, part on CPU or mostly CPU (from live placement when loaded, otherwise estimated from size, context window, and memory), and edits files, chat only, or unknown; Enter takes the pick for your machine; <code>--yes</code> skips the menu and never downloads. Not on Ollama? LM Studio, llama.cpp and vLLM work too: point <code>LOCAL_LLM_BASE_URL</code> at them and nothing gets downloaded. Want a model from Hugging Face? Type <code>hf.co/user/repo:quant</code> in the menu. To choose one yourself, pull the model <code>run.py</code> would pick: <code>qwen2.5-coder:14b</code> with 15 GB or more of VRAM (your graphics card's own memory), or 8 GB of VRAM plus 32 GB of RAM, <code>qwen2.5-coder:7b</code> with 8 GB of VRAM or 16 GB of RAM, and <code>llama3.2:3b</code> otherwise. If you pick a Gemma model, tool calling is off, so it can chat but not edit files.</p>
+<li class="step" data-step="6" id="step-6" data-focus="pick"><div class="head"><span class="num">6</span><h3>Model</h3></div><p>Step 3 of 5: your installed models plus a few to download, each marked by fit. Press Enter to keep the pick. Nothing downloads until you type <code>y</code>.</p><details><summary>Full steps</summary><p><code>run.bat</code> picks a model that fits your machine here, so you can skip this. On a normal terminal it shows a short menu where every row says fits GPU, part on CPU or mostly CPU (from live placement when loaded, otherwise estimated from size, context window, and memory), and edits files, chat only, or unknown; Enter takes the pick for your machine; <code>--yes</code> skips the menu and never downloads. Not on Ollama? LM Studio, llama.cpp and vLLM work too: point <code>LOCAL_LLM_BASE_URL</code> at them and nothing gets downloaded. Want a model from Hugging Face? Type <code>hf.co/user/repo:quant</code> in the menu. To choose one yourself, pull the model <code>run.py</code> would pick: <code>qwen2.5-coder:14b</code> with 15 GB or more of VRAM (your graphics card's own memory), or 8 GB of VRAM plus 32 GB of RAM, <code>qwen2.5-coder:7b</code> with 8 GB of VRAM or 16 GB of RAM, and <code>llama3.2:3b</code> otherwise (it may not manage coding tasks). If you pick a Gemma model, tool calling is off, so it can chat but not edit files.</p>
           <div class="code"><pre><code>ollama pull qwen2.5-coder:14b</code></pre><button class="copy" type="button" aria-label="Copy command: ollama pull qwen2.5-coder:14b">Copy</button></div>
           <p class="check">You should see the model in <code>ollama list</code>.</p>
           <p class="time">Depends on your connection</p></details><div class="meta">run.bat does this. Press Enter to keep the pick (arrow keys or a double click choose another); a download waits for y.</div></li>
@@ -394,7 +394,7 @@ python run.py</code></pre><button class="copy" type="button" aria-label="Copy th
       <h2 id="faq-title">Questions people ask</h2>
       <details>
         <summary>Do I need a GPU?</summary>
-        <p>No. Small models run on a CPU, just slowly. A GPU with 16 GB of video memory runs the default model comfortably. The <a href="docs/">full guide</a> has a table that matches models to hardware.</p>
+        <p>No, not for setup and chat. Small models run on a CPU, but slowly, and they may not manage coding tasks: in a Hyper-V VM with no GPU and 8 GB of RAM (tested Dec 2026), <code>llama3.2:3b</code> failed the probe at 6.4 tok/s. A GPU with 16 GB of video memory runs the default model comfortably. The <a href="docs/">full guide</a> has a table that matches models to hardware.</p>
       </details>
       <details>
         <summary>Does it send my code anywhere?</summary>
@@ -410,7 +410,7 @@ python run.py</code></pre><button class="copy" type="button" aria-label="Copy th
       </details>
       <details>
         <summary>Do I need a 24 GB graphics card?</summary>
-        <p>No. This project targets 8 to 16 GB machines and CPU-only laptops. It goes through Ollama and the SDK's <code>LocalOpenAIAgentConfig</code> route. The other local route, <code>litert-lm</code>, needs 24 GB or more of VRAM for models over 16 GB, and it fails on 16 GB laptop cards (see the project's hardware matrix).</p>
+        <p>No. Setup and chat work from 8 GB of RAM, even with no GPU; coding tasks want a graphics card, or more RAM and a bigger model. It goes through Ollama and the SDK's <code>LocalOpenAIAgentConfig</code> route. The other local route, <code>litert-lm</code>, needs 24 GB or more of VRAM for models over 16 GB, and it fails on 16 GB laptop cards (see the project's hardware matrix).</p>
       </details>
       <details>
         <summary>Can I use it from VS Code?</summary>

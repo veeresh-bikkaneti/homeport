@@ -119,6 +119,24 @@ Two pages that are **not** the chat:
 
 Next time, `run.bat` (Command Prompt) or `.\run.bat` (PowerShell) is quicker. It skips what is already set up.
 
+## Low-spec PCs: what to expect
+
+No graphics card and 8 GB of RAM? Homeport still installs, opens the chat, and can test your model. Just don't expect the little model to write your code yet. Better you hear that from us now than after an evening of staring at an empty folder.
+
+Here's what we saw, tested in a Hyper-V VM, Dec 2026 (Windows 11, no GPU, 4 virtual cores of a fast desktop-class laptop chip, so your PC may well be slower):
+
+| Setup | What happened |
+|---|---|
+| 8 GB, `llama3.2:3b` | The demo ran about 7 minutes and wrote no file. `--probe` failed at 6.4 tok/s. A chat "hi" got back internal tags instead of an answer. |
+| 8 GB, 2 cores | `--probe` failed at 5.2 tok/s. |
+| 4 GB, `llama3.2:1b` (below the minimum) | The demo wrote no file. |
+
+When that happens, Homeport says so: `The agent finished, but it did not write a dark-mode page to workspace/index.html.` Nothing is broken. The model just didn't do the job. To check any model, run `python run.py --probe <model>`; a fail there means don't hand it coding work.
+
+For coding-agent tasks, plan on a graphics card, or more RAM and a bigger model. We haven't measured exactly where it starts working, so let `--probe` be the judge.
+
+**One thing we could not prove:** that VM had Smart App Control in evaluation mode only. A PC that enforces Smart App Control may block the agent library, as Windows Sandbox did. If you see `Dependencies could not be loaded`, step 3 above explains it.
+
 ## If something goes wrong
 
 | What you see | What it means | What to do |

@@ -125,7 +125,7 @@ No graphics card and 8 GB of RAM? Homeport still installs, opens the chat, and c
 
 Below 8 GB of RAM isn't supported: setup may stop, or the first request may crash (seen once in 7 runs at 4 GB, Dec 2026).
 
-Here's what we saw, tested in a Hyper-V VM, Dec 2026 (Windows 11, no GPU, virtual cores of an Intel i9-13950HX laptop chip, so your PC may well be slower). The 8 GB, 4-core row puts together three separate runs: a first run, a second start and a `--probe` run. The tok/s figures come from `--probe`.
+Here's what we saw, tested in a Hyper-V VM, Dec 2026 (Windows 11, no GPU, virtual cores of an Intel i9-13950HX chip, so your PC may well be slower). The 8 GB, 4-core row puts together three separate runs: a first run, a second start and a `--probe` run. The tok/s figures come from `--probe`.
 
 | Setup | What happened |
 |---|---|

@@ -77,7 +77,7 @@ class Platform(unittest.TestCase):
         self.assertEqual(self._label_fix(plat.ROOT / "venv"), self._relabel(plat.ROOT))
 
     def test_a_venv_outside_the_repo_is_relabelled_too(self):
-        venv = self.tmp / "venv"
+        venv = plat.ROOT.parent / "elsewhere" / "venv"  # only patched in as a string; TEMP may sit inside the repo
         self.assertEqual(self._label_fix(venv), f"{self._relabel(plat.ROOT)}; {self._relabel(venv)}")
 
     def test_a_path_cannot_run_code_when_pasted(self):

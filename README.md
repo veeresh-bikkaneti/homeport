@@ -610,6 +610,8 @@ Before you start, make sure you have:
 | **GPU (Optional)** | None (runs on CPU) | NVIDIA RTX (8GB+) or Apple Silicon | GPU speeds up token generation. |
 | **Ollama** | Installed & running | [ollama.com](https://ollama.com/download) | Local LLM inference server. Free disk: about 10 GB for the 14B model. |
 
+Below 8 GB of RAM isn't supported: setup may stop, or the first request may crash (seen once in 7 runs at 4 GB, Dec 2026).
+
 ---
 
 ## Step-by-step manual setup (optional alternative)

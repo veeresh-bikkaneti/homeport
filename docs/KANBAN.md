@@ -6,7 +6,7 @@ statuses and delivery phases) and uses the same cards for the backlog on the Pro
 it lives on the live Board page, which reads GitHub Issues (stories labelled `story`, their sub-issues as tasks). The product level, meaning the Product Goal, the roadmap and the decisions, is in
 `docs/ROADMAP.md`. GitHub Projects is not set up yet: the `gh` login works for pull requests but lacks the project
 scope (`gh auth refresh -s project` adds it).
-Last updated Dec 10, 2026, after PR 167 merged.
+Last updated Dec 23, 2026, after PR 305 merged (1.4.1). Open work for 1.4.1 and after is on the live Board page.
 
 How to read it: a card lives in one lane, has one status, and sits in one phase of the delivery cycle (Plan, Design,
 Build, Test, Release, Operate). Iter is the iteration the card belongs to, or `-` while it is only in the product
@@ -59,17 +59,17 @@ Iteration 1, reviewed Dec 10, 2026. The goal was met: all ten cards are Done.
 | N-02 | - | Quality | Test | Ready | L | Task | G7 | **Run the usefulness evaluation.** 12 tasks, 4 traps and a chat rubric, roughly 6 hours | `tests/prompts/usefulness-eval.md` |
 | N-03 | - | Quality | Test | Ready | S | Spike | G6 | **Try the model from the bug report**, `qwen2.5-coder:14b-ctx32k`. Never run | ledger |
 | N-04 | - | Product | Build | Ready | S | Bug | G6 | **Startup warning on fresh Windows clones.** "Homeport didn't come up in time" prints because startup waits only 10 seconds | ledger |
-| N-05 | - | Product | Build | Ready | S | Bug | G6 | **Setup demo needs about a 16k window** to write `index.html` | ledger |
+| N-05 | - | Product | Build | Done | S | Bug | G6 | **Setup demo needs about a 16k window** to write `index.html`. Kept as a limit: the README and the Windows guide say so | PR 302 |
 | B-01 | - | Quality | Test | Backlog | M | Task | G6 | **Smoke-test Linux and macOS.** Unit tests only today | none yet |
 | B-02 | - | Quality | Test | Backlog | M | Task | G10 | **Windows CI beyond a chosen set.** About 150 of roughly 2,050 tests run there | ledger |
 | B-03 | - | Product | Build | Backlog | M | Spike | G8 | **Novice-surface sweep.** Audit the remaining novice surfaces for raw tracebacks | none yet |
 | B-04 | - | Product | Design | Backlog | M | Story | G8 | **General `doctor`.** Show the loaded model's live window | none yet |
-| B-05 | - | Platform | Release | Backlog | S | Task | G10 | **Tag the next release** so fresh clones match main (the owner's call) | none yet |
-| B-06 | - | Platform | Plan | Backlog | S | Task | G10 | **Real GitHub Projects board.** Needs `gh auth refresh -s project` | none yet |
+| B-05 | - | Platform | Release | Done | S | Task | G10 | **Tag the next release** so fresh clones match main. v1.3.1 and v1.4.0 are tagged; 1.4.1 is issue #309 | tags v1.3.1, v1.4.0 |
+| B-06 | - | Platform | Plan | Done | S | Task | G10 | **Real GitHub Projects board.** Replaced by the live Board page, which reads GitHub Issues; GitHub Projects is not used | `.github/workflows/board-rules.yml` |
 | B-07 | - | Debt | Design | Backlog | M | Spike | G10 | **One containment helper?** Five other path checks answer a different question | ledger |
-| B-08 | - | Debt | Build | Backlog | M | Bug | G9 | **Agent output safety.** Terminal escape codes, `HANDOFF.md` contents, demo page origin (RC-24, 25, 26) | ledger |
-| B-09 | - | Debt | Build | Backlog | M | Bug | G9 | **Model fit ignores the KV cache**, so a card can be told a model fits when it does not (RC-10, RC-31) | ledger |
-| B-10 | - | Debt | Build | Backlog | S | Bug | G10 | **Site gate fails on main** for the phone guide "On this page" check | ledger |
+| B-08 | - | Debt | Build | Backlog | M | Bug | G9 | **Agent output safety.** `HANDOFF.md` contents and the demo page origin (RC-26, RC-24). Terminal escape codes (RC-25) are closed | ledger |
+| B-09 | - | Debt | Build | Backlog | S | Bug | G9 | **Model fit leaves out the GPU's working reserve** before it picks a bigger window (RC-31). The KV cache part (RC-10) is closed | ledger, PR 235 |
+| B-10 | - | Debt | Build | Done | S | Bug | G10 | **Site gate fails on main** for the phone guide "On this page" check. The pages build passes on main | pages run on c0f40fe |
 
 ## Testing
 

@@ -117,6 +117,14 @@ def _need_gb(size_gb, headroom, kv_gb):
     return size_gb * headroom + _kv(kv_gb)
 
 
+def reclaimable_vram(free_gb, held_gb, total_gb):
+    """VRAM a model can get: what is free now plus what Ollama's loaded models hold, since it unloads them to make
+    room. Memory other programs hold stays out, and the answer never passes the card's total."""
+    if held_gb <= 0:
+        return free_gb
+    return min(free_gb + held_gb, max(total_gb, free_gb))
+
+
 def fit_label(size_gb, vram_gb, ram_gb, headroom=LEGACY_HEADROOM, kv_gb=None):
     """'gpu' if the model sits in VRAM with room to spare, 'split' if part runs on the CPU, else 'too big'.
     Pass FREE vram and ram with headroom=FIT_HEADROOM to fit against what is available right now.

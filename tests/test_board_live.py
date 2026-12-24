@@ -66,8 +66,8 @@ const calls = [];
 const raw = (n, labels, extra = {}) => ({ number: n, title: "T" + n, state: "open", url: url(n), html_url: "h", labels: labels.map((name) => ({ name })), created_at: "2026-12-18T00:00:00Z", closed_at: null, ...extra });
 const fake = (status = 200) => async (u, init) => {
   calls.push([u, init?.method || "GET", init?.headers?.Authorization || ""]);
-  const body = u.includes("labels=story") ? [raw(1, ["story"]), raw(5, ["story"], { pull_request: {} })]
-    : u.includes("labels=task") ? [raw(11, ["task"], { parent_issue_url: url(1) })]
+  // one list of every issue (all states, every page); children arrive with parent_issue_url, not a second query
+  const body = u.includes("/issues?state=all") ? [raw(1, ["story"]), raw(5, ["story"], { pull_request: {} }), raw(11, ["task"], { parent_issue_url: url(1) })]
     : u.includes("/issues/events") ? [{ event: "labeled", label: { name: "doing" }, issue: { number: 11 }, created_at: "2026-12-18T02:00:00Z" }, { event: "closed", issue: { number: 3 }, created_at: "x" }]
     : [];
   return { ok: status < 400, status, headers: { get: (h) => (h === "x-ratelimit-reset" ? "1797560000" : null) }, json: async () => body };

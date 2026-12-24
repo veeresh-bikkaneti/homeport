@@ -1,17 +1,32 @@
-// GitHub adapter for the board. Reads stories, tasks and recent label events with the REST API, and writes the
-// Action's three moves. fetch is passed in, so the page, the build and the Action share it and tests use a fake.
+// GitHub adapter for the board. Reads every issue (all pages), the recent label events, and writes the Action's
+// moves. fetch is passed in, so the page, the build and the Action share it and tests use a fake.
+// Children (tasks and tests) come from each issue's parent_issue_url in the same pages, so the page never makes
+// one sub_issues call per story: at 36 stories that would use most of the 60 anonymous requests an hour.
 export const API = "https://api.github.com";
+export const PAGE = 100;
+const MAX_PAGES = 50;
+
+const names = (labels) => (labels || []).map((l) => (typeof l === "string" ? l : l.name));
 
 const slim = (i) => ({
-  number: i.number, title: i.title, state: i.state, url: i.url, html_url: i.html_url, labels: (i.labels || []).map((l) => (typeof l === "string" ? l : l.name)),
+  number: i.number, title: i.title, state: i.state, url: i.url, html_url: i.html_url, labels: names(i.labels),
   assignees: (i.assignees || []).map((a) => a.login), state_reason: i.state_reason || null,
   created_at: i.created_at, closed_at: i.closed_at, parent_issue_url: i.parent_issue_url || null,
-  milestone: i.milestone ? { title: i.milestone.title, due_on: i.milestone.due_on, created_at: i.milestone.created_at } : null,
+  milestone: i.milestone ? { title: i.milestone.title, due_on: i.milestone.due_on, created_at: i.milestone.created_at, state: i.milestone.state || "open" } : null,
 });
+
+// Events from two reads (the snapshot's and the live one) become one list; the same event is kept once.
+export function mergeEvents(...lists) {
+  const seen = new Map();
+  for (const e of lists.flat()) seen.set(`${e.issue}|${e.label}|${e.at}`, e);
+  return [...seen.values()].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+}
 
 export function client({ repo, fetch, token = "" }) {
   const headers = { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+  let requests = 0;
   async function call(path, init = {}) {
+    requests += 1;
     const res = await fetch(`${API}/repos/${repo}${path}`, { ...init, headers: { ...headers, ...(init.body ? { "Content-Type": "application/json" } : {}) } });
     if (res.status === 403 || res.status === 429) {
       const reset = Number(res.headers?.get?.("x-ratelimit-reset")) || 0;
@@ -20,18 +35,36 @@ export function client({ repo, fetch, token = "" }) {
     if (!res.ok) throw new Error(`GitHub answered ${res.status} for ${path}`);
     return res.status === 204 ? null : res.json();
   }
-  const issues = async (label) => (await call(`/issues?labels=${encodeURIComponent(label)}&state=all&per_page=100`)).filter((i) => !i.pull_request).map(slim);
+  // Every page of a list. A short page is the last one, so a repo with 101 issues is read in full.
+  async function every(path) {
+    const out = [];
+    for (let p = 1; p <= MAX_PAGES; p += 1) {
+      const batch = await call(`${path}${path.includes("?") ? "&" : "?"}per_page=${PAGE}&page=${p}`);
+      out.push(...batch);
+      if (batch.length < PAGE) return out;
+    }
+    throw new Error(`more than ${MAX_PAGES * PAGE} issues; the board stops rather than show part of them`);
+  }
   return {
     call,
-    async load({ eventPages = 1 } = {}) {
-      const [stories, tasks, tests] = await Promise.all([issues("story"), issues("task"), issues("test")]);
-      const events = [];
+    get requests() { return requests; },
+    // One read. Stories are issues labelled story; open bugs without the story label are work items too (kind "bug").
+    async load({ eventPages = 1, since = null, snapshotEvents = [] } = {}) {
+      const raw = (await every("/issues?state=all")).filter((i) => !i.pull_request).map(slim);
+      const has = (i, label) => i.labels.includes(label);
+      const stories = raw.filter((i) => has(i, "story")).map((i) => ({ ...i, kind: "story" }));
+      const bugs = raw.filter((i) => i.state === "open" && has(i, "bug") && !has(i, "story") && !i.parent_issue_url).map((i) => ({ ...i, kind: "bug" }));
+      const children = raw.filter((i) => !has(i, "story") && (i.parent_issue_url || has(i, "task") || has(i, "test")));
+      const tests = children.filter((i) => has(i, "test"));
+      const tasks = children.filter((i) => !has(i, "test"));
+      const fresh = [];
       for (let p = 1; p <= eventPages; p += 1) {
-        const page = await call(`/issues/events?per_page=100&page=${p}`);
-        events.push(...page.filter((e) => e.event === "labeled" && e.label && e.issue).map((e) => ({ event: e.event, label: e.label.name, issue: e.issue.number, at: e.created_at })));
-        if (page.length < 100) break;
+        const page = await call(`/issues/events?per_page=${PAGE}&page=${p}`);
+        fresh.push(...page.filter((e) => e.event === "labeled" && e.label && e.issue).map((e) => ({ event: e.event, label: e.label.name, issue: e.issue.number, at: e.created_at })));
+        const oldest = page.length ? page[page.length - 1].created_at : "";
+        if (page.length < PAGE || (since && oldest < since)) break;
       }
-      return { repo, at: new Date().toISOString(), stories, tasks, tests, events };
+      return { repo, at: new Date().toISOString(), stories: [...stories, ...bugs], tasks, tests, events: mergeEvents(snapshotEvents, fresh) };
     },
     async issue(n) { return slim(await call(`/issues/${n}`)); },
     async subIssues(n) { return (await call(`/issues/${n}/sub_issues?per_page=100`)).map(slim); },

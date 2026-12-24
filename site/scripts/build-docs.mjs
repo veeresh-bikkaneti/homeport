@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { resolve, dirname, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Marked } from "marked";
+import { siteChrome } from "./site-chrome.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../..");
@@ -114,13 +115,14 @@ export function render(markdown, src = "README.md") {
   return { html: marked.parse(markdown.replace(/^Read this guide on the website: .*$/m, "")), toc };
 }
 
-function nav(current) {
-  // The current page is a link too (aria-current marks it), so it takes the same size, box and baseline as its neighbours.
-  const links = PAGES.map((p) => `<a href="${p.out}"${p.out === current ? ' aria-current="page"' : ""}>${p.title}</a>`).join("");
-  return `<a href="../index.html">Home</a>${links}<a href="../product.html">Product</a><a href="../board.html">Board</a><a href="${REPO}">GitHub</a>`;
+// The guides' own row, under the site header. The current page is a link too (aria-current marks it), so it takes
+// the same size, box and baseline as its neighbours.
+function guideNav(current) {
+  return PAGES.map((p) => `<a href="${p.out}"${p.out === current ? ' aria-current="page"' : ""}>${p.title}</a>`).join("");
 }
 
-function template(page, { html, toc }) {
+export function template(page, { html, toc }) {
+  const { header, footer } = siteChrome({ base: "../", active: "docs/" });
   const items = toc.map((t) => `<li class="d${t.depth}"><a href="#${t.id}">${t.text}</a></li>`).join("\n");
   return `<!doctype html>
 <html lang="en">
@@ -130,16 +132,13 @@ function template(page, { html, toc }) {
   <link rel="icon" href="../brand/homeport-mark.svg" type="image/svg+xml">
   <title>${page.title} | Homeport</title>
   <meta name="description" content="${escapeHtml(page.blurb)}">
-  <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#e4ddcf" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#1d1d20" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#02040a">
 </head>
 <body class="docs-page">
   <a class="skip" href="#doc">Skip to the guide</a>
-  <header class="bar">
-    <a class="mark" href="../index.html"><img class="logo" src="../brand/homeport-mark.svg" alt="" width="28" height="28">Homeport</a>
-    <nav aria-label="Guides">${nav(page.out)}</nav>
-  </header>
+  ${header}
+  <div class="bar"><nav aria-label="Guides">${guideNav(page.out)}</nav></div>
   <main class="doc-wrap">
     <details class="toc" open>
       <summary>On this page</summary>
@@ -151,9 +150,10 @@ ${items}
 ${html}
     </article>
   </main>
-  <footer class="doc-foot">
+  <div class="doc-foot">
     <p>Source: <a href="${REPO}/blob/main/${page.src}">${page.src}</a> on GitHub. Edited on GitHub, rendered here at build.</p>
-  </footer>
+  </div>
+  ${footer}
   <script type="module" src="../src/docs.js"></script>
 </body>
 </html>

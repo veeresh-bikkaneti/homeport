@@ -1,6 +1,6 @@
 /* Rendered guide pages (docs/*.html). Reuses the home page tokens; adds reading layout only. */
 .docs-page { overflow-x: hidden; }
-.doc-wrap { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: 2.5rem; max-width: 74rem; margin: 0 auto; padding: 6rem var(--gutter) 4rem; } /* top padding clears the fixed bar */
+.doc-wrap { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: 2.5rem; max-width: 74rem; margin: 0 auto; padding: 2rem var(--gutter) 4rem; }
 .toc { position: sticky; top: 5rem; align-self: start; max-height: calc(100vh - 6rem); overflow-y: auto; font-size: 0.9rem; }
 .toc summary { cursor: pointer; font-weight: 700; color: var(--chalk); min-height: 44px; display: flex; align-items: center; }
 .toc ol { list-style: none; margin: 0; padding: 0; }
@@ -17,14 +17,13 @@
 .doc th, .doc td { border-bottom: 1px solid var(--rule); padding: 0.5rem 0.75rem; text-align: left; vertical-align: top; }
 .doc blockquote { border-left: 4px solid var(--signal); margin-left: 0; padding-left: 1rem; }
 .doc-foot { max-width: 74rem; margin: 0 auto; padding: 1rem var(--gutter) 3rem; border-top: 1px solid var(--rule); }
-/* Guide header: one row, aligned with the home page bar. Every link shares one box, so the current page never shifts. */
-.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 28px; min-height: 60px; padding: 0 var(--gutter); }
-.bar .mark { flex: none; }
-.bar nav { margin-left: auto; align-items: center; gap: 22px; }
+/* The guides' own row, under the site header. Every link shares one box, so the current page never shifts. */
+.bar { position: relative; z-index: 1; border-bottom: 1px solid var(--edge); max-width: 1360px; margin: 0 auto; padding: 0 var(--gutter); }
+.bar nav { display: flex; flex-wrap: wrap; margin-left: 0; align-items: center; gap: 22px; }
 .bar nav a { display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; color: var(--muted); text-decoration: none; }
 .bar nav [aria-current="page"] { color: var(--signal); }
-.docs-page, .docs-page .toc, .docs-page pre, .docs-page .tablewrap { scrollbar-color: var(--soft) var(--sheet); }
-html:has(.docs-page) { scrollbar-color: var(--soft) var(--sheet); }
+.docs-page, .docs-page .toc, .docs-page pre, .docs-page .tablewrap { scrollbar-color: var(--edge) var(--sheet); }
+html:has(.docs-page) { scrollbar-color: var(--edge) var(--sheet); }
 @media (max-width: 52rem) {
   .doc-wrap { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
   .toc { position: static; max-height: none; }
@@ -34,6 +33,6 @@ html:has(.docs-page) { scrollbar-color: var(--soft) var(--sheet); }
 @media (max-width: 900px) {
   .docs-page .bar nav { display: flex; width: 100%; margin-left: 0; overflow-x: auto; white-space: nowrap; }
   .docs-page .bar nav a { flex: none; }
-  .docs-page .doc-wrap { padding-top: 1.5rem; } /* the bar is sticky, so it already takes its own room */
+  .docs-page .doc-wrap { padding-top: 1.5rem; }
   .docs-page .doc :is(h1, h2, h3, h4) { scroll-margin-top: 5.5rem; } /* a tapped heading lands below the two rows */
 }

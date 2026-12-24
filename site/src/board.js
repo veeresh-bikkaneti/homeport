@@ -5,4 +5,3 @@ import "@fontsource/atkinson-hyperlegible-next/700.css";
 import "@fontsource/ibm-plex-mono/latin-500";
 import "./styles.css";
 import "./board.css";
-import "./board-live.js";

@@ -71,7 +71,10 @@ class Logo(unittest.TestCase):
         self.assertRegex(home, r'class="mark" href="#top"><img[^>]*src="brand/homeport-mark\.svg"')
         self.assertRegex(game, r'<img class="tb-seal" src="\.\./brand/homeport-mark\.svg"')
         self.assertRegex(game, r'<link rel="icon" href="\.\./brand/homeport-mark\.svg"')
-        self.assertIn('src="../brand/homeport-mark.svg"', read("site/scripts/build-docs.mjs"))
+        # The guides take their header, mark included, from the home page (site-chrome.test.mjs checks the result).
+        docs = read("site/scripts/build-docs.mjs")
+        self.assertIn('siteChrome({ base: "../", active: "docs/" })', docs)
+        self.assertIn('<link rel="icon" href="../brand/homeport-mark.svg"', docs)
         self.assertRegex(read("agl/ui/homeport_web/index.html"), r'<h1><img[^>]*src="brand/homeport-mark\.svg"')
 
     def test_every_local_asset_the_pages_name_exists(self):

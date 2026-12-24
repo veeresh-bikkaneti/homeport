@@ -48,15 +48,19 @@ export function client({ repo, fetch, token = "" }) {
   return {
     call,
     get requests() { return requests; },
-    // One read. Stories are issues labelled story; open bugs without the story label are work items too (kind "bug").
+    // One read. Stories are issues labelled story; bugs without the story label are work items too (kind "bug"),
+    // open or closed, so a fixed bug moves to Closed instead of vanishing. leftOut names every open issue the board
+    // cannot place, so nothing goes missing in silence.
     async load({ eventPages = 1, since = null, snapshotEvents = [] } = {}) {
       const raw = (await every("/issues?state=all")).filter((i) => !i.pull_request).map(slim);
       const has = (i, label) => i.labels.includes(label);
       const stories = raw.filter((i) => has(i, "story")).map((i) => ({ ...i, kind: "story" }));
-      const bugs = raw.filter((i) => i.state === "open" && has(i, "bug") && !has(i, "story") && !i.parent_issue_url).map((i) => ({ ...i, kind: "bug" }));
+      const bugs = raw.filter((i) => has(i, "bug") && !has(i, "story") && !has(i, "task") && !has(i, "test") && !i.parent_issue_url).map((i) => ({ ...i, kind: "bug" }));
       const children = raw.filter((i) => !has(i, "story") && (i.parent_issue_url || has(i, "task") || has(i, "test")));
       const tests = children.filter((i) => has(i, "test"));
       const tasks = children.filter((i) => !has(i, "test"));
+      const placed = new Set([...stories, ...bugs].map((i) => i.url));
+      const leftOut = raw.filter((i) => i.state === "open" && !placed.has(i.url) && !placed.has(i.parent_issue_url)).map(({ number, title, html_url }) => ({ number, title, html_url }));
       const fresh = [];
       for (let p = 1; p <= eventPages; p += 1) {
         const page = await call(`/issues/events?per_page=${PAGE}&page=${p}`);
@@ -64,7 +68,7 @@ export function client({ repo, fetch, token = "" }) {
         const oldest = page.length ? page[page.length - 1].created_at : "";
         if (page.length < PAGE || (since && oldest < since)) break;
       }
-      return { repo, at: new Date().toISOString(), stories: [...stories, ...bugs], tasks, tests, events: mergeEvents(snapshotEvents, fresh) };
+      return { repo, at: new Date().toISOString(), stories: [...stories, ...bugs], tasks, tests, leftOut, events: mergeEvents(snapshotEvents, fresh) };
     },
     async issue(n) { return slim(await call(`/issues/${n}`)); },
     async subIssues(n) { return (await call(`/issues/${n}/sub_issues?per_page=100`)).map(slim); },

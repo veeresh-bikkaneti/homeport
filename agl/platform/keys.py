@@ -227,3 +227,19 @@ def available(stdin=None, stdout=None, env=None):
 def session():
     # redraws skip the run log's tee: the menu is already in the log from its first printing
     return Session(_console(sys.stdin), getattr(sys.stdout, "_stream", sys.stdout))
+
+
+def classic_console():
+    """True in a classic console window (conhost). Windows Terminal and VS Code report a pseudo console."""
+    if sys.platform != "win32":
+        return False
+    try:
+        import ctypes
+        kernel32, user32 = ctypes.windll.kernel32, ctypes.windll.user32
+        kernel32.GetConsoleWindow.restype = ctypes.c_void_p
+        user32.GetClassNameW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_int]
+        name = ctypes.create_unicode_buffer(64)
+        user32.GetClassNameW(kernel32.GetConsoleWindow(), name, 64)
+        return name.value == "ConsoleWindowClass"
+    except Exception:
+        return False

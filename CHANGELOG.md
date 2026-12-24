@@ -4,6 +4,7 @@ All the notable changes to Homeport live here, newest first. The format follows 
 
 ## [Unreleased]
 
+- In a classic console window, setup now keeps your font. Symbols that window cannot draw show as plain text such as [ok] and [x] (#312).
 - The 8 GB figures in the Windows guide now say what failed: the demo did not write its web page, and `--probe` failed because its test file did not hold the expected text.
 - The setup film on the site is new. It shows today's menu and setup, ends on the Homeport page, and has captions and no sound.
 - A pull request now has to name the issue it closes, or say why it closes none.

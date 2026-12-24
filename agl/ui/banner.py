@@ -6,7 +6,7 @@ Imports app and core only (no platform, no root modules).
 import os
 import sys
 
-from agl.core import window_fit
+from agl.core import console_text, window_fit
 from agl.core.flags import HEADER_FLAG  # re-export: callers and tests read banner.HEADER_FLAG
 
 _PLAIN = {"on": False}
@@ -28,8 +28,14 @@ def is_plain(plain_flag=None, *, ports=None) -> bool:
     return bool(env_get("NO_COLOR"))
 
 
-def setup_console() -> None:
-    """Windows consoles default to cp1252: make stdout/stderr UTF-8 so emoji and box art print."""
+def _plain_write(stream) -> None:
+    write = stream.write
+    stream.write = lambda text: write(console_text.plain_symbols(text))
+
+
+def setup_console(classic=False) -> None:
+    """Windows consoles default to cp1252: make stdout/stderr UTF-8 so emoji and box art print. `classic` is a
+    console window that cannot draw emoji, so both streams swap in stand-ins."""
     if sys.platform != "win32":
         return
     try:
@@ -37,6 +43,9 @@ def setup_console() -> None:
         sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     except Exception:
         pass
+    if classic:
+        _plain_write(sys.stdout)
+        _plain_write(sys.stderr)
 
 
 def safe_print(text, *, out=None, **kwargs) -> None:

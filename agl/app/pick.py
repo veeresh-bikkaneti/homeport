@@ -391,6 +391,9 @@ def _plan_download(tag, hw, res, *, ports, out):
     if not parsed:
         size_fn = getattr(ports, "_catalog_size", None)
         catalog_sz = size_fn(tag) if size_fn else _catalog_size(tag, ports=ports)
+        window = getattr(ports.download_size, "new_lookup_window", None)
+        if window:
+            window()  # time spent reading the menu must not turn this size into a guess
         info = ports.download_size.resolve(tag, catalog_sz)
         if info:
             plan.update(size_gb=info["gb"], size_source=info["source"])
@@ -428,7 +431,7 @@ def _plan_download(tag, hw, res, *, ports, out):
     return plan
 
 
-def _pull_with_gate_status(tag, interactive, hw, res, *, ports, out):
+def _pull_with_gate_status(tag, interactive, hw, res, *, ports, out, shown_gb=None):
     """The only way a model gets downloaded. Returns (pulled_tag_or_None, status)."""
     if flags.offline(os.environ):
         text = str(tag or "")
@@ -447,6 +450,8 @@ def _pull_with_gate_status(tag, interactive, hw, res, *, ports, out):
         plan = _plan_download(tag, hw, res, ports=ports, out=out)
     if plan is None:
         return None, "no_plan"
+    if shown_gb and plan.get("size_source") in (None, "estimate"):
+        plan.update(size_gb=shown_gb, size_source="list")  # the number the menu showed, not a guess
     decision = ports.pull_gate.ask_pull(plan, interactive)
     if decision == "non_interactive":
         out(f"\n🛑 '{plan['tag']}' is not installed, and this run cannot ask you. Nothing was downloaded.")
@@ -629,7 +634,9 @@ def select_and_pull_model(base_url, requested_model=None, interactive=False, sca
             target_to_pull = _tier_pick(display_names, vram_gb, ram_gb, ports=ports, out=out)
         # 4. Not installed: the gate asks first (and --yes, piped input and CI never download)
         out(f"\n📥 Model '{target_to_pull}' is not installed on this machine.")
-        pulled, status = _pull_with_gate_status(target_to_pull, interactive, hw, res, ports=ports, out=out)
+        shown = next((s.model.size_gb for s in getattr(session, "suggestions", ()) if s.model.name == target_to_pull), None)
+        pulled, status = _pull_with_gate_status(target_to_pull, interactive, hw, res, ports=ports, out=out,
+                                                shown_gb=shown)
         if interactive and status == "no":
             cli_requested_model = None
             continue

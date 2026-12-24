@@ -1,0 +1,42 @@
+"""Uninstall takes Homeport's models folder, but never one holding a model it did not add, or one that was there first."""
+import os
+import shutil
+import tempfile
+import types
+import unittest
+
+from agl.app import uninstall_extras
+
+
+class ModelsFolder(unittest.TestCase):
+    def run_apply(self, *, ours=True, manifest=False, stray=False):
+        with tempfile.TemporaryDirectory() as data:
+            models = os.path.join(data, "models")
+            os.makedirs(os.path.join(models, "manifests", "registry.ollama.ai", "library"))
+            os.makedirs(os.path.join(models, "blobs"))
+            if manifest:
+                open(os.path.join(models, "manifests", "registry.ollama.ai", "library", "mine"), "w").close()
+            if stray:
+                open(os.path.join(models, "notes.txt"), "w").close()
+            if ours:
+                open(os.path.join(data, uninstall_extras.MODELS_MARKER), "w").close()
+            plan = uninstall_extras.plan([], home=data + "-home", project_dir=data + "-repo", data_dir=data)
+            system = types.SimpleNamespace(remove_path=lambda p: shutil.rmtree(p) or True)
+            self.assertEqual(uninstall_extras.apply(plan, system, lambda *a: None), [])
+            return os.path.isdir(models)
+
+    def test_our_emptied_folder_goes(self):
+        self.assertFalse(self.run_apply())
+
+    def test_a_model_homeport_did_not_add_keeps_it(self):
+        self.assertTrue(self.run_apply(manifest=True))
+
+    def test_a_stray_file_keeps_it(self):
+        self.assertTrue(self.run_apply(stray=True))
+
+    def test_a_folder_that_existed_before_setup_is_kept(self):
+        self.assertTrue(self.run_apply(ours=False))
+
+
+if __name__ == "__main__":
+    unittest.main()

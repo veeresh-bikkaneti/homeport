@@ -66,8 +66,12 @@ out.hostile = {
 };
 const evilBoard = boardRender(args(kanban.replace("**Tester prompts**", "<img src=x onerror=alert(1)> **Tester prompts**")));
 const evilProduct = productRender(args(kanban.replace("**Run the blackbox end-to-end prompt.**", "<img src=x onerror=alert(1)> **Run it.**")));
-// The product page no longer prints KANBAN card text (its backlog comes from Issues), so only the board is checked here.
-out.escaped = { raw: evilBoard.includes("<img src=x") || evilProduct.includes("<img src=x"), shown: evilBoard.includes("&lt;img src=x") };
+// The product page takes its backlog from Issues, so a hostile issue title is fed through a fake snapshot.
+const issue = (number, title, state, labels) => ({ number, title, state, labels, url: "u/" + number, html_url: "https://example.test/issues/" + number, milestone: null });
+const snap = { at: "2026-12-23T00:00:00Z", tasks: [], events: [], stories: [issue(900, "<img src=x onerror=alert(1)> hostile", "open", ["story"]), issue(901, "A plain bug", "open", ["story", "bug"]), issue(902, "Already done", "closed", ["story"])] };
+const snapProduct = productRender({ ...args(), snap });
+out.escaped = { raw: evilBoard.includes("<img src=x") || evilProduct.includes("<img src=x") || snapProduct.includes("<img src=x"), shown: evilBoard.includes("&lt;img src=x") && snapProduct.includes("&lt;img src=x") };
+out.snapRows = (snapProduct.match(/<tr data-type=/g) || []).length;
 
 // the real pages
 const board = boardRender(args()), product = productRender(args());
@@ -175,6 +179,7 @@ class DashboardRender(unittest.TestCase):
         # The backlog is read from GitHub Issues. This build has no snapshot, so it has no backlog rows; the Done
         # archive rows (iteration "-") are no longer counted as backlog.
         self.assertEqual(product["backlogRows"], 0)
+        self.assertEqual(self.out["snapRows"], 2)  # the two open issues; the closed one is not backlog
         self.assertEqual(product["columns"], 4)  # Delivered, Now, Next, Later
         self.assertEqual(product["goalCount"], len(re.findall(r"^- G\d+:", ROADMAP, flags=re.M)))
         self.assertEqual(product["pillars"], len(re.findall(r"^- [^:]+: (?:Measured|Tested|Asserted|Not measured) \|", ROADMAP, flags=re.M)))

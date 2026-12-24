@@ -29,5 +29,16 @@ class ShellEndpoint(unittest.TestCase):
         self.assertEqual(got, other)
 
 
+class LostPassThrough(unittest.TestCase):
+    def test_says_so_once_homeport_has_stopped(self):
+        sent_to = "http://127.0.0.1:11437/v1"
+        running = ports({"pid": 7, "pass_port": 11437})
+        self.assertEqual(homeport_life.lost_pass_through(SHELL, sent_to, ports=running), "")
+        self.assertIn("type exit", homeport_life.lost_pass_through(SHELL, sent_to, ports=ports(None)))
+
+    def test_says_nothing_for_a_shell_that_talks_directly(self):
+        self.assertEqual(homeport_life.lost_pass_through(SHELL, SHELL, ports=ports(None)), "")
+
+
 if __name__ == "__main__":
     unittest.main()

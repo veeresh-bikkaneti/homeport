@@ -99,6 +99,13 @@ def chat_endpoint(base_url, *, ports):
     return f"http://127.0.0.1:{state['pass_port']}/v1"
 
 
+def lost_pass_through(base_url, endpoint, *, ports):
+    """What to tell a shell whose chat calls go to a pass-through that is no longer there, else ""."""
+    if endpoint == base_url or chat_endpoint(base_url, ports=ports) == endpoint:
+        return ""
+    return "Homeport has stopped, and this chat was going through it: type exit, then run Homeport's shell again.\n"
+
+
 def stop(steps, facts, trace=None):
     """The stopping path, in order: refuse new requests, wait for answers in flight, close the pass-through,
     unload the model only if Homeport loaded it, stop Ollama only if run.py or Homeport started it (that pid

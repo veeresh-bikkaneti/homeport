@@ -4,6 +4,7 @@ All the notable changes to Homeport live here, newest first. The format follows 
 
 ## [Unreleased]
 
+- The Windows guide explains the "Actual environment location" note you can see on a `subst` drive.
 - The model menu no longer says "mostly CPU" for a model that fits your graphics card just because another model is loaded (#313).
 - In a classic console window, setup now keeps your font. Symbols that window cannot draw show as plain text such as [ok] and [x] (#312).
 - The 8 GB figures in the Windows guide now say what failed: the demo did not write its web page, and `--probe` failed because its test file did not hold the expected text.

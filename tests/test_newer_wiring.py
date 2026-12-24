@@ -39,6 +39,13 @@ class Fake:
         self.lookups += 1
         return types.SimpleNamespace(suggestions=self.suggestions, failed=self.failed)
 
+    def persona_models(self):
+        if self.personas is None:
+            raise OSError("cannot read personas")
+        return list(self.personas)
+
+    personas = ()
+
     def data_dir(self):
         import pathlib
         return pathlib.Path("unused")
@@ -242,6 +249,24 @@ class FooterDateTests(unittest.TestCase):
     def test_the_built_in_list_date_is_left_off_under_live_rows(self):
         self.assertIn("List checked", model_menu._footer("m", 2, "ollama", True)[0])
         self.assertNotIn("List checked", model_menu._footer("m", 2, "ollama", True, newer=True)[0])
+
+
+class ConfiguredModelsStay(unittest.TestCase):
+    """A model the user set up to be used is never offered, whichever path asks."""
+
+    def offered(self, env=None, personas=()):
+        fake = Fake(env=env)
+        fake.personas = personas
+        older = fake.session().older([])
+        return older if older is None else [o.name for o in older]
+
+    def test_the_env_model_and_persona_models_are_kept(self):
+        self.assertIn(OLD.name, self.offered())
+        self.assertNotIn(OLD.name, self.offered(env={"LOCAL_LLM_MODEL": OLD.name}))
+        self.assertNotIn(OLD.name, self.offered(personas=[OLD.name]))
+
+    def test_unreadable_personas_offer_nothing(self):
+        self.assertIsNone(self.offered(personas=None))
 
 
 if __name__ == "__main__":

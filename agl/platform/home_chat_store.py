@@ -20,6 +20,15 @@ def default_dir():
     return userdata.data_dir() / "personas"
 
 
+def persona_models(root=None):
+    """The model each persona is set to use. Raises on a damaged persona file: its model is unknown, not unused.
+
+    PersonaStore.list() skips such a file, which is right for the page and wrong before deleting a model."""
+    folder = Path(root) if root else default_dir()
+    files = sorted(folder.glob("*/persona.json")) if folder.is_dir() else []
+    return [model for file in files if (model := json.loads(file.read_text(encoding="utf-8")).get("model"))]
+
+
 class PersonaStore:
     """Personas, their chat history and their remembered facts, siloed per persona id."""
 

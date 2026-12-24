@@ -11,7 +11,7 @@ from agl.core import ledger as _core_ledger, menu as _menu, ollama_library as _c
 from agl.core import pull_gate, quant_pick as _quant_pick
 from agl.platform import download_size, hub as hf_search, keys as _keys, ollama as ollama_models
 from agl.platform import runlog, state as _state, task_report, userdata
-from agl.platform import newer_lookup as _newer_lookup, registry as _registry
+from agl.platform import home_chat_store as _home_chat_store, newer_lookup as _newer_lookup, registry as _registry
 from agl.ui import coding_apps, model_menu as _model_menu
 
 
@@ -38,7 +38,7 @@ model_wizard = _Composite(
 )
 ollama_library = _Composite(_core_ollama_library, ollama_models)
 quant_pick = _Composite(_quant_pick, _menu)
-newer_io = _Composite(_newer_lookup, ollama_models, userdata)  # newer_lookup first: its lookup, not ollama's
+newer_io = _Composite(_newer_lookup, ollama_models, userdata, _home_chat_store)  # newer_lookup first: its lookup, not ollama's
 
 __all__ = ["agent_setup", "coding_apps", "download_size", "handoff", "hf_search",
            "ledger", "model_wizard", "newer_io", "ollama_library", "ollama_models", "probe", "pull_gate",

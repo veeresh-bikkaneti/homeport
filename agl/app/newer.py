@@ -12,7 +12,7 @@ FAILED = "  Could not look up newer models; showing the built-in list, checked {
 HF_FAILED = "  Hugging Face did not answer; showing ollama.com results only."
 OLLAMA_FAILED = "  ollama.com did not answer; showing Hugging Face results only."
 OFFLINE = "  Offline: showing the built-in list, checked {}."
-NO_LOADED = "  Could not check which models are loaded, so nothing is offered for removal."
+NO_LOADED = "  Could not check which models are in use, so nothing is offered for removal."
 
 
 @dataclass(frozen=True)
@@ -62,15 +62,21 @@ class Session:
         data = self.ports.http.get_json(f"{self.base_url.rstrip('/')}/api/ps", timeout=3)
         return [row.get("name") or row.get("model") for row in data["models"]]
 
+    def _configured(self):
+        """Models set up to be used: .env's and each Home Chat persona's. Raises when personas cannot be read.
+
+        Owned here, not passed in, so no caller of older() or remove() can forget one."""
+        return [self.ports.os.environ.get("LOCAL_LLM_MODEL"), *self.io.persona_models()]
+
     def older(self, protected):
         """The installed models that can go right now, read fresh. None when that cannot be checked."""
         try:
-            loaded = self._loaded()
+            in_use = [*self._loaded(), *self._configured()]
             models = self.io.installed(self.base_url)
         except Exception:
             self.out(NO_LOADED)
             return None
-        keep = [*protected, *loaded]
+        keep = [*protected, *in_use]
         out = []
         for r in newer_models.removal_candidates(models, keep, self.vram, self.ram):
             mine = next(m for m in models if m.name == r.name)

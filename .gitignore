@@ -102,7 +102,9 @@ workspace/
 /site/board.html
 /site/iteration.html
 /site/product.html
-/.gstack/
+/.gstack/*
+# /verify reads this map from the base branch
+!/.gstack/pregate.json
 /site/.claude-flow/
 /site/.ai-context/
 

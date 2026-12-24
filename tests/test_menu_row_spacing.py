@@ -2,7 +2,7 @@
 import unittest
 from unittest import mock
 
-from agl.ui import model_menu
+from agl.ui import model_menu, newer_menu
 
 
 class RowSpacing(unittest.TestCase):
@@ -15,3 +15,10 @@ class RowSpacing(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NewerRowSpacing(unittest.TestCase):
+    def test_a_newer_row_keeps_a_space_before_newer_than(self):
+        row = {"tag": "gemma4:26b", "size_gb": 18.7, "replaces": ["gemma2:27b"],
+               "badges": ("vision", "tools", "thinking"), "fit": "part on CPU"}
+        self.assertIn("thinking newer than", newer_menu.row_line(10, row, 2))

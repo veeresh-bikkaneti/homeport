@@ -11,7 +11,7 @@ def row_line(number, row, num_w):
     caps = capabilities.format_badges(row.get("badges")) or ""
     old = ", ".join(row.get("replaces") or ())
     return (f"    {number:>{num_w}}  {row['tag']:<20} {size:>8}   {FIT_WORDS.get(row.get('fit'), ''):<16}"
-            f"{caps:<11}newer than {old}").rstrip()
+            f"{caps:<10} newer than {old}").rstrip()
 
 
 def _space(older, short=False):

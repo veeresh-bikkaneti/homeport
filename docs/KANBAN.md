@@ -1,16 +1,9 @@
 # Iteration board
 
-The cards of the first iteration (closed) and the markdown product backlog, kept as a markdown table so anyone can edit
-it on GitHub. The live site renders it as the Iteration review archive page (`iteration.html`: its goal, swim lanes,
-statuses and delivery phases) and uses the same cards for the backlog on the Product page. Current work is not here:
-it lives on the live Board page, which reads GitHub Issues (stories labelled `story`, their sub-issues as tasks). The product level, meaning the Product Goal, the roadmap and the decisions, is in
-`docs/ROADMAP.md`. The cards still open when iteration 1 closed were moved to GitHub Issues, where the live board reads them.
+This is the archive of iteration 1. Its cards are kept as a table, so anyone can read them on GitHub. The Iteration review page on the site is built from this table: its goal, swim lanes, statuses and delivery phases. Nothing in here is still moving. Current work lives on the live Board page, which reads GitHub Issues (stories labelled `story`, with their sub-issues as tasks). The product backlog is read from GitHub Issues too. The product level, meaning the Product Goal, the roadmap and the decisions, is in `docs/ROADMAP.md`. The cards still open when iteration 1 closed were moved to GitHub Issues.
 Last updated Dec 23, 2026, in PR 311 (new setup film, live token check). Open work for 1.4.1 and after is on the live Board page.
 
-How to read it: a card lives in one lane, has one status, and sits in one phase of the delivery cycle (Plan, Design,
-Build, Test, Release, Operate). Iter is the iteration the card belongs to, or `-` while it is only in the product
-backlog. Size is relative effort for one focused PR (S, M or L). Type is Story, Bug, Task or Spike, and Goal ties a
-card to a goal in `docs/ROADMAP.md` (or `-`). Move a card by changing its Status cell.
+How to read the table: a card sits in one lane and has one status, and it sits in one phase of the delivery cycle (Plan, Design, Build, Test, Release, Operate). Iter is the iteration the card belongs to, or `-` if it is not in one. Size is relative effort for one focused PR (S, M or L). Type is Story, Bug, Task or Spike, and Goal ties a card to a goal in `docs/ROADMAP.md` (or `-`). Each status is as it was when iteration 1 closed.
 
 ## Iteration
 

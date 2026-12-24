@@ -77,7 +77,7 @@ out.snapRows = (snapProduct.match(/<tr data-type=/g) || []).length;
 const board = boardRender(args()), product = productRender(args());
 const count = (html, re) => (html.match(re) || []).length;
 const ids = (html) => [...html.matchAll(/id="card-([a-z0-9-]+)"/g)].map((m) => m[1]);
-out.board = { cards: ids(board), tide: board.includes('class="tide"'), heading: board.includes('id="board-h"'), productLink: board.includes('href="product.html"'), merged: /<b>4<\/b><span>Merged this iteration/.test(board), planning: board.includes("N-01") };
+out.board = { cards: ids(board), tide: board.includes('class="tide"'), heading: board.includes('id="board-h"'), productLink: board.includes('href="product.html"'), merged: /<b>4<\/b><span>Merged this iteration/.test(board), planning: board.includes("N-01"), planLink: board.includes('href="product.html#backlog"'), noReady: board.includes("No Ready cards") };
 out.product = {
   goalCount: count(product, /class="goal"/g), columns: count(product, /class="rcol"/g), pillars: count(product, /class="pillar"/g),
   openChips: count(product, /class="openchip"/g), backlogRows: count(product, /<tr data-type=/g), tide: product.includes('class="tide"'),
@@ -173,6 +173,8 @@ class DashboardRender(unittest.TestCase):
         self.assertTrue(board["productLink"])
         self.assertTrue(board["merged"])  # 4 = the fixed merge dates that fall inside the iteration window
         self.assertFalse(board["planning"])  # the open cards moved to GitHub Issues, so the markdown has none to list
+        self.assertTrue(board["planLink"])  # a closed iteration points at the live backlog
+        self.assertFalse(board["noReady"])
 
     def test_product_dashboard_has_goal_pillars_roadmap_backlog_and_delivery(self):
         product = self.out["product"]

@@ -212,6 +212,52 @@ class BoardWorkflows(unittest.TestCase):
         self.assertIn("issues: read", wf)
 
 
+REFRESH_PROBE = r"""
+const calls = [];
+const listeners = {};
+const els = {};
+const el = (id) => (els[id] ??= { id, textContent: "", innerHTML: "", hidden: false, dataset: {},
+  setAttribute() {}, addEventListener(type, fn) { (listeners[id] ??= {})[type] = fn; } });
+const g = (k, v) => Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true });
+g("document", { hidden: false, getElementById: el, querySelector: () => ({ addEventListener() {} }) });
+el("board-data").textContent = "null";
+// a fresh cache entry, written a moment ago: the page load should use it and make no network call
+const store = new Map([["homeport-board-v2", JSON.stringify({ v: 2, startedAt: Date.now(), data: { stories: [], tasks: [], events: [], at: new Date().toISOString() } })]]);
+g("localStorage", { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) });
+g("fetch", async (u) => { calls.push(String(u)); throw new Error("offline stub"); });
+g("addEventListener", () => {});
+g("setInterval", () => 0);
+g("location", { hash: "" });
+g("history", { replaceState() {} });
+const settle = () => new Promise((r) => setTimeout(r, 30));
+await import("%(page)s");
+await settle();
+const onLoad = calls.length;
+listeners["board-refresh"].click({});
+await settle();
+console.log(JSON.stringify({ onLoad, onClick: calls.length - onLoad }));
+"""
+
+
+@real_tool
+@unittest.skipUnless(NODE, "node is not installed")
+class RefreshButton(unittest.TestCase):
+    """Refresh reads GitHub past the 10-minute cache. The page load and the timer still use the cache."""
+
+    @classmethod
+    def setUpClass(cls):
+        page = (ROOT / "site" / "src" / "board-live.js").as_uri()
+        run = subprocess.run([NODE, "--input-type=module", "-e", REFRESH_PROBE % {"page": page}], capture_output=True, text=True, timeout=90)
+        assert run.returncode == 0, run.stderr
+        cls.out = json.loads(run.stdout.strip().splitlines()[-1])
+
+    def test_the_page_load_is_served_from_the_cache(self):
+        self.assertEqual(self.out["onLoad"], 0)
+
+    def test_the_refresh_button_bypasses_the_cache(self):
+        self.assertGreater(self.out["onClick"], 0, "a click on Refresh must go to GitHub")
+
+
 class BoardStyles(unittest.TestCase):
     def test_story_titles_are_not_hidden_by_the_cell_heading_rule(self):
         css = (ROOT / "site" / "src" / "board.css").read_text(encoding="utf-8")

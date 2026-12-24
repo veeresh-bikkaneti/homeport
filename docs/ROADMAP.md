@@ -2,7 +2,7 @@
 
 The product level: what Homeport is for, how well each promise is evidenced, and the bets we are placing, in order.
 The live site renders it as the Product page. One iteration at a time, with its swim lanes and review, is in
-`docs/KANBAN.md` (the Iteration review archive page). Cards belong to a goal here through their Goal column there.
+`docs/KANBAN.md` (the Iteration review archive page). A card names its goal in the Goal column there, and goal progress also counts the GitHub issues labelled `goal: G#`.
 Last updated Dec 23, 2026.
 
 ## Product goal
@@ -34,7 +34,7 @@ The four value pillars from `docs/PRODUCT_SPEC.md`, each with the honest state o
 
 ## Goals
 
-Each goal is a bet on the roadmap: Delivered, Now, Next or Later. A goal owns the cards that name it in the Goal column of `docs/KANBAN.md`, and the build fails if a goal marked Delivered has a card that is not Done. The Later goals group existing backlog cards and are drafts for the owner to reshape.
+Each goal is a bet on the roadmap: Delivered, Now, Next or Later. Its progress counts the Done cards that name it in the Goal column of `docs/KANBAN.md`, plus the GitHub issues labelled `goal: G#`. The build fails if a goal marked Delivered has a card in `docs/KANBAN.md` that is not Done. The Later goals group existing backlog cards and are drafts for the owner to reshape.
 
 - G1: Refuse system folders | Delivered | Installs inside Windows or Program Files are refused, in every launcher
 - G2: Clean uninstall | Delivered | One command previews, asks, and never touches `workspace/`

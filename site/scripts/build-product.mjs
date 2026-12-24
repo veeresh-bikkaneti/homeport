@@ -1,6 +1,6 @@
-// Renders the PRODUCT dashboard (site/product.html) from docs/ROADMAP.md plus the card table in docs/KANBAN.md:
+// Renders the PRODUCT dashboard (site/product.html) from docs/ROADMAP.md, the Done cards in docs/KANBAN.md and the GitHub issues labelled goal: G#:
 // the Product Goal, the value pillars and how well each is evidenced, the roadmap (Delivered, Now, Next, Later),
-// the ordered product backlog, delivery history from git, and the decision log. The iteration level (one sprint's
+// the ordered product backlog (read from GitHub Issues), delivery history from git, and the decision log. The iteration level (one sprint's
 // goal, swim lanes and review) is the archive page site/iteration.html (build-board.mjs); current work is the live board,
 // site/board.html (GitHub Issues), whose sprint numbers the "Current sprint" strip here reuses. Without a snapshot
 // (offline, rate limited) the strip just links to the live board and the page still builds.
@@ -132,7 +132,7 @@ export function render({ kanban, roadmap, ledger, merges = { dates: null, why: "
   const main = `  <section class="bhero" aria-label="Introduction">
     <div class="eyebrow"><span><b>●</b> Product level</span>${updated ? `<span>Updated ${esc(updated)}</span>` : ""}<span>Goal, roadmap, backlog</span></div>
     <h1>Product <em>dashboard</em></h1>
-    <p class="lede"><b>Goal:</b> ${inline(goalText.goal.split("|")[0].trim())}<br><span class="next">Current work moves on the <a href="board.html">live board</a>. The roadmap and backlog below come from markdown, last edited ${updated ? esc(updated) : "(date unknown)"}.</span></p>
+    <p class="lede"><b>Goal:</b> ${inline(goalText.goal.split("|")[0].trim())}<br><span class="next">Current work moves on the <a href="board.html">live board</a>. The roadmap below comes from markdown, last edited ${updated ? esc(updated) : "(date unknown)"}. The backlog is read from GitHub Issues.</span></p>
   </section>
 
   <section aria-label="Product dashboard" id="top">
@@ -158,7 +158,7 @@ export function render({ kanban, roadmap, ledger, merges = { dates: null, why: "
   </section>
 
   <section class="roadmap" id="roadmap" aria-labelledby="roadmap-h">
-    <h2 class="sech" id="roadmap-h">Roadmap <small>each goal is a bet; the bar is one segment per card, filling as cards reach Done. Cards are the markdown ones, last edited ${updated ? esc(updated) : "(date unknown)"}</small></h2>
+    <h2 class="sech" id="roadmap-h">Roadmap <small>each goal is a bet; the bar is one segment per card, filling as cards reach Done. Done cards come from docs/KANBAN.md; issues labelled goal: G# count too.</small></h2>
     <div class="rcols">
       ${columns}
     </div>
@@ -197,11 +197,11 @@ export function render({ kanban, roadmap, ledger, merges = { dates: null, why: "
     </div>
   </section>
 
-  <p class="boardfoot">Edited as markdown: <a href="${REPO}/blob/main/docs/ROADMAP.md">docs/ROADMAP.md</a> (product goal, goals, decisions), <a href="${REPO}/blob/main/docs/KANBAN.md">docs/KANBAN.md</a> (cards) and <a href="${REPO}/blob/main/docs/TECH_DEBT.md">docs/TECH_DEBT.md</a> (the debt ledger). Rendered here at build time.</p>`;
+  <p class="boardfoot">Sources: <a href="${REPO}/blob/main/docs/ROADMAP.md">docs/ROADMAP.md</a> (product goal, goals, decisions), <a href="${REPO}/blob/main/docs/KANBAN.md">docs/KANBAN.md</a> (done cards) and <a href="${REPO}/blob/main/docs/TECH_DEBT.md">docs/TECH_DEBT.md</a> (the debt ledger). The backlog is read from GitHub Issues. Rendered here at build time.</p>`;
 
   return shell({
     title: "Product dashboard",
-    description: "Homeport's product dashboard: the product goal, value pillars, roadmap, ordered backlog and delivery history, rendered from the repo's markdown.",
+    description: "Homeport's product dashboard: the product goal, value pillars, roadmap, ordered backlog and delivery history.",
     active: "product.html", skipTo: "top", main,
   });
 }

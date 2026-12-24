@@ -3,6 +3,7 @@ import json
 import threading
 import time
 import unittest
+from unittest import mock
 
 from agl.core.newer_models import Model
 from agl.platform import newer_lookup, ollama
@@ -120,6 +121,16 @@ class InstalledReader(unittest.TestCase):
             raise OSError("no")
         got = newer_lookup.installed(DEAD, opener=opener)
         self.assertEqual((None, 14, None), (got[0].blob, got[0].params_b, got[0].caps))
+
+
+class InstalledDeadline(unittest.TestCase):
+    def test_stops_asking_show_once_the_time_is_up(self):
+        rows = {name: {"name": name, "caps": [], "size_gb": 1.0} for name in ("a:1", "b:1", "c:1")}
+        ticks = iter([0.0, 1.0, 9.0, 9.0])
+        with mock.patch.object(newer_lookup.ollama, "installed_details", return_value=rows), \
+                mock.patch.object(newer_lookup.ollama, "show", return_value={}) as show:
+            got = newer_lookup.installed("http://x", clock=lambda: next(ticks))
+        self.assertEqual((show.call_count, [m.name for m in got]), (1, ["a:1", "b:1", "c:1"]))
 
 
 class Delete(unittest.TestCase):

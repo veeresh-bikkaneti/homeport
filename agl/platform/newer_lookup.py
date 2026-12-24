@@ -39,12 +39,14 @@ def _params(shown, name):
             or newer_models.params_from_name(name))
 
 
-def installed(base_url=config.OLLAMA_BASE_URL, *, opener=None, timeout=3):
+def installed(base_url=config.OLLAMA_BASE_URL, *, opener=None, timeout=3, deadline=DEADLINE, clock=time.monotonic):
     """[Model] for what Ollama has. The weight id is the sha256 on the Modelfile's first FROM line: the digest
-    in /api/tags differs between a model and its copies, so it cannot show that they share weights."""
-    out = []
+    in /api/tags differs between a model and its copies, so it cannot show that they share weights.
+
+    Past `deadline` the remaining models are listed without that detail, so a slow Ollama cannot stall the menu."""
+    out, end = [], clock() + deadline
     for row in ollama.installed_details(base_url, opener=opener, timeout=timeout).values():
-        shown = ollama.show(row["name"], base_url, opener=opener, timeout=timeout) or {}
+        shown = ollama.show(row["name"], base_url, opener=opener, timeout=timeout) or {} if clock() < end else {}
         blob = _WEIGHTS.search(str(shown.get("modelfile") or ""))
         out.append(Model(row["name"], params_b=_params(shown, row["name"]),
                          caps=capabilities.ollama_badges(row["caps"]), size_gb=row["size_gb"],

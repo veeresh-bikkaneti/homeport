@@ -129,7 +129,7 @@ Here's what we saw, tested in a Hyper-V VM, Dec 2026 (Windows 11, no GPU, virtua
 
 | Setup | What happened |
 |---|---|
-| 8 GB, 4 cores, `llama3.2:3b` | The demo did not write the web page it was asked for. The whole first run took under 2.5 minutes; on a second start the demo alone took about 7. `--probe` failed because its test file did not hold the expected text; it ran at 6.4 tok/s. A chat "hi" got back internal tags instead of an answer. |
+| 8 GB, 4 cores, `llama3.2:3b` | The demo did not write the web page it was asked for. From the server check to leaving the chat, model download included, took under 2.5 minutes; on a second start the demo alone took about 7. `--probe` failed because its test file did not hold the expected text; it ran at 6.4 tok/s. A chat "hi" got back internal tags instead of an answer. |
 | 4 GB, 4 cores, `llama3.2:1b` (not supported) | The demo wrote no file in 6 of 7 runs. In the other one it crashed. |
 
 When that happens, Homeport says so: `The agent finished, but it did not write a dark-mode page to workspace/index.html.` That message means the model didn't do the job. To check any model, run `python run.py --probe <model>`; a fail there means don't hand it coding work.

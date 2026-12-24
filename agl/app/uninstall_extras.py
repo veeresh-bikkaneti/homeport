@@ -146,20 +146,27 @@ def _unreadable(error):
 
 def _remove_models_folder(folder, system, out):
     """Remove the models folder setup created, once no model is left in it. Returns what could not be removed."""
-    if not folder or not os.path.isdir(folder):
+    if not folder:
+        return []
+    mark = os.path.join(os.path.dirname(folder), MODELS_MARKER)
+    if not os.path.isdir(folder):
+        os.remove(mark)
         return []
     try:
         manifests = os.walk(os.path.join(folder, "manifests"), onerror=_unreadable)
+        blobs = os.path.join(folder, "blobs")
         keep = (os.path.islink(folder) or not set(os.listdir(folder)) <= {"blobs", "manifests"}
-                or os.path.isdir(os.path.join(folder, "manifests")) and any(files for _, _, files in manifests))
+                or os.path.isdir(os.path.join(folder, "manifests")) and any(files for _, _, files in manifests)
+                or os.path.isdir(blobs) and bool(os.listdir(blobs)))
     except OSError:
         keep = True
     if keep:
-        out(f"Kept {folder}: it holds a model or file Homeport did not add.")
+        os.remove(mark)  # the folder is the user's now: no mark left behind
+        out(f"Kept {folder}: it still holds model files or something Homeport did not add.")
         return []
     if not system.remove_path(folder):
         return [folder]
-    os.remove(os.path.join(os.path.dirname(folder), MODELS_MARKER))
+    os.remove(mark)
     return []
 
 

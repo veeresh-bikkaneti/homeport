@@ -40,6 +40,33 @@ class ModelsFolder(unittest.TestCase):
         self.assertTrue(self.run_apply(ours=False))
 
 
+class TheMarkAndTheBlobs(unittest.TestCase):
+    """A kept or vanished models/ takes the mark with it, and blobs on disk count as models."""
+
+    def run_apply(self, *files, models_there=True):
+        with tempfile.TemporaryDirectory() as data:
+            models = os.path.join(data, "models")
+            if models_there:
+                os.makedirs(os.path.join(models, "blobs"))
+            for name in files:
+                open(os.path.join(models, name), "w").close()
+            mark = os.path.join(data, uninstall_extras.MODELS_MARKER)
+            open(mark, "w").close()
+            plan = uninstall_extras.plan([], home=data + "-home", project_dir=data + "-repo", data_dir=data)
+            system = types.SimpleNamespace(remove_path=lambda p: shutil.rmtree(p) or True)
+            self.assertEqual(uninstall_extras.apply(plan, system, lambda *a: None), [])
+            return os.path.isdir(models), os.path.isfile(mark)
+
+    def test_a_kept_folder_loses_the_mark(self):
+        self.assertEqual(self.run_apply("notes.txt"), (True, False))
+
+    def test_a_missing_folder_loses_the_mark(self):
+        self.assertEqual(self.run_apply(models_there=False), (False, False))
+
+    def test_files_in_blobs_keep_the_folder(self):
+        self.assertEqual(self.run_apply(os.path.join("blobs", "sha256-abc")), (True, False))
+
+
 class SetupMarksOnlyItsOwnFolder(unittest.TestCase):
     """The mark that lets uninstall delete models/ goes down only when setup found it absent or empty."""
 

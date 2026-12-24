@@ -79,6 +79,22 @@ def after_step_2(args, backend, *, ports, out):
                   project=find(getattr(args, "workspace", None)) if find else None, sleep=ports.time.sleep, out=out)
 
 
+def _server_root(url):
+    return url.rstrip("/").removesuffix("/v1").replace("//localhost:", "//127.0.0.1:")
+
+
+def chat_endpoint(base_url, *, ports):
+    """Where the built-in shell sends its chat calls: a running Homeport's pass-through, so they reach the
+    Timeline, when `base_url` is the Ollama that Homeport forwards to; otherwise `base_url` unchanged."""
+    life, config = getattr(ports, "homeport", None), getattr(ports, "config", None)
+    if life is None or config is None or _server_root(base_url) != _server_root(config.ollama_api_base()):
+        return base_url
+    state = life.read_state()
+    if not state or not state.get("pass_port") or not life.pid_alive(state.get("pid")):
+        return base_url
+    return f"http://127.0.0.1:{state['pass_port']}/v1"
+
+
 def stop(steps, facts, trace=None):
     """The stopping path, in order: refuse new requests, wait for answers in flight, close the pass-through,
     unload the model only if Homeport loaded it, stop Ollama only if run.py or Homeport started it (that pid

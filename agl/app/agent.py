@@ -11,7 +11,7 @@ import logging
 import os
 import re
 
-from agl.app import agent_code, agent_policy, agent_state, app_choice, big_prompt, step_shell
+from agl.app import agent_code, agent_policy, agent_state, app_choice, big_prompt, homeport_life, step_shell
 from agl.app.verifier import bind_verify_claims
 from agl.core import checkpoint, flags, paths, prompt_fit, shell_detect, tool_prompts
 from agl.core.agent_config import receives_window
@@ -473,9 +473,11 @@ async def _run_agent_session(model, base_url, leave, *, ports, out, input_fn=Non
     # Disable tools only if using Gemma under Ollama (which does not support Ollama tool schema)
     capabilities = CapabilitiesConfig(enabled_tools=[]) if "gemma" in model.lower() else None
 
+    endpoint = homeport_life.chat_endpoint(base_url, ports=ports)
+
     def make_config(with_tools):
         return LocalOpenAIAgentConfig(**_shell_config(
-            model, base_url, workspace_dir, policy, capabilities, ports, custom_tools=with_tools))
+            model, endpoint, workspace_dir, policy, capabilities, ports, custom_tools=with_tools))
 
     tools = _custom_tools(capabilities, ports)
     fixed = prompt_fit.fixed_tokens(MAIN_SYSTEM_PROMPT, tools)

@@ -43,6 +43,14 @@ def is_loopback_base(base):
     return addr.is_loopback
 
 
+def through_relay(base, state, pid):
+    """The pass-through this process (`pid`) recorded in its state file, so the request is logged; else `base`.
+
+    A `base` that is not on this PC is returned unchanged, so ollama_model_call still refuses it."""
+    port = state.get("pass_port") if state and state.get("pid") == pid else None
+    return f"http://127.0.0.1:{port}" if port and is_loopback_base(base) else base
+
+
 def ollama_model_call(request, base_url=None, environ=None):
     """Send the no-tools request dict and return the reply text ("" when the reply has no text).
 

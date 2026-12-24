@@ -1,0 +1,18 @@
+{
+  "$schema": "https://github.com/garrytan/gstack/docs/pregate.md#pregate-v1",
+  "runner": null,
+  "dependencies": {
+    ".github/workflows/pr-links.yml": [
+      "tests/test_check_pr_links.py"
+    ],
+    "scripts/check_pr_links.py": [
+      "tests/test_check_pr_links.py"
+    ]
+  },
+  "empty_lanes": [],
+  "selection": {},
+  "warn": [],
+  "strays": {
+    "allow": []
+  }
+}

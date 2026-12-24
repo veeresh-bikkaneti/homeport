@@ -124,6 +124,7 @@ def choose_data_dir(*, project_dir, ports, out=print, input_fn=input, args=None)
         return None
     models_dir = os.path.join(chosen, "models")
     move_models, why_not = models_folder_free(ports)
+    new_models_dir = not os.path.isdir(models_dir) or not os.listdir(models_dir)  # ours to remove later
     had_home, old_home = state.set_user_env("HOMEPORT_HOME", chosen)
     os.environ["HOMEPORT_HOME"] = chosen
     if move_models:
@@ -140,6 +141,12 @@ def choose_data_dir(*, project_dir, ports, out=print, input_fn=input, args=None)
     out(f"  Set HOMEPORT_HOME={chosen} (user scope, no admin rights).")
     if move_models:
         rec("env", "OLLAMA_MODELS", backup=old_models if had_models else None)
+        if new_models_dir:
+            try:
+                os.makedirs(chosen, exist_ok=True)
+                open(os.path.join(chosen, ".homeport-setup"), "w").close()
+            except OSError:
+                pass  # no mark: uninstall keeps the folder
         out(f"  Set OLLAMA_MODELS={models_dir} (user scope, no admin rights).")
         out("  Note: Ollama reads OLLAMA_MODELS only when it starts (Homeport will not restart it).")
     else:

@@ -14,7 +14,7 @@
     { "id": "agent", "type": "frontend", "label": "Agent Runtime", "sublabel": "Antigravity Loop" },
     { "id": "strategy", "type": "backend", "label": "OpenAI Router", "sublabel": "LocalOpenAI Strategy" },
     { "id": "ollama", "type": "database", "label": "Ollama Daemon", "sublabel": "Qwen / Nanbeige" },
-    { "id": "policy", "type": "security", "label": "Security Policy", "sublabel": "policy.allow_all()" },
+    { "id": "policy", "type": "security", "label": "Security Policy", "sublabel": "confirm_run_command" },
     { "id": "harness", "type": "backend", "label": "Workspace Tools", "sublabel": "LocalHarness Tools" },
     { "id": "disk", "type": "database", "label": "Workspace Disk", "sublabel": "./workspace/*" }
   ],
@@ -30,7 +30,7 @@
     { "id": "m4", "from": "ollama", "to": "strategy", "y": 260, "label": "stream tool_call: create_file", "variant": "return" },
     { "id": "m5", "from": "strategy", "to": "agent", "y": 290, "label": "yield tool invocation", "variant": "return" },
     { "id": "m6", "from": "agent", "to": "policy", "y": 320, "label": "check permission: create_file", "variant": "security" },
-    { "id": "m7", "from": "policy", "to": "agent", "y": 350, "label": "policy.allow_all() approved", "variant": "security" },
+    { "id": "m7", "from": "policy", "to": "agent", "y": 350, "label": "create_file allowed, no prompt", "variant": "security" },
     { "id": "m8", "from": "agent", "to": "harness", "y": 385, "label": "invoke create_file(path, content)", "variant": "emphasis" },
     { "id": "m9", "from": "harness", "to": "disk", "y": 415, "label": "write ./workspace/index.html", "variant": "default" },
     { "id": "m10", "from": "disk", "to": "harness", "y": 445, "label": "file written", "variant": "return" },
@@ -59,8 +59,9 @@
       "dot": "rose",
       "title": "Strict Sandbox Boundaries",
       "items": [
-        "Every tool invocation is intercepted and validated against the Safety Policy",
+        "Every tool call passes the policy first; each shell command asks Run it? [y/N]",
         "Operations are confined to the target workspace directory",
+        "Autonomous mode is opt-in: --autonomous or AGL_AUTONOMOUS=1 runs shell commands without asking",
         "Prevented 400 errors by disabling tools on unsupported models like Gemma 2:27b"
       ]
     },

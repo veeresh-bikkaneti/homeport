@@ -100,7 +100,7 @@ Homeport pulls the official `google-antigravity` SDK off Google Cloud Gemini and
 ---
 
 ## 4. Quality notes and known limits
-- Tests: `python3 -m unittest discover -s tests` runs 96 tests, 3 skipped (verified 2026-11-06 on main). The demo and one-shot tasks verify the workspace write with `task_report` and warn instead of claiming success when the agent writes nothing.
+- Tests: `python3 -m unittest discover -s tests` ran 2617 tests, 3 skipped, on 2026-12-23 (branch `docs/site-truth`). Four board tests need `site/node_modules` and error without it. The demo and one-shot tasks verify the workspace write with `task_report` and warn instead of claiming success when the agent writes nothing.
 - Docker: `docker-test-drive.sh` prints results but does not assert on them, and CI does not run it. CI runs `python tests/e2e.py docker` instead. Earlier records of "7 gates passed" came from a manual run and are not a CI guarantee.
 - Memory benchmark: one manual run on a single laptop compared naive full-repo ingestion with memory retrieval over 5 alternating runs. The median was 1,877.4 ms against 8.10 ms. See `docs/archive/CONTEXT_ARCHIVE.md` for the raw figures. We do not claim a general speedup beyond that machine.
 - Adversarial testing: a manual pass probed malformed FTS5 queries, vector dimension mismatches, and 50,000-character queries, and found no unhandled exceptions. That is not a proof of security.

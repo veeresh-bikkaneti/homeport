@@ -10,19 +10,19 @@
     { "id": "cli_launchers", "type": "external", "label": "CLI Launchers", "sublabel": "run.bat / run.sh / run.ps1", "pos": [40, 240], "size": [160, 60], "tag": "1-Command Entry" },
     { "id": "bootstrap_engine", "type": "backend", "label": "Bootstrap Engine", "sublabel": "run.py (Auto-provision)", "pos": [250, 240], "size": [160, 60], "tag": "Zero-Dependency" },
     { "id": "code_agent", "type": "backend", "label": "Coding Agent Shell", "sublabel": "code_agent.py (CLI / REPL)", "pos": [250, 360], "size": [160, 60], "tag": "Interactive & CLI" },
-    { "id": "workspace_fs", "type": "database", "label": "Workspace Sandbox", "sublabel": "./workspace/* (Artifacts)", "pos": [250, 480], "size": [160, 60], "tag": "Air-Gapped Output" },
+    { "id": "workspace_fs", "type": "database", "label": "Workspace Sandbox", "sublabel": "./workspace/* (Artifacts)", "pos": [250, 480], "size": [160, 60], "tag": "Local Output" },
     { "id": "antigravity_sdk", "type": "backend", "label": "Antigravity SDK", "sublabel": "google.antigravity.Agent", "pos": [540, 240], "size": [160, 60], "tag": "Decoupled Agent Loop" },
-    { "id": "safety_policy", "type": "security", "label": "Execution Policy", "sublabel": "policy.allow_all()", "pos": [540, 360], "size": [160, 60], "tag": "Workspace Guard" },
+    { "id": "safety_policy", "type": "security", "label": "Execution Policy", "sublabel": "confirm_run_command", "pos": [540, 360], "size": [160, 60], "tag": "Workspace Guard" },
     { "id": "workspace_tools", "type": "backend", "label": "Workspace Harness", "sublabel": "create / edit / read files", "pos": [540, 480], "size": [160, 60], "tag": "LocalHarness" },
-    { "id": "connection_strategy", "type": "backend", "label": "LocalOpenAI Router", "sublabel": "LocalOpenAIConnectionStrategy", "pos": [770, 240], "size": [170, 60], "tag": "Zero-Cloud SSE" },
+    { "id": "connection_strategy", "type": "backend", "label": "LocalOpenAI Router", "sublabel": "LocalOpenAIConnectionStrategy", "pos": [770, 240], "size": [170, 60], "tag": "Local SSE" },
     { "id": "ollama_service", "type": "database", "label": "Ollama Daemon", "sublabel": "http://localhost:11434/v1", "pos": [1000, 240], "size": [160, 60], "tag": "OpenAI Compatible" },
     { "id": "model_qwen", "type": "database", "label": "Qwen 2.5 / Nanbeige", "sublabel": "Tool-Calling Weights", "pos": [1240, 150], "size": [160, 60], "tag": "14B/16B Function Call" },
     { "id": "model_gemma", "type": "database", "label": "Gemma 2:27b", "sublabel": "Streaming / Reasoning", "pos": [1240, 260], "size": [160, 60], "tag": "27B Dense Reasoning" },
-    { "id": "hardware_gpu", "type": "cloud", "label": "GPU VRAM Engine", "sublabel": "Example: 16 GB GPU", "pos": [1240, 370], "size": [160, 60], "tag": "100% On-Chip Layer" },
-    { "id": "hardware_ram", "type": "cloud", "label": "System DDR5 RAM", "sublabel": "128 GB Host Memory", "pos": [1240, 480], "size": [160, 60], "tag": "Seamless CPU Offload" }
+    { "id": "hardware_gpu", "type": "backend", "label": "GPU VRAM", "sublabel": "Your graphics card memory", "pos": [1240, 370], "size": [160, 60], "tag": "Weights on the GPU" },
+    { "id": "hardware_ram", "type": "backend", "label": "System RAM", "sublabel": "Host memory, size varies", "pos": [1240, 480], "size": [160, 60], "tag": "Overflow for big models" }
   ],
   "boundaries": [
-    { "kind": "region", "label": "Local Host Air-Gapped Boundary (100% Offline / Zero Cloud Keys)", "wraps": ["cli_launchers", "bootstrap_engine", "code_agent", "antigravity_sdk", "connection_strategy", "safety_policy", "workspace_tools", "workspace_fs", "ollama_service", "model_qwen", "model_gemma", "hardware_gpu", "hardware_ram"] },
+    { "kind": "region", "label": "This PC: no cloud API keys; model lookups go online unless --offline is set", "wraps": ["cli_launchers", "bootstrap_engine", "code_agent", "antigravity_sdk", "connection_strategy", "safety_policy", "workspace_tools", "workspace_fs", "ollama_service", "model_qwen", "model_gemma", "hardware_gpu", "hardware_ram"] },
     { "kind": "security-group", "label": "Antigravity SDK Runtime Core", "wraps": ["antigravity_sdk", "connection_strategy", "safety_policy", "workspace_tools"] },
     { "kind": "security-group", "label": "Local Inference & Hardware Offload", "wraps": ["ollama_service", "model_qwen", "model_gemma", "hardware_gpu", "hardware_ram"] }
   ],
@@ -34,7 +34,7 @@
     { "id": "sdk-to-strategy", "from": "antigravity_sdk", "to": "connection_strategy", "label": "LocalOpenAI", "variant": "emphasis" },
     { "id": "strategy-to-ollama", "from": "connection_strategy", "to": "ollama_service", "label": "HTTP/SSE :11434", "variant": "emphasis" },
     { "id": "sdk-to-policy", "from": "antigravity_sdk", "to": "safety_policy", "label": "permission check", "variant": "security", "fromSide": "bottom", "toSide": "top" },
-    { "id": "policy-to-tools", "from": "safety_policy", "to": "workspace_tools", "label": "allow_all()", "variant": "security", "fromSide": "bottom", "toSide": "top" },
+    { "id": "policy-to-tools", "from": "safety_policy", "to": "workspace_tools", "label": "files pass; shell asks", "variant": "security", "fromSide": "bottom", "toSide": "top" },
     { "id": "tools-to-fs", "from": "workspace_tools", "to": "workspace_fs", "label": "create / edit files", "variant": "emphasis", "fromSide": "left", "toSide": "right" },
     { "id": "ollama-to-qwen", "from": "ollama_service", "to": "model_qwen", "label": "loads weights", "fromSide": "top", "toSide": "left" },
     { "id": "ollama-to-gemma", "from": "ollama_service", "to": "model_gemma", "label": "loads weights" },
@@ -44,10 +44,10 @@
   "cards": [
     {
       "dot": "cyan",
-      "title": "Air-Gapped & Decoupled",
+      "title": "Local & Decoupled",
       "items": [
         "LocalOpenAIConnectionStrategy redirects all LLM calls to http://localhost:11434/v1",
-        "Zero Google Cloud API keys, auth tokens, or network egress required",
+        "No Google Cloud API keys or auth tokens. Inference runs on your machine; Ollama itself may contact its own servers",
         "Compatible with Google Research AI Harness via ANTIGRAVITY_HARNESS_PATH"
       ]
     },
@@ -55,8 +55,8 @@
       "dot": "emerald",
       "title": "Adaptive Hardware Offload",
       "items": [
-        "A 14B model (about 9 GB of weights) fits in 16 GB of VRAM and runs fast",
-        "When weights exceed VRAM, Ollama splits layers between GPU and CPU RAM (on one example 16 GB machine, Gemma 2 27B split about 79% GPU and 21% CPU)"
+        "A 14B model (about 9 GB of weights) fits on a 16 GB GPU",
+        "When weights exceed VRAM, Ollama splits layers between the GPU and system RAM, so the model still runs, only slower"
       ]
     },
     {
@@ -65,7 +65,7 @@
       "items": [
         "Antigravity Agent operates within isolated ./workspace directory",
         "Local filesystem modifications are strictly scoped to user workspace",
-        "Memory search reads CONTEXT_MEMORY.md, which people edit by hand"
+        "Memory search reads CONTEXT_MEMORY.md only when the file is present; git ignores it, so it is never committed"
       ]
     }
   ]

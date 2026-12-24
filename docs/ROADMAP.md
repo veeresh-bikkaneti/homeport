@@ -3,7 +3,7 @@
 The product level: what Homeport is for, how well each promise is evidenced, and the bets we are placing, in order.
 The live site renders it as the Product page. One iteration at a time, with its swim lanes and review, is in
 `docs/KANBAN.md` (the Iteration review archive page). Cards belong to a goal here through their Goal column there.
-Last updated Dec 10, 2026.
+Last updated Dec 23, 2026.
 
 ## Product goal
 
@@ -12,7 +12,7 @@ decided yet, so the page shows them as OPEN until the owner sets them.
 
 - Goal: One command takes you from nothing to a local coding agent you chose, on your own model, with your project context, so work keeps going when a cloud limit hits.
 - Vision: Local AI coding as easy as starting a game, and never stuck on an old model.
-- Mission: Bootstrap, pick, pull only with your yes, serve, wire any agent, keep shared memory current, and recommend upgrades, all in a guided wizard with plain, readable logs.
+- Mission: Bootstrap, pick, pull only with your yes, serve, wire any agent, keep shared memory current, and recommend upgrades, all in a guided wizard with plain, readable logs and an arcade feel.
 - Measure: OPEN | owner to set a number, for example how long a new user takes to get a first file written by the agent on a fresh Windows PC (a suggestion, not a decision)
 - Target date: OPEN | owner to set
 - Kill criterion: OPEN | owner to set: we abandon or replace this goal if the measure has not moved by the target date
@@ -47,6 +47,14 @@ Each goal is a bet on the roadmap: Delivered, Now, Next or Later. A goal owns th
 - G9: Trustworthy output and fit | Later | Terminal escape codes, `HANDOFF.md` contents and model-fit claims are safe and true
 - G10: Healthy delivery pipeline | Later | CI breadth, releases, the project board, path checks and the site gate stay healthy
 
+## Values
+
+The three promises on the site's home page. Each one names the test that proves it, so a reader can check it.
+
+- It stays here: Your code and your prompts go to a model on your own computer. Setup needs no cloud account and no API key. | tests/test_offline.py refuses other hosts when the offline switch is on
+- It tells you when it fails: If a task writes no file, the tool says so instead of reporting success. The limits are on this page, with numbers. | tests/test_task_report.py: a task that writes nothing is not reported completed
+- It starts small: One command sets it up, or run one Docker image. Both pick a free port, so nothing fights with what you already run. | tests/test_port_probe.py: a port that answers is skipped
+
 ## Decisions
 
 Newest last. Format: `Date: what we decided | why | revisit when`.
@@ -55,3 +63,4 @@ Newest last. Format: `Date: what we decided | why | revisit when`.
 - Dec 10, 2026: A card belongs to at most one goal, set in the Goal column | Goal progress stays countable from the card table, with no second source to keep in sync | if a card truly serves two goals
 - Dec 10, 2026: Cards are typed Story, Bug, Task or Spike, like Jira | The owner asked for a Jira or Azure DevOps look, and the type changes how a card is read | if no one uses the type to decide anything
 - Dec 10, 2026: The product level and the iteration level are separate pages | The lean loop keeps the Product Goal, roadmap and backlog apart from one iteration's goal, swim lanes and review; one page was mixing them | if the two pages are never opened together
+- Dec 23, 2026: The dark home theme is the site theme, and the audience is beginners running a local agent | the owner's call (owner, 2026-12-23) | when the theme or the audience changes

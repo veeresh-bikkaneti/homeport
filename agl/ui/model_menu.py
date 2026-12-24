@@ -6,7 +6,7 @@ import os
 import re
 
 from agl.core import capabilities, flags
-from agl.ui import menu_cursor
+from agl.ui import menu_cursor, newer_menu
 from agl.core.menu import (
     SPEED_FIT,
     TAG_RE,
@@ -136,9 +136,11 @@ def _row_line(i, m, default_tag, width, num_w=1, plain=None):
     return line.rstrip()
 
 
-def _footer(default_tag, count, backend, plain, live=None):
+def _footer(default_tag, count, backend, plain, live=None, remove=False):
     what = "a model id your server lists" if backend == "openai" else "any Ollama tag"
     letters = "" if backend == "openai" else ", m, i, h"
+    if remove:
+        letters += ", r (remove old models)"
     lines = [f"  Sizes and fit are estimates. List checked {CATALOG_VERIFIED}; run --probe to test."]
     if live and count:
         arrows = "Up/Down" if plain else "\u2191\u2193"
@@ -171,10 +173,11 @@ def _append_blocks(lines, blocks, order, default_tag, num_w, plain, rows_at):
         for row in rows:
             if rows_at is not None:
                 rows_at.append((len(lines), order[id(row)]))
-            lines.append(_row_line(order[id(row)], row, default_tag, _TAG_COL, num_w, plain))
+            lines.append(newer_menu.row_line(order[id(row)], row, num_w) if row.get("newer")
+                         else _row_line(order[id(row)], row, default_tag, _TAG_COL, num_w, plain))
 
 
-def render(menu, default_tag, backend="ollama", hardware=None, live=None, rows_at=None):
+def render(menu, default_tag, backend="ollama", hardware=None, live=None, rows_at=None, remove=False):
     """The list as lines. Pass `rows_at` to learn which line holds which number: [(line index, number)]."""
     plain = _plain()
     picks = _pick_rows(menu)
@@ -186,12 +189,15 @@ def render(menu, default_tag, backend="ollama", hardware=None, live=None, rows_a
         lines.append("")
         lines.append(hardware_line)
     installed = [row for row in picks if row.get("installed")]
-    downloads = [row for row in picks if not row.get("installed")]
+    downloads = [row for row in picks if not row.get("installed") and not row.get("newer")]
     blocks = []
     if installed:
         blocks.append(("Loaded on your server" if backend == "openai" else "ON THIS PC", installed))
     if downloads:
         blocks.append(("WORTH DOWNLOADING", downloads))
+    newer = [row for row in picks if row.get("newer")]
+    if newer:
+        blocks.append(("NEWER THAN YOURS", newer))
     _append_blocks(lines, blocks, order, default_tag, num_w, plain, rows_at)
     non_chat = _non_chat_line(menu)
     if non_chat:
@@ -201,7 +207,7 @@ def render(menu, default_tag, backend="ollama", hardware=None, live=None, rows_a
         lines.append("  MORE")
         lines.append(f"    m  More downloads ({_more_count(menu)})    i  Image and video    h  Search Hugging Face")
     lines.append("")
-    lines.extend(_footer(default_tag, len(picks), backend, plain, live))
+    lines.extend(_footer(default_tag, len(picks), backend, plain, live, remove))
     return lines
 
 
@@ -426,28 +432,29 @@ def _letter_answer(menu, raw, input_fn, out, fallback, search_fn, validate_fn, d
     return None
 
 
-def _main_answer(input_fn, menu, default_tag, backend, hardware, out, show):
+def _main_answer(input_fn, menu, default_tag, backend, hardware, out, show, remove=False):
     """One answer to the main list: the highlight picker when this terminal can, else the typed prompt."""
     if isinstance(input_fn, menu_cursor.KeyInput):
         rows = []
-        lines = render(menu, default_tag, backend, hardware, input_fn.mode, rows)
+        lines = render(menu, default_tag, backend, hardware, input_fn.mode, rows, remove)
         picks = _pick_rows(menu)
         current = _norm(default_tag or "")
         start = next((i for i, (_, n) in enumerate(rows) if _norm(picks[n - 1]["tag"]) == current), 0)
         return input_fn.menu(lines, rows, start, out)
     if show:
-        for line in render(menu, default_tag, backend, hardware=hardware):
+        for line in render(menu, default_tag, backend, hardware=hardware, remove=remove):
             out(line)
     return input_fn("  > ")
 
 
 def choose(menu, default_tag, input_fn=None, out=print, backend="ollama", search_fn=None, validate_fn=None,
-           default_label=None, result=None, hardware=None, keys=None):
+           default_label=None, result=None, hardware=None, keys=None, older_fn=None):
     """Return the chosen tag. Bad input re-asks, up to 3 tries. After 3 bad tries the default is used and one line
     says so, naming it with `default_label`. `validate_fn(tag)` vets a typed tag or a numbered pick: None when it is
     fine, else the line to print that says why not (for example "not on the registry"). Without it every tag passes.
     The main list numbers only real model rows. m, i and h open more downloads, image and video, and Hugging Face.
     Looking at those is never a bad try, and Enter in them goes back to the main list.
+    With `older_fn(keep_tags) -> removed tags`, r opens the remove-old-models list.
     Pass a dict as `result` to learn how it ended: result["how"] is "enter", "pick", "gave_up" or "eof"."""
     mode = menu_cursor.wants_keys(keys, input_fn)  # keys: the single-key port, used only on a real terminal
     # input is looked up now, not at import, so a terminal or a test can swap it
@@ -459,7 +466,7 @@ def choose(menu, default_tag, input_fn=None, out=print, backend="ollama", search
     show = True
     while tries < 3:
         try:
-            raw = _main_answer(input_fn, menu, default_tag, backend, hardware, out, show).strip()
+            raw = _main_answer(input_fn, menu, default_tag, backend, hardware, out, show, bool(older_fn)).strip()
         except EOFError:  # input closed (piped, CI): same as Enter. Ctrl+C is NOT caught: the caller must stop.
             how["how"] = "eof"
             return fallback
@@ -470,6 +477,11 @@ def choose(menu, default_tag, input_fn=None, out=print, backend="ollama", search
         if raw.lower() in YES_NO:  # "y" is a valid-looking tag, but nobody means it as one
             out(f"  That looks like a yes/no answer. Type a number, a model tag, or press Enter for {fallback}.")
             tries += 1
+            continue
+        if older_fn and raw.lower() == "r":
+            gone = {_norm(tag) for tag in older_fn([default_tag])}
+            menu = [row for row in menu if _norm(row.get("tag") or "-") not in gone]
+            show = True
             continue
         if (raw.isascii() and raw.isdigit()) or raw.lower() in ("m", "i", "h"):
             letter = _letter_answer(menu, raw, input_fn, out, fallback, search_fn, validate_fn,

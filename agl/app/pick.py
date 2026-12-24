@@ -10,6 +10,7 @@ import re
 from agl.core import flags, window_fit
 from agl.core import ledger as core_ledger
 from agl.core import menu
+from agl.app import newer
 
 OFFLINE_NOTE = "Offline: model sizes, upgrades and search are skipped. Nothing leaves this PC."
 _SAFE_TAG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/:@+-]*$")
@@ -564,7 +565,7 @@ def _tier_pick(display_names, vram_gb, ram_gb, *, ports, out):
 
 
 def select_and_pull_model(base_url, requested_model=None, interactive=False, scan_library=False,
-                          *, ports, out, ask, stage):
+                          *, ports, out, ask, stage, person=False):
     """
     Engineering Best Practice:
     1. NEVER download if compatible models are already present on the machine!
@@ -603,6 +604,8 @@ def select_and_pull_model(base_url, requested_model=None, interactive=False, sca
     # 1a. A better model that fits this PC (interactive only). It is a "recommended upgrade" row in the menu below,
     #     not a separate question, so there is one list and one prompt.
     upgrade = getattr(ports, "offer_upgrade", offer_upgrade)(installed_models, hw, free_vram, free_ram, ports=ports) if interactive and not requested_model else None
+    session = newer.open_session(base_url, vram_gb, ram_gb, [display_names, installed_models], ports=ports, out=out,
+                                 wanted=person and interactive and not requested_model)  # not --model, --yes, piped
     cli_requested_model = requested_model  # 1. Did the user explicitly pass a model via CLI command-line?
     while True:
         # 1b. On a real terminal, offer a short menu (installed + newer candidates) instead of silently auto-picking.
@@ -610,7 +613,8 @@ def select_and_pull_model(base_url, requested_model=None, interactive=False, sca
         from_menu = False
         if interactive and not cli_requested_model:
             cli_requested_model = ask(display_names, installed_models, vram_gb, ram_gb, free_vram, free_ram,
-                                      pool=pool, scan_library=scan_library, upgrade=upgrade)
+                                      pool=pool, scan_library=scan_library, upgrade=upgrade,
+                                      **({"newer": session} if session else {}))
             from_menu = True  # the menu already vetted a typed tag
 
         if cli_requested_model:
@@ -629,6 +633,7 @@ def select_and_pull_model(base_url, requested_model=None, interactive=False, sca
         if interactive and status == "no":
             cli_requested_model = None
             continue
+        newer.after_pull(session, pulled)
         return pulled
 
 
@@ -651,6 +656,7 @@ def pick_model(args, base_api, ollama_host, backend, interactive, *, ports, out)
                     *a, ports=ports, out=out, installed_info=installed_info_with_kv(
                         ports.get_installed_info(ollama_host), ollama_host, ports=ports), **k),
                 stage=ports.stage,
+                person=all(getattr(args, flag, None) is None for flag in ("answers", "script")),
             )
     except KeyboardInterrupt:
         out("\nStopped with Ctrl+C. Nothing was saved. Run python run.py to start again.")

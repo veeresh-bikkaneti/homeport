@@ -7,6 +7,7 @@ import os
 import re
 
 from agl.core import capabilities, flags, menu, ranking
+from agl.ui.newer_menu import offer_removal
 from agl.core import ledger as core_ledger
 
 _SAFE_TAG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/:@+-]*$")
@@ -143,7 +144,7 @@ def _build_menu_object(display_names, vram_gb, ram_gb, free_vram, free_ram, pool
 
 
 def ask_which_model(display_names, installed_models, vram_gb, ram_gb, free_vram=None, free_ram=None, pool=None,
-                    scan_library=False, upgrade=None, installed_info=None, *, ports=None, out=print):
+                    scan_library=False, upgrade=None, installed_info=None, *, ports=None, out=print, newer=None):
     """Run the wizard. Returns the chosen tag, or None to keep the installed model."""
     env_get = ports.environ_get if (ports and hasattr(ports, "environ_get")) else os.environ.get
     configured = env_get("LOCAL_LLM_MODEL")
@@ -166,6 +167,13 @@ def ask_which_model(display_names, installed_models, vram_gb, ram_gb, free_vram=
         scan_library, upgrade, installed_info, ports, norm_fn, tier, best,
     )
 
+    extra = {}
+    if newer:
+        rows = newer.rows()
+        offered = {norm_fn(r["tag"]) for r in rows}
+        menu_obj = [m for m in menu_obj if m.get("installed") or norm_fn(m.get("tag") or "-") not in offered] + rows
+        extra["older_fn"] = lambda keep: offer_removal(newer, [configured, *keep], out=out)
+
     fv = vram_gb if free_vram is None else free_vram
     fr = ram_gb if free_ram is None else free_ram
     ended = {}
@@ -180,6 +188,7 @@ def ask_which_model(display_names, installed_models, vram_gb, ram_gb, free_vram=
             default_label=label,
             result=ended,
             hardware=(vram_gb, ram_gb),
+            **extra,
         )
     else:
         chosen = default

@@ -86,6 +86,7 @@ class AppPorts:
         self.probe = roots.probe
         self.runlog = roots.runlog
         self.agent_setup = roots.agent_setup
+        self.newer_io = getattr(roots, "newer_io", None)  # agl/app/newer.py (None: no lookup)
 
     def _bound(self, fn):
         """The owner function, handed this ports object so it never has to look a module up."""

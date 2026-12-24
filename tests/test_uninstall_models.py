@@ -67,6 +67,33 @@ class TheMarkAndTheBlobs(unittest.TestCase):
         self.assertEqual(self.run_apply(os.path.join("blobs", "sha256-abc")), (True, False))
 
 
+class DataFolderGoesFirst(unittest.TestCase):
+    """When uninstall owns the data folder it removes it, mark and all, before it looks at models/."""
+
+    def test_uninstall_does_not_crash_when_the_mark_went_with_the_data_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = os.path.join(tmp, "data")
+            os.makedirs(os.path.join(data, "models", "blobs"))
+            open(os.path.join(data, uninstall_extras.MODELS_MARKER), "w").close()
+            plan = {"models": [], "npm": [], "restore": [], "remove": [], "folders": [data], "envs": [],
+                    "apps": [], "models_dir": os.path.join(data, "models")}
+            system = types.SimpleNamespace(remove_path=lambda p: shutil.rmtree(p) or True)
+            self.assertEqual(uninstall_extras.apply(plan, system, lambda *a: None), [])
+            self.assertFalse(os.path.exists(data))
+
+    def test_a_junction_counts_as_a_link_and_is_kept(self):
+        with tempfile.TemporaryDirectory() as data:
+            models = os.path.join(data, "models")
+            os.makedirs(models)
+            open(os.path.join(data, uninstall_extras.MODELS_MARKER), "w").close()
+            removed = []
+            system = types.SimpleNamespace(remove_path=lambda p: removed.append(p) or True)
+            with mock.patch.object(os.path, "isjunction", create=True, side_effect=lambda f: f == models):
+                self.assertEqual(uninstall_extras._remove_models_folder(models, system, lambda *a: None), [])
+            self.assertEqual(removed, [])
+            self.assertTrue(os.path.isdir(models))
+
+
 class SetupMarksOnlyItsOwnFolder(unittest.TestCase):
     """The mark that lets uninstall delete models/ goes down only when setup found it absent or empty."""
 

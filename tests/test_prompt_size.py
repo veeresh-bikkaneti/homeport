@@ -3,7 +3,7 @@ import types
 import unittest
 from unittest import mock
 
-from agl.app import pick
+from agl.app import newer, pick
 from agl.core import menu
 from agl.platform import download_size
 
@@ -35,6 +35,34 @@ class PromptSize(unittest.TestCase):
                                         shown_gb=2.7)
         self.assertEqual(asked[0]["size_gb"], 2.7)
         self.assertNotEqual(asked[0]["size_source"], "estimate")
+
+    def test_the_pick_flow_hands_the_suggestions_size_to_the_prompt(self):
+        class Asked(Exception):
+            pass
+        asked = []
+
+        def ask_pull(plan, _interactive):
+            asked.append(plan["size_gb"])
+            raise Asked
+        ports = mock.MagicMock()
+        ports.get_hardware_profile.return_value = {"vram_gb": 0, "ram_gb": 8, "gpu_name": "g"}
+        ports.get_free_resources.return_value = dict(RES)
+        ports._free_for_fit.return_value = (0, 6)
+        ports.get_installed_ollama_models.return_value = []
+        ports.download_size, ports._catalog_size = self.ports.download_size, self.ports._catalog_size
+        ports.model_wizard = self.ports.model_wizard
+        ports.pull_gate.ask_pull = ask_pull
+        ports._plan_download = None  # use the real planner
+        suggestion = types.SimpleNamespace(model=types.SimpleNamespace(name="qwen3.5:2b", size_gb=2.7))
+        session = types.SimpleNamespace(suggestions=(suggestion,))
+        with mock.patch.object(newer, "open_session", return_value=session), \
+                mock.patch.object(pick, "_cli_pick", return_value=("pull", "qwen3.5:2b")), \
+                mock.patch.object(download_size.http, "get_json", side_effect=OSError), \
+                mock.patch.dict("os.environ", {"HOMEPORT_OFFLINE": "", "AGL_OFFLINE": ""}), \
+                self.assertRaises(Asked):
+            pick.select_and_pull_model("http://x", None, True, ports=ports, out=lambda *a: None,
+                                       ask=lambda *a, **k: "qwen3.5:2b", stage=lambda *a: None, person=True)
+        self.assertEqual(asked, [2.7])
 
 
 if __name__ == "__main__":

@@ -123,7 +123,7 @@ The demo in step 5 checks whether the file was actually written. If the agent an
 
 If a better model fits your PC, that row says **best fit**. Your current model has an arrow on its row, and Enter keeps it. Keep your current model while an upgrade is on the list, and that upgrade stays hidden for 7 days. `python run.py --check-upgrades` only reports. It lists the better models that fit, with real sizes, and it never pulls anything.
 
-**Reading the model menu.** This sample is what the picker prints for a 16 GB graphics card, 128 GB of memory, and `qwen2.5:14b` as the current model. Your list will differ. Sections are ON THIS PC, WORTH DOWNLOADING, NEWER THAN YOURS (only when the live lookup finds something), and MORE. m, i, and h are extras, not numbers. The current row uses an arrow. There is no legend line and no star. The hardware line names the graphics card and the memory when both were read. If only one was read, only that half is printed.
+**Reading the model menu.** This sample is what the picker prints for a 16 GB graphics card, 128 GB of memory, and `qwen2.5:14b` as the current model. Your list will differ. Sections are ON THIS PC, WORTH DOWNLOADING, NEWER THAN YOURS (only when the live lookup finds something), and MORE. m, i, and h are extras, not numbers, and so is r (remove old models) when the lookup ran. The current row uses an arrow. There is no legend line and no star. The hardware line names the graphics card and the memory when both were read. If only one was read, only that half is printed.
 
 ```
   Your graphics card: 16 GB  ·  memory: 128 GB
@@ -145,7 +145,7 @@ If a better model fits your PC, that row says **best fit**. Your current model h
 
 `fits GPU`, `part on CPU`, and `mostly CPU` use Ollama's live `/api/ps` placement when the model is already loaded, and otherwise estimate from the model's size, KV cache for its context window, and your free memory. `edits files` means the model can change files. `chat only` means it can talk, but it cannot touch your files. `unknown` means Homeport has not confirmed whether it can edit files. A row can end with `current`, `best fit`, or `slow here`. If we can't read a model's size, the row skips the fit word instead of guessing. Same model under two names, including a Hugging Face one? One row when Ollama says it is the same file. Two rows, with a note, when it does not.
 
-When setup runs online and you are at the keyboard, it also asks ollama.com and Hugging Face for newer models that fit your PC and lists them under NEWER THAN YOURS. A model you already have counts as older only when a newer one from the same family is installed. Press r to see those, then remove one or all of them; nothing is removed unless you type yes. With `--offline`, or if neither site answers, you get the built-in list and setup carries on. The date under the list belongs to the built-in list.
+When setup runs online and you are at the keyboard, it also asks ollama.com and Hugging Face for newer models that fit your PC and lists them under NEWER THAN YOURS. A model you already have counts as older only when a newer one from the same family is installed. Press r to see those, then remove one or all of them; nothing is removed unless you type yes. With `--offline`, or if neither site answers, you get the built-in list and setup carries on. There is no lookup either when you name a model with `--model`, or when you have no models installed yet. The date under the list belongs to the built-in list.
 
 ---
 

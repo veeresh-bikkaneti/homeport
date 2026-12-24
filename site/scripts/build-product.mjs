@@ -1,6 +1,6 @@
-// Renders the PRODUCT dashboard (site/product.html) from docs/ROADMAP.md plus the card table in docs/KANBAN.md:
+// Renders the PRODUCT dashboard (site/product.html) from docs/ROADMAP.md, the Done cards in docs/KANBAN.md and the GitHub issues labelled goal: G#:
 // the Product Goal, the value pillars and how well each is evidenced, the roadmap (Delivered, Now, Next, Later),
-// the ordered product backlog, delivery history from git, and the decision log. The iteration level (one sprint's
+// the ordered product backlog (read from GitHub Issues), delivery history from git, and the decision log. The iteration level (one sprint's
 // goal, swim lanes and review) is the archive page site/iteration.html (build-board.mjs); current work is the live board,
 // site/board.html (GitHub Issues), whose sprint numbers the "Current sprint" strip here reuses. Without a snapshot
 // (offline, rate limited) the strip just links to the live board and the page still builds.
@@ -12,12 +12,12 @@ import { fileURLToPath } from "node:url";
 import { esc, slug, iso, parseIteration, gitMerges, mergesBetween, tideTable, goalChannels } from "./board-charts.mjs";
 import {
   ROOT, SITE_DIR, REPO, STATUSES, WHEN, PILLAR_STATE, inline, parseSections, requireSections, fields, keyValue,
-  parseGoals, parseCards, openDebtRows, goalChip, decisionLog, shell, readSources,
+  parseGoals, parseCards, assertArchived, openDebtRows, goalChip, decisionLog, shell, readSources,
 } from "./board-data.mjs";
 import { typeIcon } from "./board-charts.mjs";
 import { snapshot } from "./build-live-board.mjs";
-import { sprintBrief } from "./board-view.mjs";
-import { COLUMNS } from "./board-rules.mjs";
+import { sprintBrief, backlogOf } from "./board-view.mjs";
+import { COLUMNS, has } from "./board-rules.mjs";
 
 const GOAL_LINES = [["measure", "Measure"], ["target date", "Target date"], ["kill criterion", "Kill criterion"]];
 
@@ -70,10 +70,18 @@ export function render({ kanban, roadmap, ledger, merges = { dates: null, why: "
     const open = mine.filter((c) => c.status !== "Done");
     if (!mine.length || open.length) throw new Error(`goal ${g.id} is marked Delivered but ${mine.length ? `${open.map((c) => c.id).join(", ")} is not Done` : "it owns no cards"}`);
   }
+  assertArchived(cards); // after the Delivered rule, so that message still comes first
 
-  const backlog = cards.filter((c) => c.iter === "-");
+  // Open work comes from GitHub Issues (the one shared selector). An offline build has no backlog and says so.
+  const goalOf = (s) => (s.labels || []).map((l) => /^goal: (G\d+)$/.exec(l)?.[1]).find(Boolean) || null;
+  const work = snap ? backlogOf(snap) : null;
+  // Goal progress counts the archived Done cards plus every issue labelled goal: G# (open or closed).
+  const issueCards = snap ? snap.stories.filter((s) => goalOf(s)).map((s) => ({
+    id: `#${s.number}`, goal: goalOf(s), status: s.state === "closed" ? "Done" : has(s, "state: active") ? "In progress" : has(s, "ready") ? "Ready" : "Backlog",
+  })) : [];
+  const allCards = [...cards, ...issueCards];
   const here = cards.filter((c) => c.iter === iter.number);
-  const readyCount = backlog.filter((c) => c.status === "Ready").length;
+  const readyCount = work ? work.filter((s) => has(s, "ready")).length : 0;
   const updated = (roadmap.match(/Last updated ([A-Za-z]+ \d{1,2}, \d{4})/) || [])[1] || "";
   const since = iso(new Date(new Date(`${iso(now)}T00:00:00Z`).getTime() - 41 * 86400000));
   const recent = mergesBetween(merges, since, iso(now));
@@ -81,7 +89,9 @@ export function render({ kanban, roadmap, ledger, merges = { dates: null, why: "
 
   const tiles = [
     { value: `${delivered}<small>/${goals.length}</small>`, label: "Goals delivered", note: "every card of the goal is Done" },
-    { value: String(backlog.length), label: "Product backlog", note: `${readyCount} Ready, ${backlog.length - readyCount} not yet` },
+    work
+      ? { value: String(work.length), label: "Product backlog", note: `${readyCount} Ready, ${work.length - readyCount} not yet` }
+      : { value: "n/a", label: "Product backlog", note: "offline build: read from GitHub Issues on the live board" },
     { value: String(openDebtRows(ledger)), label: "Open tech debt", note: `<a href="${REPO}/blob/main/docs/TECH_DEBT.md">rows in the ledger</a>` },
     { value: recent === null ? "n/a" : String(recent), label: "Merged in six weeks", note: recent === null ? "needs the full git history" : "pull requests, measured from git" },
   ].map((t) => `<li class="tile"><b>${t.value}</b><span>${t.label}</span><em>${t.note}</em></li>`).join("\n      ");
@@ -97,15 +107,19 @@ export function render({ kanban, roadmap, ledger, merges = { dates: null, why: "
   const columns = WHEN.map((when) => {
     const mine = goals.filter((g) => g.when === when);
     const body = mine.length
-      ? `<ul class="goals">\n      ${goalChannels({ goals: mine, cards, statuses: STATUSES, inline })}\n      </ul>`
+      ? `<ul class="goals">\n      ${goalChannels({ goals: mine, cards: allCards, statuses: STATUSES, inline, unread: !snap })}\n      </ul>`
       : `<p class="none">nothing here</p>`;
     return `<div class="rcol" data-when="${slug(when)}"><h3>${when}</h3>${body}</div>`;
   }).join("\n      ");
 
-  const rows = backlog.map((c, i) => {
-    const goal = goals.find((g) => g.id === c.goal);
-    return `<tr data-type="${c.type}"><td class="rank">${i + 1}</td><td class="bid">${typeIcon(c.type)}<span class="cid">${esc(c.id)}</span></td><td>${inline(c.text)}</td><td>${goalChip(goal)}</td><td class="bsz">${c.size}</td><td><span class="stat" data-status="${slug(c.status)}">${c.status}</span></td></tr>`;
-  }).join("\n          ");
+  // Rows are issue titles, so they go through esc(): a title is text, never markdown or HTML.
+  const rows = work ? work.map((s, i) => {
+    const goal = goals.find((g) => g.id === goalOf(s));
+    const type = has(s, "bug") || s.kind === "bug" ? "Bug" : has(s, "spike") ? "Spike" : "Story";
+    const size = ["S", "M", "L"].find((z) => has(s, `size: ${z}`)) || "-";
+    const status = s.state === "closed" ? "Done" : has(s, "state: active") ? "In progress" : has(s, "ready") ? "Ready" : "Backlog";
+    return `<tr data-type="${type}"><td class="rank">${i + 1}</td><td class="bid">${typeIcon(type)}<span class="cid"><a href="${esc(s.html_url)}">#${s.number}</a></span></td><td>${esc(s.title)}</td><td>${goalChip(goal)}</td><td class="bsz">${size}</td><td><span class="stat" data-status="${slug(status)}">${status}</span></td></tr>`;
+  }).join("\n          ") : `<tr><td colspan="6">Offline build: the backlog is read from GitHub Issues, so this build has none. The <a href="board.html">live board</a> has it.</td></tr>`;
 
   const hereDone = here.filter((c) => c.status === "Done").length;
   const iterCard = `<div class="panel iterbrief" aria-labelledby="iter-h">
@@ -118,7 +132,7 @@ export function render({ kanban, roadmap, ledger, merges = { dates: null, why: "
   const main = `  <section class="bhero" aria-label="Introduction">
     <div class="eyebrow"><span><b>●</b> Product level</span>${updated ? `<span>Updated ${esc(updated)}</span>` : ""}<span>Goal, roadmap, backlog</span></div>
     <h1>Product <em>dashboard</em></h1>
-    <p class="lede"><b>Goal:</b> ${inline(goalText.goal.split("|")[0].trim())}<br><span class="next">Current work moves on the <a href="board.html">live board</a>. The roadmap and backlog below come from markdown, last edited ${updated ? esc(updated) : "(date unknown)"}.</span></p>
+    <p class="lede"><b>Goal:</b> ${inline(goalText.goal.split("|")[0].trim())}<br><span class="next">Current work moves on the <a href="board.html">live board</a>. The roadmap below comes from markdown, last edited ${updated ? esc(updated) : "(date unknown)"}. The backlog is read from GitHub Issues.</span></p>
   </section>
 
   <section aria-label="Product dashboard" id="top">
@@ -144,7 +158,7 @@ export function render({ kanban, roadmap, ledger, merges = { dates: null, why: "
   </section>
 
   <section class="roadmap" id="roadmap" aria-labelledby="roadmap-h">
-    <h2 class="sech" id="roadmap-h">Roadmap <small>each goal is a bet; the bar is one segment per card, filling as cards reach Done. Cards are the markdown ones, last edited ${updated ? esc(updated) : "(date unknown)"}</small></h2>
+    <h2 class="sech" id="roadmap-h">Roadmap <small>each goal is a bet; the bar is one segment per card, filling as cards reach Done. Done cards come from docs/KANBAN.md; issues labelled goal: G# count too.</small></h2>
     <div class="rcols">
       ${columns}
     </div>
@@ -159,7 +173,7 @@ export function render({ kanban, roadmap, ledger, merges = { dates: null, why: "
   </section>
 
   <section class="panel backlog-panel" id="backlog" aria-labelledby="backlog-h">
-    <h2 id="backlog-h">Ordered product backlog <small>markdown, last edited ${updated ? esc(updated) : "(date unknown)"}; top is next; the order is the owner's call and today is the order in docs/KANBAN.md</small></h2>
+    <h2 id="backlog-h">Ordered product backlog <small>${snap ? `open stories and bugs outside the sprint, read from GitHub Issues ${esc(new Date(snap.at).toUTCString())}` : "offline build: not read from GitHub Issues"}; P0 first, then Ready, then issue number</small></h2>
     <div class="tablewrap"><table class="backlog">
       <thead><tr><th scope="col">#</th><th scope="col">Card</th><th scope="col">What</th><th scope="col">Goal</th><th scope="col">Size</th><th scope="col">Status</th></tr></thead>
       <tbody>
@@ -183,11 +197,11 @@ export function render({ kanban, roadmap, ledger, merges = { dates: null, why: "
     </div>
   </section>
 
-  <p class="boardfoot">Edited as markdown: <a href="${REPO}/blob/main/docs/ROADMAP.md">docs/ROADMAP.md</a> (product goal, goals, decisions), <a href="${REPO}/blob/main/docs/KANBAN.md">docs/KANBAN.md</a> (cards) and <a href="${REPO}/blob/main/docs/TECH_DEBT.md">docs/TECH_DEBT.md</a> (the debt ledger). Rendered here at build time.</p>`;
+  <p class="boardfoot">Sources: <a href="${REPO}/blob/main/docs/ROADMAP.md">docs/ROADMAP.md</a> (product goal, goals, decisions), <a href="${REPO}/blob/main/docs/KANBAN.md">docs/KANBAN.md</a> (done cards) and <a href="${REPO}/blob/main/docs/TECH_DEBT.md">docs/TECH_DEBT.md</a> (the debt ledger). The backlog is read from GitHub Issues. Rendered here at build time.</p>`;
 
   return shell({
     title: "Product dashboard",
-    description: "Homeport's product dashboard: the product goal, value pillars, roadmap, ordered backlog and delivery history, rendered from the repo's markdown.",
+    description: "Homeport's product dashboard: the product goal, value pillars, roadmap, ordered backlog and delivery history.",
     active: "product.html", skipTo: "top", main,
   });
 }

@@ -1,10 +1,10 @@
 // Wires the live board page: tabs, the first paint from the build-time snapshot, then a live read of GitHub
 // on open, on Refresh and every ten minutes. Does nothing on pages without the board (the archived iteration review).
-import { client } from "../scripts/board-github.mjs";
+import { readBoard, TEN_MINUTES } from "../scripts/board-load.mjs";
 import { boardHtml, taskboardHtml, dashboardHtml } from "../scripts/board-view.mjs";
 
 const REPO = "veeresh-bikkaneti/homeport";
-const EVERY = 10 * 60 * 1000; // about 18 anonymous requests an hour, well under GitHub's 60
+const EVERY = 10 * 60 * 1000; // one read is about 6 anonymous requests; the cache and this timer keep an hour under GitHub's 60
 const $ = (id) => document.getElementById(id);
 const VIEWS = ["board", "tasks", "dash", "rules"];
 
@@ -25,16 +25,18 @@ function show(view) {
 function start() {
   if (!$("view-board")) return;
   const status = $("board-status");
-  const gh = client({ repo: REPO, fetch: (...a) => fetch(...a) });
   let busy = false;
-  async function refresh() {
+  let snap = null;
+  try { snap = JSON.parse($("board-data").textContent); } catch { /* a broken snapshot only means no first paint */ }
+  // fresh: true skips the cache (the Refresh button). The page load and the timer accept a copy up to ten minutes old.
+  async function refresh({ fresh = false } = {}) {
     if (busy) return;
     busy = true;
     status.textContent = "Reading GitHub…";
     try {
-      const data = await gh.load();
+      const data = await readBoard({ fetch: (...a) => fetch(...a), repo: REPO, storage: localStorage, snapshot: snap, maxAge: fresh ? 0 : TEN_MINUTES });
       paint(data);
-      $("board-at").textContent = `Live, read ${new Date(data.at).toLocaleTimeString()}`;
+      $("board-at").textContent = `${data.from === "cache" ? "Cached" : "Live"}, read ${new Date(data.at).toLocaleTimeString()}`;
       status.textContent = "";
     } catch (e) {
       status.textContent = `Showing the last copy: ${e.message}.`;
@@ -42,15 +44,12 @@ function start() {
       busy = false;
     }
   }
-  try {
-    const snap = JSON.parse($("board-data").textContent);
-    if (snap && !$("view-board").innerHTML.trim()) paint(snap);
-  } catch { /* a broken snapshot only means no first paint */ }
+  if (snap && !$("view-board").innerHTML.trim()) paint(snap);
   document.querySelector(".tabs").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-view]");
     if (b) show(b.dataset.view);
   });
-  $("board-refresh").addEventListener("click", refresh);
+  $("board-refresh").addEventListener("click", () => refresh({ fresh: true }));
   addEventListener("hashchange", () => show(VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "board"));
   show(VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "board");
   refresh();

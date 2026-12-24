@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { esc, slug, parseIteration, gitMerges, mergesBetween, goalChannels } from "./board-charts.mjs";
 import {
   ROOT, SITE_DIR, REPO, STATUSES, LANES, PHASES, ITERATION_STATUS, inline, parseSections, requireSections, fields,
-  keyValue, parseGoals, parseCards, cardHtml, shell, readSources,
+  keyValue, parseGoals, parseCards, assertArchived, cardHtml, shell, readSources,
 } from "./board-data.mjs";
 
 // Kept as exports so the tests and the product page can import everything from one place.
@@ -23,6 +23,7 @@ export function render({ kanban, roadmap, merges = { dates: null, why: "no histo
   requireSections(road, "docs/ROADMAP.md", ["goals"]);
   const goals = parseGoals(road.get("goals"));
   const everyCard = parseCards(sections.get("cards"), goals);
+  assertArchived(everyCard);
 
   const iter = fields(sections.get("iteration"));
   for (const need of ["number", "status", "dates", "goal"]) {
@@ -78,7 +79,7 @@ export function render({ kanban, roadmap, merges = { dates: null, why: "no histo
   const ready = backlog.filter((c) => c.status === "Ready").slice(0, 6);
   const planning = ready.length
     ? `<ol class="candidates">${ready.map((c) => `<li><span class="cid">${esc(c.id)}</span> ${inline(((c.text.match(/\*\*(.+?)\*\*/) || [, c.text])[1]).replace(/\.$/, ""))}</li>`).join("")}</ol>`
-    : `<p class="none">No Ready cards at the top of the product backlog.</p>`;
+    : `<p class="none">Nothing is marked Ready at the top of the product backlog yet.</p>`;
 
   const main = `  <section class="bhero" aria-label="Introduction">
     <div class="eyebrow"><span><b>●</b> Iteration ${esc(iter.number)} · ${esc(iter.status)}</span><span>${esc(iter.dates)}</span>${updated ? `<span>Updated ${esc(updated)}</span>` : ""}</div>
@@ -119,8 +120,9 @@ ${lanes}
     </div>
     <div class="panel" aria-labelledby="plan-h">
       <h2 id="plan-h">Next iteration <small>${closed ? "not planned yet" : "planning"}</small></h2>
-      <p>Scope and capacity are the owner's call. The Ready cards at the top of the <a href="product.html#backlog">product backlog</a> are the candidates:</p>
-      ${planning}
+      ${closed
+        ? `<p>Pick the next work from the live <a href="product.html#backlog">product backlog</a>.</p>`
+        : `<p>Scope and capacity are the owner's call. The Ready cards at the top of the <a href="product.html#backlog">product backlog</a> are the candidates:</p>${planning}`}
     </div>
     <div class="panel" aria-labelledby="dod-h">
       <h2 id="dod-h">Definition of done</h2>

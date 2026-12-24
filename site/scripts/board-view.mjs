@@ -39,9 +39,11 @@ export function storyCard(story, tasks, tests = []) {
   const testsLine = tests.length
     ? `<p class="tests">Tests: ${passed}/${tests.length} tests passed${failed ? ` · <span class="flag">${failed} failed</span>` : ""}</p>`
     : "";
-  const openCount = r.open
-    ? `<span class="${col === "Resolved" || flag ? "flag" : ""}">${r.open} open</span>`
-    : `all done`;
+  const openCount = !kids.length
+    ? progressText(r, col === "Closed")
+    : r.open
+      ? `<span class="${col === "Resolved" || flag ? "flag" : ""}">${r.open} open</span>`
+      : `all done`;
   return `<li class="story" id="story-${esc(story.number)}" data-col="${esc(col)}">
   <h3><span class="id">#${esc(story.number)}</span> ${esc(story.title)}</h3>
   <div class="bar" role="img" aria-label="${r.done} of ${r.total} children done"><i style="width:${r.pct}%"></i></div>
@@ -97,11 +99,35 @@ export function laneSummary(lane, st) {
   return `<span class="lname">${esc(lane)}</span><span class="lprog" role="img" aria-label="${st.done} of ${st.total} done"><i style="width:${st.pct}%"></i></span><small>${bits.join(" · ")}</small>`;
 }
 
-export function sprintOf({ stories }) {
-  const counts = new Map();
-  for (const s of stories.filter(isOpen)) if (s.milestone) counts.set(s.milestone.title, [...(counts.get(s.milestone.title) || []), s.milestone]);
-  const best = [...counts.values()].sort((a, b) => b.length - a.length)[0];
-  return best ? best[0] : null;
+// The sprint is an open milestone, not a count of open stories, so it survives all its stories closing: the open
+// milestone with the nearest due date that is not past, else the latest due date. Null when no milestone exists.
+export function sprintOf({ stories }, now = new Date()) {
+  const today = now.toISOString().slice(0, 10);
+  const byTitle = new Map();
+  for (const s of stories) if (s.milestone) byTitle.set(s.milestone.title, s.milestone);
+  const all = [...byTitle.values()];
+  const open = all.filter((m) => (m.state || "open") === "open");
+  const pool = open.length ? open : all;
+  if (!pool.length) return null;
+  const due = (m) => (m.due_on || "9999").slice(0, 10);
+  const upcoming = pool.filter((m) => due(m) >= today).sort((a, b) => due(a).localeCompare(due(b)));
+  return upcoming[0] || [...pool].sort((a, b) => due(b).localeCompare(due(a)))[0];
+}
+
+// The backlog is every open work item (stories and bugs) outside the sprint. Order: P0 first, then Ready, then
+// the issue number. One item is listed once, even if it arrives twice.
+export function backlogOf(data, sprint = sprintOf(data)) {
+  const rank = (s) => ((s.labels || []).includes("P0") ? 0 : (s.labels || []).includes("ready") ? 1 : 2);
+  const seen = new Map();
+  for (const s of data.stories) if (isOpen(s) && !(sprint && s.milestone?.title === sprint.title)) seen.set(s.number, s);
+  return [...seen.values()].sort((a, b) => rank(a) - rank(b) || a.number - b.number);
+}
+
+// Progress text for a story or a row: a percentage when it has children, and words when it has none, so a
+// closed story with no tasks never reads 0%.
+export function progressText(r, closed) {
+  if (r.total) return `${r.pct}%`;
+  return closed ? "Closed, no child tasks" : "no tasks yet";
 }
 
 // The current sprint in numbers, for the product page: stories by state and the tasks and tests under them.
@@ -183,7 +209,7 @@ export function dashboardHtml(data, now = new Date()) {
   <div class="kpi"><b>${waiting}</b><span>resolved but waiting on a task</span></div>
   <div class="kpi"><b>${median === null ? "n/a" : `${median} d`}</b><span>median cycle time, closed stories</span></div>
 </div>
-<h2>Progress by story</h2>${placed.map((p) => `<div class="row"><span><b class="id">#${esc(p.s.number)}</b> ${esc(p.s.title)}</span><div class="bar"><i style="width:${p.r.pct}%"></i></div><span>${p.r.pct}%</span></div>`).join("")}
+<h2>Progress by story</h2>${placed.map((p) => `<div class="row"><span><b class="id">#${esc(p.s.number)}</b> ${esc(p.s.title)}</span><div class="bar"><i style="width:${p.r.pct}%"></i></div><span>${progressText(p.r, p.col === "Closed")}</span></div>`).join("")}
 <h2>Cumulative flow</h2><div class="cfd">${cfd.map((d) => `<div title="${esc(day(d.day))}: ${cfdOrder.map((k) => `${d[k]} ${k}`).join(", ")}">${cfdOrder.map((k) => `<s style="height:${((100 * d[k]) / top).toFixed(2)}%;background:${CFD_HUES[k]}"></s>`).join("")}</div>`).join("")}</div>
 <div class="days"><span>${esc(day(win.from))}</span><span>${esc(day(win.to))}</span></div>
 <div class="legend">${cfdOrder.map((k) => `<span><i style="background:${CFD_HUES[k]}"></i>${k}</span>`).join("")}</div>

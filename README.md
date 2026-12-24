@@ -12,7 +12,7 @@ Read this guide on the website: https://veeresh-bikkaneti.github.io/homeport/doc
 
 **A coding agent that runs on your PC. No cloud, no API key.**
 
-> Run fully autonomous, private AI agents on your local machine using the official Google Antigravity SDK (`google-antigravity`) connected to local models (Ollama, LM Studio, vLLM) or Google's open-source Research AI Harness. No cloud lock-in, no API fees.
+> Run private AI agents on your local machine using the official Google Antigravity SDK (`google-antigravity`) connected to local models (Ollama, LM Studio, vLLM) or Google's open-source Research AI Harness. No cloud lock-in, no API fees. Shell commands ask before they run; autonomous mode is opt-in.
 >
 > Prefer a guided tour? The [project site](https://veeresh-bikkaneti.github.io/homeport/) walks through each step beside a drawing of your machine, with the architecture diagrams.
 >

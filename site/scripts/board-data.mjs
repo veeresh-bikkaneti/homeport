@@ -100,6 +100,12 @@ export function parseCards(section, goals = []) {
   });
 }
 
+// docs/KANBAN.md is the iteration 1 archive, so it holds only Done cards. Open work lives in GitHub Issues.
+export function assertArchived(cards) {
+  const open = cards.filter((c) => c.status !== "Done");
+  if (open.length) throw new Error(`docs/KANBAN.md is the iteration 1 archive and holds only Done cards; move ${open.map((c) => c.id).join(", ")} to GitHub Issues (the live board) with the manifest`);
+}
+
 // Open rows in the ledger table: a row whose "Fixes in" cell starts with "open".
 export function openDebtRows(ledger) {
   return ledger.replace(/\r\n/g, "\n").split("\n")

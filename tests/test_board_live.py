@@ -66,8 +66,8 @@ const calls = [];
 const raw = (n, labels, extra = {}) => ({ number: n, title: "T" + n, state: "open", url: url(n), html_url: "h", labels: labels.map((name) => ({ name })), created_at: "2026-12-18T00:00:00Z", closed_at: null, ...extra });
 const fake = (status = 200) => async (u, init) => {
   calls.push([u, init?.method || "GET", init?.headers?.Authorization || ""]);
-  const body = u.includes("labels=story") ? [raw(1, ["story"]), raw(5, ["story"], { pull_request: {} })]
-    : u.includes("labels=task") ? [raw(11, ["task"], { parent_issue_url: url(1) })]
+  // one list of every issue (all states, every page); children arrive with parent_issue_url, not a second query
+  const body = u.includes("/issues?state=all") ? [raw(1, ["story"]), raw(5, ["story"], { pull_request: {} }), raw(11, ["task"], { parent_issue_url: url(1) })]
     : u.includes("/issues/events") ? [{ event: "labeled", label: { name: "doing" }, issue: { number: 11 }, created_at: "2026-12-18T02:00:00Z" }, { event: "closed", issue: { number: 3 }, created_at: "x" }]
     : [];
   return { ok: status < 400, status, headers: { get: (h) => (h === "x-ratelimit-reset" ? "1797560000" : null) }, json: async () => body };
@@ -210,6 +210,52 @@ class BoardWorkflows(unittest.TestCase):
         self.assertIn("issues:\n    types:", wf)
         self.assertIn("schedule:", wf)
         self.assertIn("issues: read", wf)
+
+
+REFRESH_PROBE = r"""
+const calls = [];
+const listeners = {};
+const els = {};
+const el = (id) => (els[id] ??= { id, textContent: "", innerHTML: "", hidden: false, dataset: {},
+  setAttribute() {}, addEventListener(type, fn) { (listeners[id] ??= {})[type] = fn; } });
+const g = (k, v) => Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true });
+g("document", { hidden: false, getElementById: el, querySelector: () => ({ addEventListener() {} }) });
+el("board-data").textContent = "null";
+// a fresh cache entry, written a moment ago: the page load should use it and make no network call
+const store = new Map([["homeport-board-v2", JSON.stringify({ v: 2, startedAt: Date.now(), data: { stories: [], tasks: [], events: [], at: new Date().toISOString() } })]]);
+g("localStorage", { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) });
+g("fetch", async (u) => { calls.push(String(u)); throw new Error("offline stub"); });
+g("addEventListener", () => {});
+g("setInterval", () => 0);
+g("location", { hash: "" });
+g("history", { replaceState() {} });
+const settle = () => new Promise((r) => setTimeout(r, 30));
+await import("%(page)s");
+await settle();
+const onLoad = calls.length;
+listeners["board-refresh"].click({});
+await settle();
+console.log(JSON.stringify({ onLoad, onClick: calls.length - onLoad }));
+"""
+
+
+@real_tool
+@unittest.skipUnless(NODE, "node is not installed")
+class RefreshButton(unittest.TestCase):
+    """Refresh reads GitHub past the 10-minute cache. The page load and the timer still use the cache."""
+
+    @classmethod
+    def setUpClass(cls):
+        page = (ROOT / "site" / "src" / "board-live.js").as_uri()
+        run = subprocess.run([NODE, "--input-type=module", "-e", REFRESH_PROBE % {"page": page}], capture_output=True, text=True, timeout=90)
+        assert run.returncode == 0, run.stderr
+        cls.out = json.loads(run.stdout.strip().splitlines()[-1])
+
+    def test_the_page_load_is_served_from_the_cache(self):
+        self.assertEqual(self.out["onLoad"], 0)
+
+    def test_the_refresh_button_bypasses_the_cache(self):
+        self.assertGreater(self.out["onClick"], 0, "a click on Refresh must go to GitHub")
 
 
 class BoardStyles(unittest.TestCase):

@@ -80,7 +80,7 @@ export async function snapshot({ fetchImpl = globalThis.fetch, token = process.e
   if (process.env.BOARD_OFFLINE || !fetchImpl) return null;
   const timed = (url, init) => fetchImpl(url, { ...init, signal: AbortSignal.timeout(10000) });
   try {
-    return await client({ repo: REPO_SLUG, fetch: timed, token }).load({ eventPages: 5 });
+    return await client({ repo: REPO_SLUG, fetch: timed, token }).load({ eventPages: 3 });
   } catch (e) {
     console.log(`board: no snapshot (${e.message}); the page will load live`);
     return null;

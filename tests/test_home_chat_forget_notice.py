@@ -70,6 +70,16 @@ class RouteTests(unittest.TestCase):
                                reply=core.ModelReply("ok", prompt_tokens=8152, context=8192))
         self.assertEqual(payload["notice"], core.MAY_FORGET)
 
+    def test_a_persona_deleted_mid_reply_does_not_fail_the_chat(self):
+        def model_call(request):
+            self.store.delete(self.pid)
+            return "ok"
+
+        status, payload = home_chat_http.handle(
+            "POST", "/api/chat", json.dumps({"persona_id": self.pid, "message": "hi"}).encode(),
+            store=self.store, model_call=model_call)
+        self.assertEqual((status, payload), (200, {"reply": "ok"}))
+
     def test_long_history_is_reported_on_reply_and_on_reload(self):
         page = f"/api/chat/personas/{self.pid}"
         self.assertNotIn("notice", self.request("GET", page))

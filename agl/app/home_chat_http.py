@@ -55,7 +55,10 @@ def _chat_response(store, model_call, data):
     if thinking:
         payload["thinking"] = thinking
     used = next((c for c in chunks if getattr(c, "prompt_tokens", None)), None)
-    rows = len(core.clean_history(store.history(data.get("persona_id", ""))))
+    try:
+        rows = len(core.clean_history(store.history(data.get("persona_id", ""))))
+    except core.NoSuchPersona:
+        return 200, payload  # deleted while the model was answering; the reply still counts
     return 200, _noticed(payload, rows, getattr(used, "prompt_tokens", None), getattr(used, "context", None))
 
 

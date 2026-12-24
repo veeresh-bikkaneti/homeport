@@ -16,7 +16,7 @@ import {
 } from "./board-data.mjs";
 import { typeIcon } from "./board-charts.mjs";
 import { snapshot } from "./build-live-board.mjs";
-import { sprintBrief, backlogOf } from "./board-view.mjs";
+import { sprintBrief, backlogOf, titleHtml } from "./board-view.mjs";
 import { COLUMNS, has } from "./board-rules.mjs";
 
 const GOAL_LINES = [["measure", "Measure"], ["target date", "Target date"], ["kill criterion", "Kill criterion"]];
@@ -118,7 +118,7 @@ export function render({ kanban, roadmap, ledger, merges = { dates: null, why: "
     const type = has(s, "bug") || s.kind === "bug" ? "Bug" : has(s, "spike") ? "Spike" : "Story";
     const size = ["S", "M", "L"].find((z) => has(s, `size: ${z}`)) || "-";
     const status = s.state === "closed" ? "Done" : has(s, "state: active") ? "In progress" : has(s, "ready") ? "Ready" : "Backlog";
-    return `<tr data-type="${type}"><td class="rank">${i + 1}</td><td class="bid">${typeIcon(type)}<span class="cid"><a href="${esc(s.html_url)}">#${s.number}</a></span></td><td>${esc(s.title)}</td><td>${goalChip(goal)}</td><td class="bsz">${size}</td><td><span class="stat" data-status="${slug(status)}">${status}</span></td></tr>`;
+    return `<tr data-type="${type}"><td class="rank">${i + 1}</td><td class="bid">${typeIcon(type)}<span class="cid"><a href="${esc(s.html_url)}">#${s.number}</a></span></td><td>${titleHtml(s.title)}</td><td>${goalChip(goal)}</td><td class="bsz">${size}</td><td><span class="stat" data-status="${slug(status)}">${status}</span></td></tr>`;
   }).join("\n          ") : `<tr><td colspan="6">Offline build: the backlog is read from GitHub Issues, so this build has none. The <a href="board.html">live board</a> has it.</td></tr>`;
 
   const hereDone = here.filter((c) => c.status === "Done").length;

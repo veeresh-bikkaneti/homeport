@@ -9,6 +9,9 @@ All the notable changes to Homeport live here, newest first. The format follows 
 - In a classic console window, setup now keeps your font. Symbols that window cannot draw show as plain text such as [ok] and [x] (#312).
 - The 8 GB figures in the Windows guide now say what failed: the demo did not write its web page, and `--probe` failed because its test file did not hold the expected text.
 - The setup film on the site is new. It shows today's menu and setup, ends on the Homeport page, and has captions and no sound.
+- The Board page wears the same dark look, menu and footer as the rest of the site. It opens with what is in progress, what is next and what just finished, and adds a Backlog tab and filters.
+- Fixed bugs stay on the Board under Closed, and an open issue the Board cannot place is named at the top.
+- The guide pages share the site menu and use the site's heading font.
 - A pull request now has to name the issue it closes, or say why it closes none.
 
 ## [1.4.1] - 2026-12-23

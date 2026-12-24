@@ -216,8 +216,8 @@ REFRESH_PROBE = r"""
 const calls = [];
 const listeners = {};
 const els = {};
-const el = (id) => (els[id] ??= { id, textContent: "", innerHTML: "", hidden: false, dataset: {},
-  setAttribute() {}, addEventListener(type, fn) { (listeners[id] ??= {})[type] = fn; } });
+const el = (id) => (els[id] ??= { id, textContent: "", innerHTML: "", value: "", hidden: false, dataset: {},
+  querySelectorAll: () => [], focus() {}, setAttribute() {}, addEventListener(type, fn) { (listeners[id] ??= {})[type] = fn; } });
 const g = (k, v) => Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true });
 g("document", { hidden: false, getElementById: el, querySelector: () => ({ addEventListener() {} }) });
 el("board-data").textContent = "null";
@@ -227,7 +227,7 @@ g("localStorage", { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => sto
 g("fetch", async (u) => { calls.push(String(u)); throw new Error("offline stub"); });
 g("addEventListener", () => {});
 g("setInterval", () => 0);
-g("location", { hash: "" });
+g("location", { hash: "", search: "", pathname: "/" });
 g("history", { replaceState() {} });
 const settle = () => new Promise((r) => setTimeout(r, 30));
 await import("%(page)s");

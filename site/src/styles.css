@@ -148,7 +148,7 @@ summary { cursor: pointer; font-weight: 700; }
 .flow b { display: block; color: var(--text); font: 800 20px var(--display); text-transform: uppercase; }
 .flow div.hot { border-color: var(--holo); }
 
-footer { padding: 36px 0 60px; border-top: 1px solid var(--edge); color: var(--muted); font-size: 14px; }
+footer { position: relative; z-index: 1; padding: 36px max(var(--gutter), calc((100% - 1360px) / 2 + var(--gutter))) 60px; border-top: 1px solid var(--edge); color: var(--muted); font-size: 14px; }
 
 /* one orchestrated load: staggered reveals */
 .rise { opacity: 0; transform: translateY(14px); animation: rise .7s cubic-bezier(.2,.7,.2,1) forwards; }

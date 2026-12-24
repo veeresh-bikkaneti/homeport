@@ -1,9 +1,11 @@
-"""The live board (site/board.html) follows the approved Homeport board mockup look.
+"""The live board (site/board.html) wears the site's own theme (owner decision, Dec 23, 2026; it replaces the light
+Dec 20 mockup skin and keeps that mockup's structure).
 
-Checks tokens, bundled fonts, the 4 tabs, the single-grid lane layout, read-only "Open #N" links,
-agent and test lines, and isolation from the main site theme. No network.
+Checks the shared header and footer, tokens, bundled fonts, the tabs, the single-grid lane layout, read-only
+"Open #N" links, and agent and test lines. No network.
 """
 import json
+import re
 import shutil
 import subprocess
 import unittest
@@ -55,37 +57,43 @@ class BoardLook(unittest.TestCase):
         if run.returncode:
             raise AssertionError(run.stderr)
         cls.out = json.loads(run.stdout)
-        cls.css = (ROOT / "site" / "src" / "board-mockup.css").read_text(encoding="utf-8")
-        cls.entry = (ROOT / "site" / "src" / "board-mockup.js").read_text(encoding="utf-8")
+        cls.css = (ROOT / "site" / "src" / "board-page.css").read_text(encoding="utf-8")
+        cls.entry = (ROOT / "site" / "src" / "board-page.js").read_text(encoding="utf-8")
 
-    def test_uses_mockup_tokens_and_light_dark(self):
-        for tok in ("--bg:", "--ink:", "--mut:", "--rule:", "--teal:", "--card:", "--warn:", "--ok:"):
+    def test_uses_the_site_theme_and_no_colors_of_its_own(self):
+        self.assertIn('import "./styles.css";', self.entry)
+        self.assertLess(self.entry.index("./styles.css"), self.entry.index("./board-page.css"))
+        self.assertIn('<meta name="color-scheme" content="dark">', self.out["page"])
+        self.assertNotIn("light-dark(", self.css)
+        self.assertNotRegex(self.css, r":root|--(?:bg|ink|teal|card|text|panel|edge|holo)\s*:")  # tokens live in styles.css
+        for tok in ("var(--panel)", "var(--edge)", "var(--holo)", "var(--muted)", "var(--display)"):
             self.assertIn(tok, self.css)
-        self.assertIn("light-dark(", self.css)
-        self.assertIn("color-scheme:light dark", self.css)
 
-    def test_bundles_libre_caslon_text_and_inter_without_google_fonts(self):
-        self.assertIn("@fontsource/libre-caslon-text", self.entry)
-        self.assertIn("@fontsource/inter", self.entry)
-        self.assertIn('"Libre Caslon Text"', self.css)
-        self.assertIn("Inter,", self.css)
+    def test_bundles_the_site_fonts_and_nothing_else(self):
+        self.assertEqual(set(re.findall(r"@fontsource/([a-z-]+)", self.entry)),
+                         {"big-shoulders-display", "atkinson-hyperlegible-next", "ibm-plex-mono"})
+        for old in ("Caslon", "Inter"):
+            self.assertNotIn(old, self.css)
         self.assertNotIn("fonts.googleapis.com", self.out["page"])
 
-    def test_no_site_theme_import_on_board_page(self):
-        self.assertNotIn("styles.css", self.entry)
-        self.assertNotIn('src="src/board.js"', self.out["page"])
-        self.assertIn('src="src/board-mockup.js"', self.out["page"])
-
-    def test_has_four_tabs_and_readonly_note(self):
+    def test_has_the_site_header_and_footer(self):
         page = self.out["page"]
-        for label in ("Board", "Taskboard", "Story dashboard", "Rules"):
+        self.assertIn('src="src/board-page.js"', page)
+        self.assertIn('<a href="board.html" class="on" aria-current="page">Board</a>', page)
+        for href in ("index.html#guide", "game/", "docs/", "product.html"):
+            self.assertIn(f'<a href="{href}">', page)
+        self.assertEqual(page.count("<footer>"), 1)
+
+    def test_has_five_tabs_and_readonly_note(self):
+        page = self.out["page"]
+        for label in ("Board", "Backlog", "Taskboard", "Story dashboard", "Rules"):
             self.assertIn(f">{label}</button>", page)
         self.assertIn("Live from GitHub Issues. Move work on GitHub; this page follows within 10 minutes.", page)
 
     def test_single_grid_board_with_lane_column(self):
         self.assertIn('class="board"', self.out["board"])
-        self.assertIn("grid-template-columns:140px repeat(4,minmax(210px,1fr))", self.css)
-        self.assertIn(".swim,.swim::details-content{display:contents}", self.css)
+        self.assertIn("grid-template-columns: 150px repeat(4, minmax(210px, 1fr))", self.css)
+        self.assertIn(".swim, .swim::details-content { display: contents; }", self.css)
         self.assertNotIn('class="lanegrid"', self.out["board"])
 
     def test_open_issue_links_and_no_move_menu_or_drag(self):

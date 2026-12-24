@@ -8,6 +8,7 @@
     "dev": "vite",
     "og": "node scripts/og-image.mjs",
     "docs": "node scripts/build-docs.mjs",
+    "prebuild": "node --test scripts/*.test.mjs",
     "build": "node scripts/og-image.mjs && node scripts/build-docs.mjs && node scripts/build-board.mjs && node scripts/build-live-board.mjs && node scripts/build-product.mjs && node scripts/check-steps.mjs && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "gate": "node scripts/check-steps.mjs && node scripts/browser-gate.mjs"

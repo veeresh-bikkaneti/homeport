@@ -31,8 +31,16 @@ export function gitMerges(cwd) {
   try {
     const git = (...args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
     if (git("rev-parse", "--is-shallow-repository").trim() === "true") return { dates: null, why: "this checkout is shallow" };
-    const dates = git("log", "--first-parent", "--merges", "--format=%cs%x09%s", "HEAD")
-      .split("\n").filter((l) => /\tMerge pull request #\d+/.test(l)).map((l) => l.split("\t")[0]);
+    // A merge is either a merge commit ("Merge pull request #N") or a squash commit that ends "(#N)". Each PR counts once.
+    const seen = new Set();
+    const dates = [];
+    for (const line of git("log", "--first-parent", "--format=%cs%x09%s", "HEAD").split("\n")) {
+      const [day, subject = ""] = line.split("\t");
+      const m = /^Merge pull request #(\d+)\b/.exec(subject) || /\(#(\d+)\)\s*$/.exec(subject);
+      if (!m || seen.has(m[1])) continue;
+      seen.add(m[1]);
+      dates.push(day);
+    }
     return { dates };
   } catch {
     return { dates: null, why: "git history is not available here" };
@@ -72,19 +80,20 @@ export function tideTable({ merges, now, iteration = null, days = 42 }) {
     + (peakDay ? `, busiest day ${peak} on ${pretty(peakDay[0])}` : "") + (iteration ? `, ${inIteration} in ${label}` : "");
   return `<figure class="tide" aria-label="${esc(summary)}">
         <div class="tide-plot" style="--avg:${(avg / peak).toFixed(3)}"><ol>${bars}</ol><span class="mean" title="Average per day over the window">avg ${avg.toFixed(1)}/day</span></div>
-        <figcaption>${esc(summary)}. ${iteration ? `The outlined bars are ${esc(label)}. ` : ""}Source: <code>git log --merges</code>.</figcaption>
+        <figcaption>${esc(summary)}. ${iteration ? `The outlined bars are ${esc(label)}. ` : ""}Source: <code>git log</code>, one count per pull request.</figcaption>
       </figure>`;
 }
 
 // Progress: one channel per goal, one segment per card, filled by status. A goal with every card Done is docked.
-export function goalChannels({ goals, cards, statuses, inline }) {
+// unread: the build had no GitHub read, so only the archived Done cards are counted and no goal may read as docked.
+export function goalChannels({ goals, cards, statuses, inline, unread = false }) {
   const rank = (s) => statuses.indexOf(s);
   return goals.map((g) => {
     const mine = cards.filter((c) => c.goal === g.id).sort((a, b) => rank(b.status) - rank(a.status) || a.id.localeCompare(b.id));
     const done = mine.filter((c) => c.status === "Done").length;
     const started = mine.some((c) => c.status !== "Backlog" && c.status !== "Ready");
     const state = mine.length && done === mine.length ? "docked" : started || done ? "under-way" : "moored";
-    const label = { docked: "Docked", "under-way": "Under way", moored: "Moored" }[state];
+    const label = unread && g.when !== "Delivered" ? "Issues not read" : { docked: "Docked", "under-way": "Under way", moored: "Moored" }[state];
     const segs = mine.length
       ? mine.map((c) => `<li data-status="${slug(c.status)}" title="${esc(c.id)}: ${c.status}"><span>${esc(c.id)}</span></li>`).join("")
       : `<li class="none"><span>no cards yet</span></li>`;

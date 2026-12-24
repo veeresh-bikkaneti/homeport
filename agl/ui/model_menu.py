@@ -132,7 +132,7 @@ def _row_line(i, m, default_tag, width, num_w=1, plain=None):
     tail = _tail_text(m, current)
     line = f"{prefix}{int(i):>{num_w}}  {shown}{size_field}"
     if fit or cap or tail:
-        line += "   " + f"{fit:<13}" + f"{cap:<14}" + tail
+        line += "   " + f"{fit:<13}" + f"{cap:<13} " + tail
     return line.rstrip()
 
 

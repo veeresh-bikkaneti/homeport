@@ -80,7 +80,7 @@ Agents: pi: does not use the pass-through
 homeport> type a command and press Enter (help lists them)
 ```
 
-The deck has no pass-through of its own, so that station says it isn't running. To complete a command there, type part of it, press Tab, then Enter.
+The deck has no pass-through of its own. It shows the one a running Homeport uses, and says it isn't running when none is. To complete a command there, type part of it, press Tab, then Enter.
 
 ## What each panel means
 

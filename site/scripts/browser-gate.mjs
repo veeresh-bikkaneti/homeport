@@ -36,6 +36,22 @@ const PAGES = [
   { name: "guide-hub", path: "/docs/index.html", scope: "body" },
   { name: "guide-zero-to-coding", path: "/docs/zero-to-coding.html", scope: "body" },
   { name: "guide-coding-apps", path: "/docs/coding-apps.html", scope: "body" },
+  { name: "guide-first-run", path: "/docs/first-run-windows.html", scope: "body" },
+  { name: "guide-homeport", path: "/docs/homeport.html", scope: "body" },
+  { name: "product", path: "/product.html", scope: "body" },
+  { name: "iteration", path: "/iteration.html", scope: "body" },
+  ...["board", "backlog", "tasks", "dash", "rules"].map((v) => ({ name: `board-${v}`, path: `/board.html#${v}`, scope: "body" })),
+];
+// A small stand-in for GitHub, so the board shows real cards here with or without a network.
+const API = "https://api.github.com/repos/veeresh-bikkaneti/homeport/issues/";
+const issue = (number, title, labels, over = {}) => ({ number, title, labels: labels.map((name) => ({ name })), state: "open", url: API + number, html_url: `https://github.com/veeresh-bikkaneti/homeport/issues/${number}`, created_at: "2026-12-18T00:00:00Z", closed_at: null, milestone: null, ...over });
+const sprint = { title: "Sprint", state: "open", created_at: "2026-12-18T00:00:00Z", due_on: "2099-01-01T00:00:00Z" };
+const ISSUES = [
+  issue(1, "A story in the sprint", ["story", "state: active", "lane: Product", "goal: G6"], { milestone: sprint }),
+  issue(2, "Its task", ["task"], { parent_issue_url: API + 1 }),
+  issue(3, "A ready story with `code` in a long title that has to wrap on a phone", ["story", "ready", "lane: Quality", "size: M"]),
+  issue(4, "A fixed bug", ["bug", "lane: Quality"], { state: "closed", closed_at: "2026-12-20T00:00:00Z" }),
+  issue(5, "An issue the board cannot place", ["enhancement"]),
 ];
 const VIEWPORTS = [{ name: "desktop", width: 1440, height: 900 }, { name: "phone", width: 390, height: 844 }];
 
@@ -51,13 +67,26 @@ for (const vp of VIEWPORTS) {
     page.on("console", (m) => { if (m.type() === "error") problems.push(`${tag}: console error: ${m.text()}`); });
     page.on("pageerror", (e) => problems.push(`${tag}: page error: ${e.message}`));
     page.on("response", (r) => { if (r.status() >= 400) problems.push(`${tag}: HTTP ${r.status()} ${r.url()}`); });
+    await page.route("https://api.github.com/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(r.request().url().includes("/events") ? [] : ISSUES) }));
     await page.goto(base + pg.path, { waitUntil: "networkidle" });
-    await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    if (wide > 0) problems.push(`${tag}: the page scrolls sideways by ${wide}px`);
+    // every fold opens except the phone menu, which would drop over the links under it
+    await page.evaluate(() => document.querySelectorAll("details:not(.menu)").forEach((d) => (d.open = true)));
     await page.screenshot({ path: join(shots, `${tag}.png`), fullPage: true });
 
-    const targets = await page.locator(`${pg.scope} :is(a[href], summary)`).elementHandles();
     let checked = 0;
-    for (const el of targets) {
+    // the phone menu is checked last and on its own, because it opens over the page
+    const menu = page.locator(`${pg.scope} details.menu > summary`);
+    const inMenu = (n) => Boolean(n.closest("details.menu > div"));
+    const targets = [];
+    for (const el of await page.locator(`${pg.scope} :is(a[href], summary)`).elementHandles()) targets.push({ el, menu: await el.evaluate(inMenu) });
+    targets.sort((a, b) => a.menu - b.menu);
+    for (const { el, menu: isMenu } of targets) {
+      if (isMenu) {
+        if (!(await menu.isVisible())) continue;
+        await page.evaluate(() => { document.querySelector("details.menu").open = true; });
+      }
       const label = await el.evaluate((n) => `${n.tagName.toLowerCase()} "${(n.textContent || "").trim().slice(0, 40)}" ${n.getAttribute("href") || ""}`);
       const visible = await el.evaluate((n) => { const r = n.getBoundingClientRect(); const s = getComputedStyle(n); return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none" && !n.classList.contains("skip"); });
       if (!visible) continue; // skip-links and the like; hidden things cannot be covered

@@ -7,6 +7,7 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Marked } from "marked";
 import { esc, slug, typeIcon, TYPES } from "./board-charts.mjs";
+import { siteChrome } from "./site-chrome.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const ROOT = resolve(here, "../..");
@@ -124,14 +125,9 @@ export const cardHtml = (goals) => (c) => {
           </li>`;
 };
 
-const NAV = [
-  ["index.html#guide", "Guide"], ["index.html#coding-apps", "Coding apps"], ["index.html#watch", "Watch"],
-  ["game/", "Game"], ["docs/", "Docs"], ["product.html", "Product"], ["board.html", "Board"], ["index.html#limits", "Limits"],
-];
-
-// One page shell for both dashboards, so the header, nav and fonts cannot drift apart.
-export function shell({ title, description, active, skipTo, main }) {
-  const nav = NAV.map(([href, label]) => `<a href="${href}"${href === active ? ' class="on" aria-current="page"' : ""}>${label}</a>`).join("");
+// One page shell for the product, iteration and board pages. The header and footer come from the home page.
+export function shell({ title, description, active, skipTo, main, entry = "src/board.js" }) {
+  const { header, footer } = siteChrome({ active });
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -145,16 +141,14 @@ export function shell({ title, description, active, skipTo, main }) {
 </head>
 <body class="board-page">
   <a class="skip" href="#${skipTo}">Skip to the content</a>
-<header><div class="wrap">
-  <a class="mark" href="index.html"><img class="logo" src="brand/homeport-mark.svg" alt="" width="26" height="26">Homeport</a>
-  <nav aria-label="Page sections">${nav}</nav>
-  <a class="gh" href="${REPO}">GitHub</a><details class="menu"><summary>Menu</summary><div>${nav}<a href="${REPO}">GitHub</a></div></details>
-</div></header>
+${header}
 
   <main class="wrap">
 ${main}
   </main>
-  <script type="module" src="src/board.js"></script>
+
+  ${footer}
+  <script type="module" src="${entry}"></script>
 </body>
 </html>
 `;

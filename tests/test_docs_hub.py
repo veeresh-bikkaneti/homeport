@@ -42,7 +42,8 @@ class DocsHub(unittest.TestCase):
             self.assertIn(f'{page}: resolve(here, "{page}.html")', vite)
             self.assertEqual(HOME.count(f'<a href="{page}.html">{label}</a>'), 2)  # header nav and mobile menu
             self.assertIn(f"/site/{page}.html", gitignore)
-            self.assertIn(f'<a href="../{page}.html">{label}</a>', docs)  # the guide pages link to it too
+        # The guides take the whole header from the home page, so both links come with it (site-chrome.test.mjs).
+        self.assertIn('siteChrome({ base: "../", active: "docs/" })', docs)
 
     def test_board_cards_use_known_lanes_statuses_phases_and_unique_ids(self):
         script = (SITE / "scripts" / "board-data.mjs").read_text(encoding="utf-8")

@@ -4,8 +4,10 @@ import shutil
 import tempfile
 import types
 import unittest
+from unittest import mock
 
-from agl.app import uninstall_extras
+from agl.app import bootstrap, uninstall_extras
+from test_install_anywhere import _FakeState, _fake_ports
 
 
 class ModelsFolder(unittest.TestCase):
@@ -36,6 +38,27 @@ class ModelsFolder(unittest.TestCase):
 
     def test_a_folder_that_existed_before_setup_is_kept(self):
         self.assertTrue(self.run_apply(ours=False))
+
+
+class SetupMarksOnlyItsOwnFolder(unittest.TestCase):
+    """The mark that lets uninstall delete models/ goes down only when setup found it absent or empty."""
+
+    def marked(self, *existing):
+        with tempfile.TemporaryDirectory() as tmp:
+            chosen = os.path.join(tmp, "homeport-data")
+            for name in existing:
+                os.makedirs(os.path.join(chosen, "models", name))
+            with mock.patch.dict(os.environ, {}, clear=True), \
+                 mock.patch.object(bootstrap, "default_data_dir", return_value=chosen):
+                bootstrap.choose_data_dir(project_dir=tmp, ports=_fake_ports(_FakeState(), env={}),
+                                          out=lambda *_: None, input_fn=lambda _p: "")
+            return os.path.isfile(os.path.join(chosen, uninstall_extras.MODELS_MARKER))
+
+    def test_no_folder_yet_is_marked(self):
+        self.assertTrue(self.marked())
+
+    def test_a_folder_with_something_in_it_is_not(self):
+        self.assertFalse(self.marked("manifests"))
 
 
 if __name__ == "__main__":

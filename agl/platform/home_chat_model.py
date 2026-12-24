@@ -2,7 +2,7 @@
 
 Reuses agl.platform.ollama.chat_json and the existing base-URL config; no new config, no tools.
 """
-import http.client
+from http.client import HTTPException
 import ipaddress
 import logging
 import os
@@ -11,7 +11,7 @@ import urllib.request
 from urllib.parse import urlsplit
 
 from agl.core import home_chat as core
-from agl.platform import config, ollama
+from agl.platform import config, http, ollama
 
 log = logging.getLogger(__name__)
 
@@ -75,7 +75,32 @@ def ollama_model_call(request, base_url=None, environ=None):
         raise core.ModelError("Home Chat only talks to a model on this PC; the model address is not local")
     try:
         data = ollama.chat_json(f"{base}/v1/chat/completions", request, timeout=TIMEOUT_S, opener=_NO_PROXY.open)
-    except (OSError, ValueError, http.client.HTTPException):
+    except (OSError, ValueError, HTTPException):
         raise core.ModelError("the model did not answer; check that it is running") from None
     content, thinking = core.extract_reply(data)
-    return core.ModelReply(content, thinking) if thinking else content
+    used = _prompt_tokens(data)
+    if not (thinking or used):
+        return content
+    return core.ModelReply(content, thinking, used, _loaded_context(model) if used else None)
+
+
+def _prompt_tokens(data):
+    usage = data.get("usage") if isinstance(data, dict) else None
+    used = usage.get("prompt_tokens") if isinstance(usage, dict) else None
+    return used if isinstance(used, int) else None
+
+
+def _loaded_context(model):
+    """The context size Ollama loaded `model` with (/api/ps), or None. Never fails the chat.
+
+    Asks Ollama itself, not the pass-through, which would put a row on the Timeline for every message."""
+    base = config.ollama_api_base().rstrip("/")
+    if not is_loopback_base(base):
+        return None
+    wanted = model if ":" in model.rsplit("/", 1)[-1] else model + ":latest"
+    try:
+        rows = http.get_json(f"{base}/api/ps", timeout=3, opener=_NO_PROXY.open)["models"]
+        length = next(row.get("context_length") for row in rows if row.get("name") == wanted)
+    except (OSError, ValueError, HTTPException, LookupError, TypeError, AttributeError, StopIteration):
+        return None
+    return length if isinstance(length, int) else None

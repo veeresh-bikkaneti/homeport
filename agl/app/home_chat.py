@@ -44,9 +44,11 @@ def stream_chat(store, model_call, persona_id, message):
     """Yield reply chunks as they come; history is recorded once the stream finishes (never thinking)."""
     message, result, generation = _run(store, model_call, persona_id, message)
     thinking = _extract_thinking(result)
+    used, context = getattr(result, "prompt_tokens", None), getattr(result, "context", None)
     parts = []
     for chunk in (result if not isinstance(result, str) else [result]):
         text = str(chunk)
         parts.append(text)
-        yield core.ModelReply(text, thinking) if thinking and len(parts) == 1 else text
+        first = len(parts) == 1 and (thinking or used)
+        yield core.ModelReply(text, thinking, used, context) if first else text
     store.append_exchange(persona_id, message, "".join(parts), generation)

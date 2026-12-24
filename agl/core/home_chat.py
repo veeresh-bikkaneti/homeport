@@ -38,9 +38,10 @@ class ModelReply(str):
     """Answer text carrying optional model thinking/reasoning without changing callers expecting a `str`.
     Thinking is display-only and is never saved to history or sent back to the model."""
 
-    def __new__(cls, content, thinking=""):
+    def __new__(cls, content, thinking="", prompt_tokens=None, context=None):
         obj = super().__new__(cls, content or "")
         obj.thinking = thinking if isinstance(thinking, str) else ""
+        obj.prompt_tokens, obj.context = prompt_tokens, context  # for forget_notice
         return obj
 
 
@@ -157,6 +158,19 @@ def clean_history(history):
 def _history_rows(history):
     """The newest HISTORY_WINDOW well formed rows. A hand-edited row is skipped, never sent."""
     return clean_history(history)[-HISTORY_WINDOW:]
+
+
+MAY_FORGET = ("This chat is long, so the model may forget its oldest messages. "
+              "Save anything important as a note on the fridge.")
+
+
+def forget_notice(rows, prompt_tokens=None, context=None):
+    """MAY_FORGET when the model may no longer see the oldest of `rows` saved messages, else "".
+
+    Two limits: only HISTORY_WINDOW rows are sent, and Ollama silently drops the start of a prompt that does not
+    leave room for the reply in the loaded context."""
+    full = bool(prompt_tokens and context and prompt_tokens >= context - MAX_REPLY_TOKENS)
+    return MAY_FORGET if full or rows > HISTORY_WINDOW else ""
 
 
 def build_chat_request(persona, history, message, facts=()):

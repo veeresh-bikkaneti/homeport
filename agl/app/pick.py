@@ -49,6 +49,8 @@ def _free_for_fit(hw, res):
     unknown free RAM falls back to total RAM so we never fit against zero by accident."""
     vram = 0.0 if flags.cpu_only(os.environ) else (res["free_vram_gb"] if res.get("gpu_known") else 0.0)
     ram = res.get("free_ram_gb") or hw.get("ram_gb") or 0.0
+    if vram or res.get("gpu_known") and not flags.cpu_only(os.environ):
+        vram = menu.reclaimable_vram(vram, res.get("held_vram_gb") or 0.0, hw.get("vram_gb") or 0.0)
     return vram, ram
 
 
@@ -92,6 +94,13 @@ def _running_by_tag(base_url, ports):
         if isinstance(name, str) and name.strip() and isinstance(size, (int, float)) and size > 0 and isinstance(vram, (int, float)):
             out[menu._norm(name)] = (size, vram)
     return out
+
+
+def with_held_vram(res, base_url, *, ports):
+    """`res` plus "held_vram_gb": the VRAM Ollama's loaded models hold right now (/api/ps)."""
+    root = (base_url or "").rstrip("/").removesuffix("/v1")
+    held = sum(vram for _size, vram in _running_by_tag(root, ports).values())
+    return dict(res, held_vram_gb=held / 1024 ** 3)
 
 
 def installed_info_with_kv(info, base_url, *, ports):
@@ -348,7 +357,8 @@ def run_check_upgrades(base_url=None, *, ports, out):
             out("couldn't check: registry.ollama.ai did not answer, so there is no upgrade list. Nothing was changed.")
             return 0
         hw = ports.get_hardware_profile()
-        free_vram, free_ram = getattr(ports, "_free_for_fit", _free_for_fit)(hw, ports.get_free_resources())
+        res = with_held_vram(ports.get_free_resources(), ollama_host, ports=ports)
+        free_vram, free_ram = getattr(ports, "_free_for_fit", _free_for_fit)(hw, res)
         installed = ports.get_installed_ollama_models(ollama_host)
         best = _best_installed(installed, ports=ports)
         out(f"Best installed model: {best or 'none'}")
@@ -478,7 +488,11 @@ def _print_vitals(hw, res, free_vram, free_ram, *, out):
     if flags.cpu_only(os.environ):
         gpu_txt = "CPU mode on (--cpu / HOMEPORT_CPU_ONLY=1) | CPU only (num_gpu 0)"
     else:
-        gpu_txt = f"{free_vram:.1f} GB VRAM free" if res.get("gpu_known") else "GPU unknown (fitting on RAM only)"
+        gpu_txt = "GPU unknown (fitting on RAM only)"
+        if res.get("gpu_known"):
+            gpu_txt = f"{res.get('free_vram_gb', free_vram):.1f} GB VRAM free"
+            if res.get("held_vram_gb"):
+                gpu_txt += f" (+{res['held_vram_gb']:.1f} GB held by loaded models, freed when needed)"
     out(f"       Free right now: {gpu_txt} | {free_ram:.1f} GB RAM free | {res['free_disk_gb']:.0f} GB disk free")
 
 
@@ -568,7 +582,7 @@ def select_and_pull_model(base_url, requested_model=None, interactive=False, sca
         out(OFFLINE_NOTE)
     # Inspect hardware profile
     hw = ports.get_hardware_profile()
-    res = ports.get_free_resources()
+    res = with_held_vram(ports.get_free_resources(), base_url, ports=ports)
     ram_gb = hw["ram_gb"]
     vram_gb = hw["vram_gb"]
     free_vram, free_ram = getattr(ports, "_free_for_fit", _free_for_fit)(hw, res)

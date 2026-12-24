@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { esc, slug, parseIteration, gitMerges, mergesBetween, goalChannels } from "./board-charts.mjs";
 import {
   ROOT, SITE_DIR, REPO, STATUSES, LANES, PHASES, ITERATION_STATUS, inline, parseSections, requireSections, fields,
-  keyValue, parseGoals, parseCards, cardHtml, shell, readSources,
+  keyValue, parseGoals, parseCards, assertArchived, cardHtml, shell, readSources,
 } from "./board-data.mjs";
 
 // Kept as exports so the tests and the product page can import everything from one place.
@@ -23,6 +23,7 @@ export function render({ kanban, roadmap, merges = { dates: null, why: "no histo
   requireSections(road, "docs/ROADMAP.md", ["goals"]);
   const goals = parseGoals(road.get("goals"));
   const everyCard = parseCards(sections.get("cards"), goals);
+  assertArchived(everyCard);
 
   const iter = fields(sections.get("iteration"));
   for (const need of ["number", "status", "dates", "goal"]) {

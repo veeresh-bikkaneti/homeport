@@ -59,13 +59,15 @@ out.hostile = {
   badStatus: bad(() => boardRender(args(kanban.replace("- Status: Closed", "- Status: Finished")))),
   noGoalsSection: bad(() => boardRender(args(kanban, roadmap.replace("## Goals", "## Bets")))),
   deliveredNotDone: bad(() => productRender(args(kanban.replace(row(kanban, "D-06"), row(kanban, "D-06").replace("| Done |", "| Testing |"))))),
+  openCardInArchive: bad(() => productRender(args(kanban.replace(row(kanban, "D-09"), row(kanban, "D-09").replace("| Done |", "| Ready |"))))),
   blankMeasure: bad(() => productRender(args(kanban, roadmap.replace("- Measure: OPEN |", "- Measure: |")))),
   badPillar: bad(() => productRender(args(kanban, roadmap.replace("- One command setup: Tested |", "- One command setup: Probably |")))),
   noDecisions: bad(() => productRender(args(kanban, roadmap.replace("## Decisions", "## Notes")))),
 };
 const evilBoard = boardRender(args(kanban.replace("**Tester prompts**", "<img src=x onerror=alert(1)> **Tester prompts**")));
 const evilProduct = productRender(args(kanban.replace("**Run the blackbox end-to-end prompt.**", "<img src=x onerror=alert(1)> **Run it.**")));
-out.escaped = { raw: evilBoard.includes("<img src=x") || evilProduct.includes("<img src=x"), shown: evilBoard.includes("&lt;img src=x") && evilProduct.includes("&lt;img src=x") };
+// The product page no longer prints KANBAN card text (its backlog comes from Issues), so only the board is checked here.
+out.escaped = { raw: evilBoard.includes("<img src=x") || evilProduct.includes("<img src=x"), shown: evilBoard.includes("&lt;img src=x") };
 
 // the real pages
 const board = boardRender(args()), product = productRender(args());
@@ -147,6 +149,7 @@ class DashboardRender(unittest.TestCase):
         self.assertIn("must be one of Planned, Active, Closed", h["badStatus"])
         self.assertIn('missing the "## goals" section', h["noGoalsSection"])
         self.assertIn("G5 is marked Delivered but D-06 is not Done", h["deliveredNotDone"])
+        self.assertIn("holds only Done cards; move D-09 to GitHub Issues", h["openCardInArchive"])
         self.assertIn('non-empty "measure" line', h["blankMeasure"])
         self.assertIn('state "Probably" must be one of', h["badPillar"])
         self.assertIn('missing the "## decisions" section', h["noDecisions"])
@@ -165,12 +168,13 @@ class DashboardRender(unittest.TestCase):
         self.assertTrue(board["heading"])
         self.assertTrue(board["productLink"])
         self.assertTrue(board["merged"])  # 4 = the fixed merge dates that fall inside the iteration window
-        self.assertTrue(board["planning"])  # the next-iteration panel lists Ready backlog cards
+        self.assertFalse(board["planning"])  # the open cards moved to GitHub Issues, so the markdown has none to list
 
     def test_product_dashboard_has_goal_pillars_roadmap_backlog_and_delivery(self):
         product = self.out["product"]
-        backlog = [r for r in card_rows(KANBAN) if r[1] == "-"]
-        self.assertEqual(product["backlogRows"], len(backlog))
+        # The backlog is read from GitHub Issues. This build has no snapshot, so it has no backlog rows; the Done
+        # archive rows (iteration "-") are no longer counted as backlog.
+        self.assertEqual(product["backlogRows"], 0)
         self.assertEqual(product["columns"], 4)  # Delivered, Now, Next, Later
         self.assertEqual(product["goalCount"], len(re.findall(r"^- G\d+:", ROADMAP, flags=re.M)))
         self.assertEqual(product["pillars"], len(re.findall(r"^- [^:]+: (?:Measured|Tested|Asserted|Not measured) \|", ROADMAP, flags=re.M)))

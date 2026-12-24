@@ -30,9 +30,11 @@ class Session:
         self.lists = lists  # the run's installed-name lists: a removed model leaves them too
         self.ports, self.io, self.out = ports, ports.newer_io, out
         self.suggestions = ()
+        self.live = True  # False: the built-in list is what the user sees
 
     def look_up(self):
         if flags.offline(self.ports.os.environ):
+            self.live = False
             self.out(OFFLINE.format(menu.CATALOG_VERIFIED))
             return
         try:
@@ -44,6 +46,7 @@ class Session:
         except Exception:
             failed = {"ollama", "huggingface"}
         if len(failed) == 2 or ("ollama" in failed and not self.suggestions):
+            self.live = False
             self.out(FAILED.format(menu.CATALOG_VERIFIED))
         elif failed:
             self.out(HF_FAILED if "huggingface" in failed else OLLAMA_FAILED)

@@ -136,13 +136,13 @@ def _row_line(i, m, default_tag, width, num_w=1, plain=None):
     return line.rstrip()
 
 
-def _footer(default_tag, count, backend, plain, live=None, remove=False, newer=False):
+def _footer(default_tag, count, backend, plain, live=None, remove=False, newer=False, live_list=False):
     what = "a model id your server lists" if backend == "openai" else "any Ollama tag"
     letters = "" if backend == "openai" else ", m, i, h"
     if remove:
         letters += ", r (remove old models)"
     # the date is the built-in list's, so it is left off when rows were looked up just now
-    checked = "Run" if newer else f"List checked {CATALOG_VERIFIED}; run"
+    checked = "Run" if newer or live_list else f"List checked {CATALOG_VERIFIED}; run"
     lines = [f"  Sizes and fit are estimates. {checked} --probe to test."]
     if live and count:
         arrows = "Up/Down" if plain else "\u2191\u2193"
@@ -179,7 +179,7 @@ def _append_blocks(lines, blocks, order, default_tag, num_w, plain, rows_at):
                          else _row_line(order[id(row)], row, default_tag, _TAG_COL, num_w, plain))
 
 
-def render(menu, default_tag, backend="ollama", hardware=None, live=None, rows_at=None, remove=False):
+def render(menu, default_tag, backend="ollama", hardware=None, live=None, rows_at=None, remove=False, live_list=False):
     """The list as lines. Pass `rows_at` to learn which line holds which number: [(line index, number)]."""
     plain = _plain()
     picks = _pick_rows(menu)
@@ -209,7 +209,7 @@ def render(menu, default_tag, backend="ollama", hardware=None, live=None, rows_a
         lines.append("  MORE")
         lines.append(f"    m  More downloads ({_more_count(menu)})    i  Image and video    h  Search Hugging Face")
     lines.append("")
-    lines.extend(_footer(default_tag, len(picks), backend, plain, live, remove, bool(newer)))
+    lines.extend(_footer(default_tag, len(picks), backend, plain, live, remove, bool(newer), live_list))
     return lines
 
 
@@ -434,23 +434,23 @@ def _letter_answer(menu, raw, input_fn, out, fallback, search_fn, validate_fn, d
     return None
 
 
-def _main_answer(input_fn, menu, default_tag, backend, hardware, out, show, remove=False):
+def _main_answer(input_fn, menu, default_tag, backend, hardware, out, show, remove=False, live_list=False):
     """One answer to the main list: the highlight picker when this terminal can, else the typed prompt."""
     if isinstance(input_fn, menu_cursor.KeyInput):
         rows = []
-        lines = render(menu, default_tag, backend, hardware, input_fn.mode, rows, remove)
+        lines = render(menu, default_tag, backend, hardware, input_fn.mode, rows, remove, live_list)
         picks = _pick_rows(menu)
         current = _norm(default_tag or "")
         start = next((i for i, (_, n) in enumerate(rows) if _norm(picks[n - 1]["tag"]) == current), 0)
         return input_fn.menu(lines, rows, start, out)
     if show:
-        for line in render(menu, default_tag, backend, hardware=hardware, remove=remove):
+        for line in render(menu, default_tag, backend, hardware=hardware, remove=remove, live_list=live_list):
             out(line)
     return input_fn("  > ")
 
 
 def choose(menu, default_tag, input_fn=None, out=print, backend="ollama", search_fn=None, validate_fn=None,
-           default_label=None, result=None, hardware=None, keys=None, older_fn=None):
+           default_label=None, result=None, hardware=None, keys=None, older_fn=None, live_list=False):
     """Return the chosen tag. Bad input re-asks, up to 3 tries. After 3 bad tries the default is used and one line
     says so, naming it with `default_label`. `validate_fn(tag)` vets a typed tag or a numbered pick: None when it is
     fine, else the line to print that says why not (for example "not on the registry"). Without it every tag passes.
@@ -468,7 +468,7 @@ def choose(menu, default_tag, input_fn=None, out=print, backend="ollama", search
     show = True
     while tries < 3:
         try:
-            raw = _main_answer(input_fn, menu, default_tag, backend, hardware, out, show, bool(older_fn)).strip()
+            raw = _main_answer(input_fn, menu, default_tag, backend, hardware, out, show, bool(older_fn), live_list).strip()
         except EOFError:  # input closed (piped, CI): same as Enter. Ctrl+C is NOT caught: the caller must stop.
             how["how"] = "eof"
             return fallback

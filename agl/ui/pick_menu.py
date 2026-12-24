@@ -172,6 +172,7 @@ def ask_which_model(display_names, installed_models, vram_gb, ram_gb, free_vram=
         rows = newer.rows()
         offered = {norm_fn(r["tag"]) for r in rows}
         menu_obj = [m for m in menu_obj if m.get("installed") or norm_fn(m.get("tag") or "-") not in offered] + rows
+        extra["live_list"] = newer.live
         extra["older_fn"] = lambda keep: offer_removal(newer, [configured, *keep], out=out)
 
     fv = vram_gb if free_vram is None else free_vram

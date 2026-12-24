@@ -154,6 +154,8 @@ For coding-agent tasks, plan on a graphics card, or more RAM and a bigger model.
 
 Still stuck? Every run is saved in the `logs` folder, named `run-<date>.log`. Send that file when you ask for help.
 
+**"Actual environment location may have moved due to redirects, links or junctions"** can show while setup makes its virtual environment on a `subst` drive (a folder dressed up as a drive letter). It is Python's own note and it is harmless there. A plain `C:\Users\...` folder did not print it.
+
 ## Questions setup can ask
 
 Read from the code, not yet timed on a clean PC (issue #293). `.\run.bat` can ask these, roughly in this order:

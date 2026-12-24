@@ -58,7 +58,7 @@ git clone https://github.com/veeresh-bikkaneti/homeport.git
 cd homeport
 ```
 
-On your first setup run, Homeport asks once where to keep its data and Ollama models (default: the drive you cloned it onto, e.g. `D:\homeport-data`). It sets `HOMEPORT_HOME` for your user with no admin rights. It sets `OLLAMA_MODELS` too only when Ollama has no models yet, so models you already downloaded never seem to vanish; otherwise it says so and leaves them where they are. Uninstall puts the old values back. Ollama reads `OLLAMA_MODELS` only when it starts. You can also set either variable yourself before you start.
+On your first setup run, Homeport asks once where to keep its data and Ollama models (default: the drive you cloned it onto, e.g. `D:\homeport-data`). It sets `HOMEPORT_HOME` for your user with no admin rights. It sets `OLLAMA_MODELS` too only when Ollama has no models yet, so models you already downloaded never seem to vanish; otherwise it says so and leaves them where they are. Uninstall puts the old values back, and removes that `models` folder if setup found it new or empty and no other model is left in it. Python and Ollama's own `.ollama` folder stay. Ollama reads `OLLAMA_MODELS` only when it starts. You can also set either variable yourself before you start.
 
 Updating later is easy: `git pull` in this folder, then run it again. If the folder was moved or renamed and `git pull` complains, a fresh clone into a new folder is a fine fix too. And when you ever want it gone, `.\run.bat --uninstall` shows you the list, then removes what setup added: Homeport's files, the models it downloaded, the apps it installed (Ollama, npm packages), the settings it changed (put back as they were) and the repo folder. Your `workspace/` projects stay, and so does anything that was on your PC before. If git shows work that is not committed or not pushed, the repo folder stays too. So does a folder that is not a git clone (a zip download): Homeport can't tell what in it is yours, so copy what you need, then delete the folder. Python stays (the uninstall runs on it); it prints the `winget uninstall` line for it.
 
@@ -163,8 +163,8 @@ Read from the code, not yet timed on a clean PC (issue #293). `.\run.bat` can as
 1. **Low-integrity folder fix (only if Windows tagged the folder):** `Fix it now? [y/N]`.
 2. **Missing Python (only if not installed):** offers to install Python 3.12 with `winget` (`[y/N]`).
 3. **Data folder location (first run only):** where to keep Homeport's data (`HOMEPORT_HOME`), and Ollama's models (`OLLAMA_MODELS`) only if Ollama has no models yet. Default is a folder on the drive you cloned onto.
-4. **Missing Ollama (only if not installed):** offers to install it with `winget` (`[y/N]`).
-5. **Model menu:** a numbered list of models (with `--cpu`, shown as `CPU only`). Press Enter to keep the default, or pick a number or tag.
+4. **Missing Ollama (only if not installed):** offers to install it with `winget` (`[y/N]`). A second `run.bat` in the same window finds it, so no new terminal is needed.
+5. **Model menu:** a numbered list of models (with `--cpu`, shown as `CPU only`). Press Enter to keep the default, or pick a number or tag. The download question shows the same size as the menu. The built-in list's date appears only when that list is the fallback (offline, or the lookup failed).
 6. **Download confirmation (only if the picked model isn't installed):** shows the size and free disk, and asks `[y/N]` before `ollama pull`.
 7. **Context window copy (if the model defaults to 4K):** `Make a 16K copy now? It reuses your weights. No download. [y/N]`.
 8. **Coding app choice (first run only):** `shell`, `pi`, `opencode`, `codex` or `claude`, saved as `HOMEPORT_CODING_APP` in `.env`.

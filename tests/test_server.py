@@ -26,6 +26,7 @@ class FakePorts:
         self.sys.exit.side_effect = SystemExit(1)
         self.os = mock.Mock()
         self.os.environ = {}
+        self.os.path.isfile.return_value = False  # no ollama.exe on this pretend PC
         self.process = mock.Mock()
         self.time = mock.Mock()
         self.LOOPBACK_OLLAMA_HOST = "127.0.0.1:11434"

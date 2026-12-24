@@ -6,7 +6,7 @@ statuses and delivery phases) and uses the same cards for the backlog on the Pro
 it lives on the live Board page, which reads GitHub Issues (stories labelled `story`, their sub-issues as tasks). The product level, meaning the Product Goal, the roadmap and the decisions, is in
 `docs/ROADMAP.md`. GitHub Projects is not set up yet: the `gh` login works for pull requests but lacks the project
 scope (`gh auth refresh -s project` adds it).
-Last updated Dec 23, 2026, after PR 305 merged (1.4.1). Open work for 1.4.1 and after is on the live Board page.
+Last updated Dec 23, 2026, in PR 311 (new setup film, live token check). Open work for 1.4.1 and after is on the live Board page.
 
 How to read it: a card lives in one lane, has one status, and sits in one phase of the delivery cycle (Plan, Design,
 Build, Test, Release, Operate). Iter is the iteration the card belongs to, or `-` while it is only in the product

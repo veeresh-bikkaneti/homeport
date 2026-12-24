@@ -1,41 +1,41 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:05.760
-This is a live run of Homeport. The prompt starts with PS, so this window is PowerShell.
+00:00:00.000 --> 00:00:08.000
+This is a real screen recording of Homeport on a Windows PC, with long waits cut. In PowerShell, git clone fetches the repository.
 
 2
-00:00:06.110 --> 00:00:10.526
-That clone is the real repository. Git is receiving the files.
+00:00:08.000 --> 00:00:14.500
+Move into the folder and run .\run.bat. One command starts the whole setup.
 
 3
-00:00:10.976 --> 00:00:16.629
-In PowerShell the command is .\run.bat. One command starts the whole setup.
+00:00:14.500 --> 00:00:20.000
+The first run makes a private Python folder and installs the packages. A box covers a local folder path.
 
 4
-00:00:17.079 --> 00:00:21.346
-The first run makes a private Python folder and installs the packages.
+00:00:20.000 --> 00:00:23.500
+Ollama is already answering on this PC. The model menu says which installed models fit the graphics card.
 
 5
-00:00:21.696 --> 00:00:27.349
-Ollama is already answering on this PC. Homeport checks that before it asks you to pick a model.
+00:00:23.500 --> 00:00:30.000
+Number 5 is a 16K copy of qwen2.5:14b that was already on this PC, so nothing is downloaded. Then pick Homeport's own shell.
 
 6
-00:00:27.799 --> 00:00:36.183
-The menu says Enter keeps the model already on this machine. Press Enter. It finds that model locally, and it does not start a download.
+00:00:30.000 --> 00:00:38.000
+The model already has a 16,384 token window, so no copy is needed. Setup ends at level clear.
 
 7
-00:00:36.633 --> 00:00:46.916
-The context step says this model runs with Ollama's default 4,096 tokens, and it offers a 16K copy that reuses the same weights.
+00:00:38.000 --> 00:00:49.000
+A quick demo asks the model to write workspace/index.html. Part of the wait is cut.
 
 8
-00:00:47.366 --> 00:00:54.982
-Say yes to the copy. Setup ends at level clear. The model stays on this PC, and the workspace is a local folder.
+00:00:49.000 --> 00:01:01.000
+At the You > prompt, ask for one small file. The agent writes todo.txt with the word milk.
 
 9
-00:00:55.432 --> 00:01:01.704
-The quick demo writes workspace/index.html. The screen says that file was created.
+00:01:01.000 --> 00:01:07.500
+The Homeport page is already running. It shows that the model is loaded and ready.
 
 10
-00:01:02.154 --> 00:01:09.514
-At the You > prompt, ask for one small file. The agent writes todo.txt, and it says the word inside is milk.
+00:01:07.500 --> 00:01:14.500
+Further down are the request path, the graphics card and the memory budget.

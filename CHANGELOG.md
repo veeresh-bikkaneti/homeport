@@ -4,6 +4,10 @@ All the notable changes to Homeport live here, newest first. The format follows 
 
 ## [Unreleased]
 
+- The 8 GB figures in the Windows guide now say what failed: the demo did not write its web page, and `--probe` failed because its test file did not hold the expected text.
+- The setup film on the site is new. It shows today's menu and setup, ends on the Homeport page, and has captions and no sound.
+- A pull request now has to name the issue it closes, or say why it closes none.
+
 ## [1.4.1] - 2026-12-23
 
 Fixes and live checks after 1.4.0 (PRs 301 to 305). Still open: a screen-recorded setup film (#287) and a timed run from a clean Windows PC (#293). Test VMs ran setup at 8 GB and 4 GB, but Python and Ollama were installed before the clock started, so those runs are not a beginner's first run. opencode now starts on Windows (#191) and created a file in a live run; editing an existing file with it is still unmeasured.

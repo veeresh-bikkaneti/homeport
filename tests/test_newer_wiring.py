@@ -238,5 +238,11 @@ class Menu(unittest.TestCase):
         self.assertIn("older_fn", got)
 
 
+class FooterDateTests(unittest.TestCase):
+    def test_the_built_in_list_date_is_left_off_under_live_rows(self):
+        self.assertIn("List checked", model_menu._footer("m", 2, "ollama", True)[0])
+        self.assertNotIn("List checked", model_menu._footer("m", 2, "ollama", True, newer=True)[0])
+
+
 if __name__ == "__main__":
     unittest.main()

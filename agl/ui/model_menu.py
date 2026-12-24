@@ -136,12 +136,14 @@ def _row_line(i, m, default_tag, width, num_w=1, plain=None):
     return line.rstrip()
 
 
-def _footer(default_tag, count, backend, plain, live=None, remove=False):
+def _footer(default_tag, count, backend, plain, live=None, remove=False, newer=False):
     what = "a model id your server lists" if backend == "openai" else "any Ollama tag"
     letters = "" if backend == "openai" else ", m, i, h"
     if remove:
         letters += ", r (remove old models)"
-    lines = [f"  Sizes and fit are estimates. List checked {CATALOG_VERIFIED}; run --probe to test."]
+    # the date is the built-in list's, so it is left off when rows were looked up just now
+    checked = "Run" if newer else f"List checked {CATALOG_VERIFIED}; run"
+    lines = [f"  Sizes and fit are estimates. {checked} --probe to test."]
     if live and count:
         arrows = "Up/Down" if plain else "\u2191\u2193"
         click = ", click or tap a row twice" if live == "mouse" else ""
@@ -207,7 +209,7 @@ def render(menu, default_tag, backend="ollama", hardware=None, live=None, rows_a
         lines.append("  MORE")
         lines.append(f"    m  More downloads ({_more_count(menu)})    i  Image and video    h  Search Hugging Face")
     lines.append("")
-    lines.extend(_footer(default_tag, len(picks), backend, plain, live, remove))
+    lines.extend(_footer(default_tag, len(picks), backend, plain, live, remove, bool(newer)))
     return lines
 
 

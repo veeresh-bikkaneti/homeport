@@ -42,6 +42,8 @@ It prints the addresses it got. If all pass-through ports are busy, the page sti
 
 The pass-through sits between your agent and Ollama. Requests sent to it show up on the page. Requests sent straight to Ollama on 11434 don't.
 
+Home Chat and the built-in shell go through the pass-through on their own when Homeport is running, so their questions show on the Timeline too.
+
 ## What `--once` prints
 
 This is real output from the PC that built this page, with no model loaded:

@@ -13,6 +13,8 @@ import sys
 
 IS_WIN = sys.platform == "win32"
 GB = 1024 ** 3
+# A console child of its own: powershell.exe switches a UTF-8 console to the raster font.
+_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 def get_system_ram_gb():
@@ -21,7 +23,7 @@ def get_system_ram_gb():
         if IS_WIN:
             output = subprocess.check_output(
                 ["powershell", "-NoProfile", "-Command", "(Get-CimInstance Win32_PhysicalMemory | Measure-Object -Property Capacity -Sum).Sum / 1GB"],
-                text=True, stderr=subprocess.DEVNULL
+                text=True, stderr=subprocess.DEVNULL, creationflags=_NO_WINDOW
             ).strip()
             return float(output)
         elif sys.platform == "darwin":
@@ -82,7 +84,7 @@ def get_free_ram_gb():
         if IS_WIN:
             out = subprocess.check_output(
                 ["powershell", "-NoProfile", "-Command", "(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory"],
-                text=True, stderr=subprocess.DEVNULL, timeout=15
+                text=True, stderr=subprocess.DEVNULL, timeout=15, creationflags=_NO_WINDOW
             ).strip()
             return float(out) / (1024 ** 2)  # the value is in KB
         if sys.platform == "darwin":

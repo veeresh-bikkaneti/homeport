@@ -188,6 +188,8 @@ def _install_ollama(ports, out):
 def check_ollama_service(base_url, *, ports, out):
     """Check if Ollama is running; if not, attempt to start it."""
     ports.stage(2, 5, "SERVER", "make sure Ollama is answering")
+    if ports.IS_WIN and not ports.shutil.which("ollama"):  # this window may predate the install; the pull needs it
+        _ollama_after_install(ports)
 
     # 1. Test if already responsive
     if ports.ollama.check_service(base_url=base_url, timeout=3):  # the HTTP ask lives in agl.platform.ollama

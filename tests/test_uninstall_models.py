@@ -67,6 +67,33 @@ class TheMarkAndTheBlobs(unittest.TestCase):
         self.assertEqual(self.run_apply(os.path.join("blobs", "sha256-abc")), (True, False))
 
 
+class NewerOllamaLayout(unittest.TestCase):
+    """Ollama 0.40 also makes manifests-v2/ and metadata/, and leaves them behind empty (VM run, #293)."""
+
+    def kept(self, file=None):
+        with tempfile.TemporaryDirectory() as data:
+            models = os.path.join(data, "models")
+            for sub in ("blobs", "manifests", "manifests-v2", "metadata"):
+                os.makedirs(os.path.join(models, sub))
+            library = os.path.join(models, "manifests-v2", "ollama.com", "library")
+            os.makedirs(library)  # empty subfolders are still empty
+            if file:
+                open(os.path.join(models, *file), "w").close()
+            open(os.path.join(data, uninstall_extras.MODELS_MARKER), "w").close()
+            system = types.SimpleNamespace(remove_path=lambda p: shutil.rmtree(p) or True)
+            self.assertEqual(uninstall_extras._remove_models_folder(models, system, lambda *a: None), [])
+            return os.path.isdir(models)
+
+    def test_an_emptied_folder_goes(self):
+        self.assertFalse(self.kept())
+
+    def test_a_file_in_manifests_v2_keeps_it(self):
+        self.assertTrue(self.kept(("manifests-v2", "ollama.com", "library", "mine")))
+
+    def test_a_file_in_metadata_keeps_it(self):
+        self.assertTrue(self.kept(("metadata", "sha256-abc.json")))
+
+
 class DataFolderGoesFirst(unittest.TestCase):
     """When uninstall owns the data folder it removes it, mark and all, before it looks at models/."""
 

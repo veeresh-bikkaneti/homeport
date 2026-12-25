@@ -164,10 +164,11 @@ def _remove_models_folder(folder, system, out):
         _drop_mark(mark)
         return []
     try:
-        manifests = os.walk(os.path.join(folder, "manifests"), onerror=_unreadable)
+        records = ("manifests", "manifests-v2", "metadata")  # Ollama 0.40 added the last two
         blobs = os.path.join(folder, "blobs")
-        keep = (_linked(folder) or not set(os.listdir(folder)) <= {"blobs", "manifests"}
-                or os.path.isdir(os.path.join(folder, "manifests")) and any(files for _, _, files in manifests)
+        keep = (_linked(folder) or not set(os.listdir(folder)) <= {"blobs", *records}
+                or any(files for name in records if os.path.isdir(os.path.join(folder, name))
+                       for _, _, files in os.walk(os.path.join(folder, name), onerror=_unreadable))
                 or os.path.isdir(blobs) and bool(os.listdir(blobs)))
     except OSError:
         keep = True

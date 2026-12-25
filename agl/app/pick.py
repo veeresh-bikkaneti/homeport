@@ -10,6 +10,7 @@ import re
 from agl.core import flags, window_fit
 from agl.core import ledger as core_ledger
 from agl.core import menu
+from agl.app import newer
 
 OFFLINE_NOTE = "Offline: model sizes, upgrades and search are skipped. Nothing leaves this PC."
 _SAFE_TAG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/:@+-]*$")
@@ -390,6 +391,9 @@ def _plan_download(tag, hw, res, *, ports, out):
     if not parsed:
         size_fn = getattr(ports, "_catalog_size", None)
         catalog_sz = size_fn(tag) if size_fn else _catalog_size(tag, ports=ports)
+        window = getattr(ports.download_size, "new_lookup_window", None)
+        if window:
+            window()  # time spent reading the menu must not turn this size into a guess
         info = ports.download_size.resolve(tag, catalog_sz)
         if info:
             plan.update(size_gb=info["gb"], size_source=info["source"])
@@ -427,7 +431,7 @@ def _plan_download(tag, hw, res, *, ports, out):
     return plan
 
 
-def _pull_with_gate_status(tag, interactive, hw, res, *, ports, out):
+def _pull_with_gate_status(tag, interactive, hw, res, *, ports, out, shown_gb=None):
     """The only way a model gets downloaded. Returns (pulled_tag_or_None, status)."""
     if flags.offline(os.environ):
         text = str(tag or "")
@@ -446,6 +450,8 @@ def _pull_with_gate_status(tag, interactive, hw, res, *, ports, out):
         plan = _plan_download(tag, hw, res, ports=ports, out=out)
     if plan is None:
         return None, "no_plan"
+    if shown_gb and plan.get("size_source") in (None, "estimate"):
+        plan.update(size_gb=shown_gb, size_source="list")  # the number the menu showed, not a guess
     decision = ports.pull_gate.ask_pull(plan, interactive)
     if decision == "non_interactive":
         out(f"\n🛑 '{plan['tag']}' is not installed, and this run cannot ask you. Nothing was downloaded.")
@@ -564,7 +570,7 @@ def _tier_pick(display_names, vram_gb, ram_gb, *, ports, out):
 
 
 def select_and_pull_model(base_url, requested_model=None, interactive=False, scan_library=False,
-                          *, ports, out, ask, stage):
+                          *, ports, out, ask, stage, person=False):
     """
     Engineering Best Practice:
     1. NEVER download if compatible models are already present on the machine!
@@ -603,6 +609,8 @@ def select_and_pull_model(base_url, requested_model=None, interactive=False, sca
     # 1a. A better model that fits this PC (interactive only). It is a "recommended upgrade" row in the menu below,
     #     not a separate question, so there is one list and one prompt.
     upgrade = getattr(ports, "offer_upgrade", offer_upgrade)(installed_models, hw, free_vram, free_ram, ports=ports) if interactive and not requested_model else None
+    session = newer.open_session(base_url, vram_gb, ram_gb, [display_names, installed_models], ports=ports, out=out,
+                                 wanted=person and interactive and not requested_model)  # not --model, --yes, piped
     cli_requested_model = requested_model  # 1. Did the user explicitly pass a model via CLI command-line?
     while True:
         # 1b. On a real terminal, offer a short menu (installed + newer candidates) instead of silently auto-picking.
@@ -610,7 +618,8 @@ def select_and_pull_model(base_url, requested_model=None, interactive=False, sca
         from_menu = False
         if interactive and not cli_requested_model:
             cli_requested_model = ask(display_names, installed_models, vram_gb, ram_gb, free_vram, free_ram,
-                                      pool=pool, scan_library=scan_library, upgrade=upgrade)
+                                      pool=pool, scan_library=scan_library, upgrade=upgrade,
+                                      **({"newer": session} if session else {}))
             from_menu = True  # the menu already vetted a typed tag
 
         if cli_requested_model:
@@ -625,10 +634,13 @@ def select_and_pull_model(base_url, requested_model=None, interactive=False, sca
             target_to_pull = _tier_pick(display_names, vram_gb, ram_gb, ports=ports, out=out)
         # 4. Not installed: the gate asks first (and --yes, piped input and CI never download)
         out(f"\n📥 Model '{target_to_pull}' is not installed on this machine.")
-        pulled, status = _pull_with_gate_status(target_to_pull, interactive, hw, res, ports=ports, out=out)
+        shown = next((s.model.size_gb for s in getattr(session, "suggestions", ()) if s.model.name == target_to_pull), None)
+        pulled, status = _pull_with_gate_status(target_to_pull, interactive, hw, res, ports=ports, out=out,
+                                                shown_gb=shown)
         if interactive and status == "no":
             cli_requested_model = None
             continue
+        newer.after_pull(session, pulled)
         return pulled
 
 
@@ -651,6 +663,7 @@ def pick_model(args, base_api, ollama_host, backend, interactive, *, ports, out)
                     *a, ports=ports, out=out, installed_info=installed_info_with_kv(
                         ports.get_installed_info(ollama_host), ollama_host, ports=ports), **k),
                 stage=ports.stage,
+                person=all(getattr(args, flag, None) is None for flag in ("answers", "script")),
             )
     except KeyboardInterrupt:
         out("\nStopped with Ctrl+C. Nothing was saved. Run python run.py to start again.")

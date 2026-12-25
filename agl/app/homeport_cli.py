@@ -53,7 +53,10 @@ def deck_command(line, pending, actions):
 
 
 def _frame(ports, host, args, render, plain, message):
-    view = homeport_view.build(homeport_facts.extras(ports, host, serve_app.snapshot(ports), args.project, None))
+    snap, port = serve_app.snapshot(ports), homeport_facts.pass_port(host, None, host.state())
+    if port:
+        snap = dict(snap, pass_port=port)  # the deck has none of its own
+    view = homeport_view.build(homeport_facts.extras(ports, host, snap, args.project, port))
     return view, "\n".join(render(view, drawer=args.drawer, plain=plain, message=message))
 
 

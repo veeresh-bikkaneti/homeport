@@ -39,6 +39,12 @@ async function call(method, path, data, signal) {
 
 function note(text) { if (refs) refs.note.textContent = text; }
 
+// The server's "may forget" line, shown under the chat until the persona changes.
+function showWindow(text) {
+  refs.forgets.textContent = typeof text === "string" ? text : "";
+  refs.forgets.hidden = !refs.forgets.textContent;
+}
+
 function personaName() {
   const person = people.find((p) => p.id === current);
   return person ? person.name : "";
@@ -109,6 +115,7 @@ function select(id) {
   refs.confirm.hidden = true;
   refs.log.textContent = "";
   refs.notes.textContent = "";
+  showWindow("");
   note("");
   renderCards();
   loadDetail();
@@ -160,6 +167,7 @@ async function loadDetail() {
     refs.log.textContent = "";
     for (const row of data.history || []) addLine(row.role === "user" ? "You" : "Model", String(row.content));
     renderFacts(data.facts || []);
+    showWindow(data.notice);
   } catch (err) { if (mine === current) note(err && err.message ? err.message : "Could not load that persona."); }
 }
 
@@ -258,6 +266,7 @@ async function send() {
     // The reader may have switched persona, or reset this one, while it thought: select() disowned the reply then.
     if (who === current && controller === mine) addLine("Model", data.reply || "");
     if (who === current && controller === mine) addThought(data.thinking || "");
+    if (who === current && controller === mine) showWindow(data.notice);
   } catch (err) {
     if (err && err.name === "AbortError") note("Stopped. This exchange may still be saved; use Hard reset to clear it.");
     else if (controller === mine) note(err && err.message ? err.message : "No answer came back. Check the model is running.");
@@ -322,6 +331,9 @@ export function mount(root) {
   log.setAttribute("aria-live", "polite");
   const thinking = el("p", "chat-thinking");
   thinking.hidden = true;
+  const forgets = el("p", "muted chat-forgets");
+  forgets.setAttribute("role", "status");
+  forgets.hidden = true;
 
   const resetBtn = el("button", "act chat-danger-ghost", "Hard reset"); resetBtn.setAttribute("type", "button");
   const confirmText = el("span", "chat-confirm-text");
@@ -352,7 +364,7 @@ export function mount(root) {
   compose.append(sendRow, moreRow);
   const main = el("section", "chat-main");
   main.setAttribute("aria-label", "Conversation");
-  main.append(log, thinking, confirmBox, compose);
+  main.append(log, thinking, forgets, confirmBox, compose);
 
   const count = el("span", "muted");
   const fridgeHead = el("div", "chat-fridge-head");
@@ -377,7 +389,7 @@ export function mount(root) {
   const grid = el("div", "chat-grid");
   grid.append(main, fridge);
   root.append(title, cards, createBox, grid);
-  refs = { cards, create: createBox, name, sys, model, log, thinking, confirm: confirmBox, confirmText, yes: yesBtn, keep: keepBtn, reset: resetBtn,
+  refs = { cards, create: createBox, name, sys, model, log, thinking, forgets, confirm: confirmBox, confirmText, yes: yesBtn, keep: keepBtn, reset: resetBtn,
     msg, send: sendBtn, stop: stopBtn, fact, remember: rememberBtn, createBtn, notes, count, fill, budget, note: noteP };
   refresh();
 }

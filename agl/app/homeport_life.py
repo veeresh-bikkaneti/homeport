@@ -10,6 +10,7 @@ WAIT_TRIES = 25  # how often run.py looks for the new Homeport's state file ...
 WAIT_STEP = 0.4  # ... and how long it sleeps between looks: ten seconds in all
 STOP_WAIT_S = 30  # answers in flight get this long to finish before the pass-through closes
 ADDRESS_LINE = "Homeport is running at {url}. Type stop there, or run python homeport.py stop, to end it."
+DECK_LINE = "Want it in a terminal too? Run python run.py --monitor in a second window."
 LATE_LINE = "Homeport didn't come up in time. Run python homeport.py to see why."
 NO_SHOW_LINE = "Homeport didn't come up in time{why}. Its start log is {log}"
 LOCKED_LINE = "Homeport's old state file is locked; starting a new one over it."
@@ -75,8 +76,34 @@ def after_step_2(args, backend, *, ports, out):
     if life is None or backend == "openai" or getattr(args, "monitor", False) or getattr(args, "no_monitor", False):
         return None
     find = getattr(ports, "homeport_project", None)
-    return ensure(life, owned_pid=getattr(ports, "owned_ollama_pid", None), open_browser=ports.open_browser,
-                  project=find(getattr(args, "workspace", None)) if find else None, sleep=ports.time.sleep, out=out)
+    url = ensure(life, owned_pid=getattr(ports, "owned_ollama_pid", None), open_browser=ports.open_browser,
+                 project=find(getattr(args, "workspace", None)) if find else None, sleep=ports.time.sleep, out=out)
+    if url:
+        out(DECK_LINE)
+    return url
+
+
+def _server_root(url):
+    return url.rstrip("/").removesuffix("/v1").replace("//localhost:", "//127.0.0.1:")
+
+
+def chat_endpoint(base_url, *, ports):
+    """Where the built-in shell sends its chat calls: a running Homeport's pass-through, so they reach the
+    Timeline, when `base_url` is the Ollama that Homeport forwards to; otherwise `base_url` unchanged."""
+    life, config = getattr(ports, "homeport", None), getattr(ports, "config", None)
+    if life is None or config is None or _server_root(base_url) != _server_root(config.ollama_api_base()):
+        return base_url
+    state = life.read_state()
+    if not state or not state.get("pass_port") or not life.pid_alive(state.get("pid")):
+        return base_url
+    return f"http://127.0.0.1:{state['pass_port']}/v1"
+
+
+def lost_pass_through(base_url, endpoint, *, ports):
+    """What to tell a shell whose chat calls go to a pass-through that is no longer there, else ""."""
+    if endpoint == base_url or chat_endpoint(base_url, ports=ports) == endpoint:
+        return ""
+    return "Homeport has stopped, and this chat was going through it: type exit, then run Homeport's shell again.\n"
 
 
 def stop(steps, facts, trace=None):

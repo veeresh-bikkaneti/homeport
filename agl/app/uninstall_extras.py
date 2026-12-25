@@ -90,6 +90,7 @@ def _from_record(record, home, project_dir, data_dir=None):
         "folders": folders,
         "apps": _unique(e["target"] for e in newest if e["kind"] == "app"),
         "envs": _envs(record),
+        "models_dir": _marked(os.path.join(str(data_dir), "models")) if data_dir else None,
         "owns_data_dir": owns_data_dir,
     }
 
@@ -109,6 +110,8 @@ def plan(record, *, home, project_dir, tags=(), data_dir=None):
 def preview_lines(p):
     lines = []
     lines += [f"  Ollama model Homeport made or downloaded: {t}" for t in p["models"]]
+    if p.get("models_dir"):
+        lines.append(f"  Models folder, only if no other model is left in it: {p['models_dir']}")
     lines += [f"  npm package Homeport installed: {n}" for n in p["npm"]]
     lines += [f"  Settings Homeport changed, put back as they were: {t}" for t, _b in p["restore"]]
     lines += [f"  Settings file Homeport created: {t}" for t in p["remove"]]
@@ -130,6 +133,55 @@ def manual_lines(p):
     return lines + [f"  A context copy Homeport may have made: ollama rm {t}" for t in p.get("listed_models", [])]
 
 
+MODELS_MARKER = ".homeport-setup"  # in the data folder: setup found models/ new or empty
+
+
+def _marked(folder):
+    return folder if os.path.isfile(os.path.join(os.path.dirname(folder), MODELS_MARKER)) else None
+
+
+def _unreadable(error):
+    raise error
+
+
+def _drop_mark(mark):
+    try:
+        os.remove(mark)
+    except FileNotFoundError:
+        pass  # the data folder, mark and all, went with the folders above
+
+
+def _linked(folder):
+    return os.path.islink(folder) or getattr(os.path, "isjunction", lambda _f: False)(folder)
+
+
+def _remove_models_folder(folder, system, out):
+    """Remove the models folder setup created, once no model is left in it. Returns what could not be removed."""
+    if not folder:
+        return []
+    mark = os.path.join(os.path.dirname(folder), MODELS_MARKER)
+    if not os.path.isdir(folder):
+        _drop_mark(mark)
+        return []
+    try:
+        records = ("manifests", "manifests-v2", "metadata")  # Ollama 0.40 added the last two
+        blobs = os.path.join(folder, "blobs")
+        keep = (_linked(folder) or not set(os.listdir(folder)) <= {"blobs", *records}
+                or any(files for name in records if os.path.isdir(os.path.join(folder, name))
+                       for _, _, files in os.walk(os.path.join(folder, name), onerror=_unreadable))
+                or os.path.isdir(blobs) and bool(os.listdir(blobs)))
+    except OSError:
+        keep = True
+    if keep:
+        _drop_mark(mark)  # the folder is the user's now: no mark left behind
+        out(f"Kept {folder}: it still holds model files or something Homeport did not add.")
+        return []
+    if not system.remove_path(folder):
+        return [folder]
+    _drop_mark(mark)
+    return []
+
+
 def apply(p, system, out):
     """Run the plan. Returns a description for each thing that could not be removed."""
     present = set(system.ollama_tags()) if p["models"] else set()
@@ -144,6 +196,7 @@ def apply(p, system, out):
                    if not restore_env(name, old_val if has_old else None)]
     if OLLAMA_APP in p["apps"] and not system.winget_uninstall(OLLAMA_WINGET_ID):
         failed.append("Ollama (winget uninstall -e --id Ollama.Ollama --source winget)")
+    failed += _remove_models_folder(p.get("models_dir"), system, out)
     if failed:
         out("These could not be removed; remove them by hand:")
         for item in failed:

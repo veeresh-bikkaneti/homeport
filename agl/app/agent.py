@@ -6,12 +6,13 @@ Collaborators are injected through `ports`.
 """
 import asyncio
 import contextlib
+import functools
 import json
 import logging
 import os
 import re
 
-from agl.app import agent_code, agent_policy, agent_state, app_choice, big_prompt, step_shell
+from agl.app import agent_code, agent_policy, agent_state, app_choice, big_prompt, homeport_life, step_shell
 from agl.app.verifier import bind_verify_claims
 from agl.core import checkpoint, flags, paths, prompt_fit, shell_detect, tool_prompts
 from agl.core.agent_config import receives_window
@@ -159,7 +160,7 @@ async def _run_demo(agent, workspace_dir, *, ports, out, model):
 
 
 async def _run_shell(model, agent_config, leave, *, ports, out, input_fn=None, workspace=None, window=None,
-                     fixed=None):
+                     fixed=None, lost=str):
     """Interactive Agent Shell. `/steps <task>` runs step mode (agl/app/step_shell.py)."""
     sdk = _get_sdk(ports)
     Agent = getattr(sdk, "Agent")
@@ -208,7 +209,7 @@ async def _run_shell(model, agent_config, leave, *, ports, out, input_fn=None, w
                 leave["left"] = True
                 break
             except Exception as exc:
-                out(f"\n❌ Error during response: {exc}\n")
+                out(f"\n❌ Error during response: {exc}\n{lost()}")
                 failures += 1
                 getattr(_input, "failed", lambda: None)()  # --script counts failed turns for its exit code
                 if failures >= ports.MAX_SHELL_FAILURES:
@@ -473,9 +474,11 @@ async def _run_agent_session(model, base_url, leave, *, ports, out, input_fn=Non
     # Disable tools only if using Gemma under Ollama (which does not support Ollama tool schema)
     capabilities = CapabilitiesConfig(enabled_tools=[]) if "gemma" in model.lower() else None
 
+    endpoint = homeport_life.chat_endpoint(base_url, ports=ports)
+
     def make_config(with_tools):
         return LocalOpenAIAgentConfig(**_shell_config(
-            model, base_url, workspace_dir, policy, capabilities, ports, custom_tools=with_tools))
+            model, endpoint, workspace_dir, policy, capabilities, ports, custom_tools=with_tools))
 
     tools = _custom_tools(capabilities, ports)
     fixed = prompt_fit.fixed_tokens(MAIN_SYSTEM_PROMPT, tools)
@@ -497,7 +500,8 @@ async def _run_agent_session(model, base_url, leave, *, ports, out, input_fn=Non
     except Exception as exc:
         logging.getLogger("agl.session").exception("Demo did not finish")
         out(f"\n⚠️ Demo notice: {_short_cause(exc)}\n")
-    await _run_shell(model, agent_config, leave, ports=ports, out=out, input_fn=input_fn,
+    lost = functools.partial(homeport_life.lost_pass_through, base_url, endpoint, ports=ports)
+    await _run_shell(model, agent_config, leave, lost=lost, ports=ports, out=out, input_fn=input_fn,
                      workspace=workspace_dir, window=checked, fixed=fixed)
 
 

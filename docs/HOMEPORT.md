@@ -42,6 +42,8 @@ It prints the addresses it got. If all pass-through ports are busy, the page sti
 
 The pass-through sits between your agent and Ollama. Requests sent to it show up on the page. Requests sent straight to Ollama on 11434 don't.
 
+Home Chat and the built-in shell go through the pass-through on their own when Homeport is running, so their questions show on the Timeline too.
+
 ## What `--once` prints
 
 This is real output from the PC that built this page, with no model loaded:
@@ -80,7 +82,7 @@ Agents: pi: does not use the pass-through
 homeport> type a command and press Enter (help lists them)
 ```
 
-The deck has no pass-through of its own, so that station says it isn't running. To complete a command there, type part of it, press Tab, then Enter.
+The deck has no pass-through of its own. It shows the one a running Homeport uses, and says it isn't running when none is. To complete a command there, type part of it, press Tab, then Enter.
 
 ## What each panel means
 
@@ -152,6 +154,7 @@ Home Chat is a family chat page with personas. It is on however Homeport starts:
 - Each persona has its own name, instructions, preferred model, chat history and remembered facts, stored as files under `~/.homeport/personas/` (an install from before the rename keeps using `~/.antigravity-local/personas/`), one folder per persona. One persona's chat never reaches another persona's model request. Anyone who can open the page can still read every persona on it, so treat the page as one household. `python run.py --uninstall` clears `personas/`, `cache/` and the setup record from the default folder, and keeps them when `HOMEPORT_HOME` points somewhere else.
 - A persona's **Hard reset** button deletes only that persona's history and facts, after a question right on the page (no browser popup) that names the persona and says it cannot be undone. Nothing is deleted until you press the red Yes. The persona itself stays.
 - The page is laid out like a family kitchen: a card for each persona (its name, its model and what it was told to be), the chat on the left, and that persona's **fridge** of sticky notes on the right. Pick a persona and its saved chat comes straight back, so switching never loses your place. On a phone the fridge drops below the chat. Send is off while a reply is on its way, and Stop is only on when there is something to stop.
+- A long chat has two limits. Only the newest 40 saved messages go to the model, and the model's own window can fill up even sooner, at which point Ollama drops the oldest messages without a word. The page keeps the newest 200 messages and shows them, so it is easy to think the model can see them all too. When that may be happening, a line under the chat says so. The cure is the fridge: a note there goes out with every message, however long the chat gets.
 - Chat personas cannot edit files or run tools.
 - When a thinking model returns reasoning (`thinking`, `reasoning`, or `reasoning_content`), Home Chat shows it folded under the answer (closed by default). Thinking is display-only and is never saved to chat history or sent back to the model.
 - Stop only stops the wait in your browser. The PC may still save that exchange, so if it should not stay, use Hard reset for that persona. If you press Hard reset while the model is still thinking, the late reply is dropped instead of bringing the chat back.

@@ -42,6 +42,7 @@
 .chat-thinking { margin: 0; padding: 0 16px 8px; display: flex; align-items: center; gap: 10px; color: var(--live);
   font-family: var(--mono); font-size: .75rem; letter-spacing: .08em; }
 .chat-thinking::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--live); }
+.chat-forgets { margin: 0; padding: 0 16px 8px; }
 .chat-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px; border-top: 2px solid var(--red); background: var(--chip); }
 .chat-confirm-text { flex: 1 1 260px; }
 .chat-confirm-text strong { color: var(--red); }

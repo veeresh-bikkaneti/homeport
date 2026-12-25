@@ -1,4 +1,5 @@
 """Tests for agl/app/server.py (Phase 5b)."""
+import itertools
 import os
 import unittest
 from unittest import mock
@@ -26,8 +27,10 @@ class FakePorts:
         self.sys.exit.side_effect = SystemExit(1)
         self.os = mock.Mock()
         self.os.environ = {}
+        self.os.path.isfile.return_value = False  # no ollama.exe on this pretend PC
         self.process = mock.Mock()
         self.time = mock.Mock()
+        self.time.monotonic.side_effect = itertools.count().__next__  # a clock that moves on each look
         self.LOOPBACK_OLLAMA_HOST = "127.0.0.1:11434"
 
 

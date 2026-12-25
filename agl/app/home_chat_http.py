@@ -54,7 +54,17 @@ def _chat_response(store, model_call, data):
     payload = {"reply": "".join(str(c) for c in chunks)}  # the page reads one reply; no chunk list goes back
     if thinking:
         payload["thinking"] = thinking
-    return 200, payload
+    used = next((c for c in chunks if getattr(c, "prompt_tokens", None)), None)
+    try:
+        rows = len(core.clean_history(store.history(data.get("persona_id", ""))))
+    except core.NoSuchPersona:
+        return 200, payload  # deleted while the model was answering; the reply still counts
+    return 200, _noticed(payload, rows, getattr(used, "prompt_tokens", None), getattr(used, "context", None))
+
+
+def _noticed(payload, *measures):
+    notice = core.forget_notice(*measures)
+    return {**payload, "notice": notice} if notice else payload
 
 
 def _route(method, path, data, store, model_call):
@@ -72,8 +82,9 @@ def _route(method, path, data, store, model_call):
     if len(parts) == 4 and parts[:2] == ["api", "chat"] and parts[2] == "personas":
         pid = parts[3]
         if method == "GET":
-            return 200, {"persona": store.get(pid), "history": core.clean_history(store.history(pid)),
-                         "facts": store.facts(pid)}
+            history = core.clean_history(store.history(pid))
+            return 200, _noticed({"persona": store.get(pid), "history": history, "facts": store.facts(pid)},
+                                 len(history))
         if method == "POST" and data.get("action") == "delete":
             store.delete(pid)
             return 200, {"deleted": pid}

@@ -226,6 +226,19 @@ def create_copy(tag, new_tag, num_ctx=None, *, num_gpu=None, run=None, timeout=6
     return None
 
 
+def delete_model(tag, base_url=config.OLLAMA_BASE_URL, *, opener=None, timeout=30):
+    """Remove one model through Ollama's delete API. None on success, else the error text (like create_copy)."""
+    if not (tag or "").strip():
+        return "no model name given"
+    try:
+        with http.open_url(f"{base_url.rstrip('/')}/api/delete", timeout=timeout, method="DELETE",
+                           headers={"Content-Type": "application/json"},
+                           data=json.dumps({"model": tag}).encode("utf-8"), opener=opener):
+            return None
+    except Exception as exc:
+        return str(exc) or type(exc).__name__
+
+
 def lookup(details, name):
     """The details for a tag: the exact normalised tag first.
 

@@ -4,6 +4,10 @@ All the notable changes to Homeport live here, newest first. The format follows 
 
 ## [Unreleased]
 
+- Home Chat and the built-in shell now show on the dashboard Timeline (#329).
+- The model menu looks up newer models, and offers to remove the ones they replace. Nothing is removed unless you type yes (#331).
+- The terminal deck shows the running pass-through and the loaded model, and setup tells you how to open it (#332).
+- Home Chat now says when a chat is long enough that the model may forget its oldest messages, and points you to the fridge notes (#330).
 - The Windows guide explains the "Actual environment location" note you can see on a `subst` drive.
 - The model menu no longer says "mostly CPU" for a model that fits your graphics card just because another model is loaded (#313).
 - In a classic console window, setup now keeps your font. Symbols that window cannot draw show as plain text such as [ok] and [x] (#312).

@@ -88,17 +88,19 @@ def _frames(pieces, save, rows, started, clock):
                     yield chat_stream.frame("delta", text=word)
                 yield chat_stream.live_stats(tokens, now - first)
             if piece.get("done"):
-                save("".join(text))
                 saved = True
+                save("".join(text))
                 yield _done(piece, "".join(thinking).strip(), rows, clock() - started,
                             None if first_word is None else first_word - started)
                 return
         yield chat_stream.frame("error", error="the model stopped before it finished")
     except core.ModelError as exc:
         yield chat_stream.frame("error", error=str(exc))
+    except OSError:
+        yield chat_stream.frame("error", error="chat storage failed")
     finally:
         pieces.close()
-        if not saved and text:  # stopped or cut off: keep what was written
+        if not saved and tokens:  # stopped or cut off: keep the question and what was written
             save("".join(text))
 
 

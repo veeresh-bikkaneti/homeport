@@ -73,6 +73,18 @@ class StreamRouteTests(unittest.TestCase):
         list(frames)
         self.assertEqual(self.saved(), ["hi", ""])
 
+    def test_stop_while_it_is_still_thinking_keeps_the_question(self):
+        _, frames = self.ask([{"message": {"thinking": "hmm"}}, FINAL])
+        next(frames)
+        frames.close()
+        self.assertEqual(self.saved(), ["hi", ""])
+
+    def test_a_history_that_cannot_be_written_says_so(self):
+        _, frames = self.ask(words("a"))
+        with mock.patch.object(self.store, "append_exchange", side_effect=PermissionError):
+            last = json.loads(list(frames)[-1])
+        self.assertEqual((last["type"], last["error"]), ("error", "chat storage failed"))
+
     def test_a_reply_with_no_final_message_is_an_error_not_a_done(self):
         _, frames = self.ask(words("half", final=None))
         self.assertEqual(json.loads(list(frames)[-1])["type"], "error")

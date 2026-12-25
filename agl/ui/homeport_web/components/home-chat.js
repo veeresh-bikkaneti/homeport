@@ -325,7 +325,11 @@ async function send() {
     if (err && err.name === "AbortError") { if (ours()) showStats(bubble(), ["stopped", count(tokens, "tokens")]); }
     else if (controller === mine) note(err && err.message ? err.message : "No answer came back. Check the model is running.");
   }
-  if (row) row.classList.remove("writing");
+  if (row) {
+    row.classList.remove("writing");
+    const line = row.querySelector(".chat-stats.writing");
+    if (line) line.remove();  // cut off or failed: nothing is being written any more
+  }
   if (controller === mine) { controller = null; setBusy(false); }
 }
 

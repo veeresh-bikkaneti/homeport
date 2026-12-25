@@ -83,11 +83,25 @@ def ollama_model_call(request, base_url=None, environ=None):
     return core.ModelReply(content, thinking, used, _loaded_context(request["model"]) if used else None)
 
 
+def _check_fits(request):
+    """Refuse a message the loaded window can't hold: Ollama would cut it without saying so.
+
+    An unloaded model has no known window, so the message goes through."""
+    size = sum(len(row["content"]) for row in request["messages"][-1:])
+    if size <= core.FREE_MESSAGE:
+        return
+    window = _loaded_context(request["model"])
+    if window and size > core.message_limit(window):
+        raise ValueError(f"message is too long for this model's window: it has {size} characters and "
+                         f"about {core.message_limit(window)} fit")
+
+
 def ollama_stream_call(request, base_url=None, environ=None):
     """Ollama's native streamed chat: an iterator of message dicts, the last with "done" and the timings.
 
     The connection opens before this returns. Closing the iterator hangs up, which stops the model."""
     request, base = _local_target(request, base_url, environ)
+    _check_fits(request)
     body = {"model": request["model"], "messages": request["messages"], "stream": True,
             "options": {"num_predict": request.get("max_tokens")}}
     try:

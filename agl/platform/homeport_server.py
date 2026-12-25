@@ -18,7 +18,7 @@ from agl.platform import port_probe
 
 HOST = "127.0.0.1"
 MAX_BODY = 4096  # the run endpoint reads at most this many bytes; a bigger body is 413
-CHAT_MAX_BODY = 32768  # the chat routes allow a longer body (a message plus a persona); a bigger one is 413
+CHAT_MAX_BODY = 512 * 1024  # the chat routes allow a longer body (a message plus a persona); a bigger one is 413
 SECURITY = {
     "Content-Security-Policy": "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
     "X-Content-Type-Options": "nosniff",

@@ -10,7 +10,8 @@ _ID_RE = re.compile(r"[^a-z0-9]+")
 MAX_NAME = 60
 MAX_SYSTEM_PROMPT = 2000
 MAX_MODEL = 100
-MAX_MESSAGE = 4000
+MAX_MESSAGE = 100_000  # the hard ceiling; the loaded model's window sets the real limit (message_limit)
+FREE_MESSAGE = 4000  # this much is always taken, whatever the window
 MAX_PERSONAS = 20
 HISTORY_WINDOW = 40  # newest messages sent to the model with each request
 STORED_HISTORY = 200  # newest messages kept on disk per persona
@@ -106,6 +107,11 @@ def _text(value, label):
     if not isinstance(value, str):
         raise ValueError(f"{label} must be text")
     return value
+
+
+def message_limit(context):
+    """Characters one message may have in a window of `context` tokens: about 3 per token, after room for the reply."""
+    return max(FREE_MESSAGE, (context - MAX_REPLY_TOKENS) * 3)
 
 
 def validate_message(message):

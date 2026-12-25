@@ -20,6 +20,8 @@ def _context_fill(loaded, requests):
     if last is None:
         return None
     used = (last.get("prompt") or 0) + (last.get("answer") or 0)
+    if not used:  # the request gave no counts, which is not the same as an empty window
+        return None
     return usage.context_fill(used, loaded.get("context_length"))
 
 

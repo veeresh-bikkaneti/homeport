@@ -140,6 +140,8 @@ def _notebook(fill, ctx_len, alert_pct, ctx_max=None):
     if fill >= alert_pct:
         return _line("notebook", "red", "The notebook is full, so the model may forget the start of the chat." + tail,
                      raw, action)
+    if fill < NOTEBOOK_NUDGE_PCT:
+        return _line("notebook", "muted", "The model's notebook has room to spare.", raw, action)
     return _line("notebook", "amber", "The model's notebook is filling up. Once it is full, "
                  "the model forgets the start of the chat." + tail, raw, action)
 

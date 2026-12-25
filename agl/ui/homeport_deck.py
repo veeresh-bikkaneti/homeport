@@ -5,6 +5,8 @@ Every fact on screen comes from the view. The only fixed words here are the draw
 and the two empty-state texts.
 """
 
+import textwrap
+
 DRAWERS = ("Island", "Requests", "Models", "Budget", "Hardware", "Log")
 PROMPT = "homeport> type a command and press Enter (help lists them)"
 NO_REQUESTS = "No requests yet. The pass-through is not running in this build."
@@ -163,6 +165,6 @@ def render(view, width=118, drawer=0, plain=False, message=""):
     lines += _body(deck, view, drawer)
     lines += ["", deck.line(PROMPT)]
     for text in [message] if isinstance(message, str) else message:  # a question may bring its raw line below it
-        if text:
-            lines.append(deck.line(text))
+        if text:  # wrapped, not cut: a manual step has to be readable to the end
+            lines.extend(deck.line(part) for part in textwrap.wrap(text, width))
     return lines

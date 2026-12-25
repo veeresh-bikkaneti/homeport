@@ -500,6 +500,8 @@ def _print_vitals(hw, res, free_vram, free_ram, *, out):
             if res.get("held_vram_gb"):
                 gpu_txt += f" (+{res['held_vram_gb']:.1f} GB held by loaded models, freed when needed)"
     out(f"       Free right now: {gpu_txt} | {free_ram:.1f} GB RAM free | {res['free_disk_gb']:.0f} GB disk free")
+    if not vram_gb and ram_gb and ram_gb <= 8.5:
+        out("       With 8 GB of memory and no graphics card, the small model that fits here can chat but can't do coding work.")
 
 
 def _cli_pick(cli_requested_model, installed_models, pool, entries, from_menu, *, ports, out):

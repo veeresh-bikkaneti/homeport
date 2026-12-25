@@ -303,7 +303,7 @@ async function send() {
   };
   const onFrame = (data) => {
     if (!ours()) { mine.abort(); return; }  // nobody is reading: stop the model too
-    if (data.type === "delta") bubble().querySelector(".chat-line").textContent += data.text;
+    if (data.type === "delta") { refs.thinking.hidden = true; bubble().querySelector(".chat-line").textContent += data.text; }
     else if (data.type === "stats") {
       tokens = data.tokens;
       if (row) showStats(row, ["writing", count(data.tokens, "tokens"), count(data.tok_s, "tok/s")], true);

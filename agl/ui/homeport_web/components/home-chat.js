@@ -34,7 +34,8 @@ async function call(method, path, data, signal) {
     err.status = res.status;  // refresh() tells "off" (404) from a passing failure with this
     throw err;
   }
-  return res.json();
+  // A reply that is still being written comes back as the response itself, for readFrames().
+  return (res.headers.get("Content-Type") || "").includes("ndjson") ? res : res.json();
 }
 
 function note(text) { if (refs) refs.note.textContent = text; }
@@ -56,6 +57,7 @@ function addLine(speaker, text) {
   row.append(el("span", "chat-who", mine ? "YOU" : (personaName() || "MODEL").toUpperCase()), el("p", "chat-line", text));
   refs.log.append(row);
   refs.log.scrollTop = refs.log.scrollHeight;
+  return row;
 }
 
 function addThought(thought) {
@@ -102,6 +104,37 @@ function renderCards() {
   if (focused !== null) {
     const again = Array.from(refs.cards.children).find((c) => c.getAttribute("data-key") === focused);
     if (again) again.focus();
+  }
+}
+
+// The small line under a reply. Numbers in `strong` are drawn in ink; a missing one is left out.
+function showStats(row, parts, live) {
+  let line = row.querySelector(".chat-stats");
+  if (!line) { line = el("span", "chat-stats"); row.append(line); }
+  line.classList.toggle("writing", !!live);
+  line.textContent = "";
+  parts.filter(Boolean).forEach((part, index) => {
+    if (index) line.append(" \u00b7 ");
+    if (Array.isArray(part)) line.append(el("strong", "", String(part[0])), " " + part[1]);
+    else line.append(part);
+  });
+}
+
+const count = (value, unit) => value === null || value === undefined ? "" : [value, unit];
+const seconds = (value, label) => value === null || value === undefined ? "" : label + value + " s";
+
+// One JSON frame per line, handed to `onFrame` as each arrives.
+async function readFrames(res, onFrame) {
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop();
+    lines.filter(Boolean).forEach((line) => onFrame(JSON.parse(line)));
   }
 }
 
@@ -261,16 +294,38 @@ async function send() {
   controller = mine;
   setBusy(true);
   const who = current;
+  // The reader may switch persona, or reset this one, while it writes: select() disowns the reply then.
+  const ours = () => who === current && controller === mine;
+  let row = null, tokens = 0, finished = false;
+  const bubble = () => {
+    if (!row) { row = addLine("Model", ""); row.classList.add("writing"); showStats(row, ["writing"], true); }
+    return row;
+  };
+  const onFrame = (data) => {
+    if (!ours()) { mine.abort(); return; }  // nobody is reading: stop the model too
+    if (data.type === "delta") bubble().querySelector(".chat-line").textContent += data.text;
+    else if (data.type === "stats") {
+      tokens = data.tokens;
+      if (row) showStats(row, ["writing", count(data.tokens, "tokens"), count(data.tok_s, "tok/s")], true);
+    } else if (data.type === "done") {
+      finished = true;
+      showStats(bubble(), [count(data.tokens, "tokens"), count(data.tok_s, "tok/s"),
+        seconds(data.total_s, ""), seconds(data.first_word_s, "first word ")]);
+      addThought(data.thinking || "");
+      showWindow(data.notice);
+    } else if (data.type === "error") { finished = true; note(data.error); }
+    refs.log.scrollTop = refs.log.scrollHeight;
+  };
   try {
-    const data = await call("POST", "/api/chat", { persona_id: who, message: text }, mine.signal);
-    // The reader may have switched persona, or reset this one, while it thought: select() disowned the reply then.
-    if (who === current && controller === mine) addLine("Model", data.reply || "");
-    if (who === current && controller === mine) addThought(data.thinking || "");
-    if (who === current && controller === mine) showWindow(data.notice);
+    const res = await call("POST", "/api/chat/stream", { persona_id: who, message: text }, mine.signal);
+    bubble();
+    await readFrames(res, onFrame);
+    if (!finished && ours()) note("The answer was cut off. Check the model is running.");
   } catch (err) {
-    if (err && err.name === "AbortError") note("Stopped. This exchange may still be saved; use Hard reset to clear it.");
+    if (err && err.name === "AbortError") { if (ours()) showStats(bubble(), ["stopped", count(tokens, "tokens")]); }
     else if (controller === mine) note(err && err.message ? err.message : "No answer came back. Check the model is running.");
   }
+  if (row) row.classList.remove("writing");
   if (controller === mine) { controller = null; setBusy(false); }
 }
 

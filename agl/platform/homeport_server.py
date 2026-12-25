@@ -31,6 +31,7 @@ ASSET_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript",
 API_PATHS = {"/api/view": "view", "/api/snapshot": "snapshot"}
 ALLOW = "GET, HEAD, POST"
 JSON_TYPE = "application/json"
+STREAM_TYPE = "application/x-ndjson; charset=utf-8"
 TEXT_TYPE = "text/plain; charset=utf-8"
 REQUEST_TIMEOUT = 30  # seconds a connection may sit silent (the relay allows 600 for slow model replies)
 SAFE_ERROR_BODY = b"Something went wrong."
@@ -156,7 +157,8 @@ def _post(path, host, headers, body, handlers, token):
 
 
 def _reply(status, ctype, payload, extra=None, head=False):
-    headers = {"Content-Type": ctype, "Content-Length": str(len(payload)), **SECURITY, **(extra or {})}
+    length = {} if ctype == STREAM_TYPE else {"Content-Length": str(len(payload))}
+    headers = {"Content-Type": ctype, **length, **SECURITY, **(extra or {})}
     return status, headers, (b"" if head else payload)
 
 
@@ -174,6 +176,8 @@ def _chat(method, path, host, headers, body, handlers, token):
     if _size(h) > CHAT_MAX_BODY:
         return 413, TEXT_TYPE, b"Too large."
     status, payload = handlers["chat"](method, path, headers, body)
+    if hasattr(payload, "__next__"):
+        return status, STREAM_TYPE, payload  # a reply that is still being written
     return status, JSON_TYPE, _json(payload)
 
 
@@ -227,6 +231,18 @@ def safe_handler(handler_cls, *, label="homeport"):
     return SafeHandler
 
 
+def write_stream(wfile, frames):
+    """Send each frame as it arrives. A reader that hangs up closes `frames`, which stops the model."""
+    try:
+        for text in frames:
+            wfile.write(text.encode("utf-8"))
+            wfile.flush()
+    except OSError:
+        pass  # Stop, or the tab closed
+    finally:
+        frames.close()
+
+
 def make_handler(*, handlers, assets, token, loopback_host):
     """A BaseHTTPRequestHandler subclass that sends every request through route()."""
 
@@ -253,7 +269,10 @@ def make_handler(*, handlers, assets, token, loopback_host):
             for key, value in reply_headers.items():
                 self.send_header(key, value)
             self.end_headers()
-            self.wfile.write(payload)
+            if hasattr(payload, "__next__"):
+                write_stream(self.wfile, payload)
+            else:
+                self.wfile.write(payload)
 
     for method in METHODS:
         setattr(Handler, f"do_{method}", Handler._dispatch)

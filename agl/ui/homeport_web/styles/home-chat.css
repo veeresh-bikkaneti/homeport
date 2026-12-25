@@ -35,6 +35,13 @@
 .chat-who { font-family: var(--mono); font-size: .7rem; letter-spacing: .1em; color: var(--muted); }
 .chat-line { margin: 0; max-width: 80%; padding: 8px 12px; border: 1px solid var(--ink); background: var(--bg); overflow-wrap: anywhere; white-space: pre-wrap; }
 .chat-row.me .chat-line { background: var(--ink); color: var(--bg); }
+.chat-stats { font-family: var(--mono); font-size: 11px; letter-spacing: .04em; color: var(--muted); }
+.chat-stats strong { font-weight: 600; color: var(--ink); }
+.chat-stats.writing { color: var(--live-text); }
+.chat-row.writing .chat-line::after { content: ""; display: inline-block; width: 7px; height: 15px; background: var(--live);
+  vertical-align: -2px; margin-left: 2px; }
+@media (prefers-reduced-motion: no-preference) { .chat-row.writing .chat-line::after { animation: chat-blink 1s steps(2) infinite; }
+  @keyframes chat-blink { 50% { opacity: 0; } } }
 .chat-thought { max-width: 80%; border: 1px solid var(--line); background: var(--chip); font-size: .85rem; }
 .chat-thought summary { cursor: pointer; padding: 6px 10px; font-family: var(--mono); font-size: .75rem; color: var(--muted); }
 .chat-thought-text { margin: 0; padding: 8px 10px; border-top: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere;

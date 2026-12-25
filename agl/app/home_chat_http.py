@@ -6,6 +6,7 @@ without adding a framework. The caller (homeport.py) wires this behind the Homep
 answers only on this PC and checks the per-run token before a request gets here.
 """
 import json
+import time
 
 from agl.app import home_chat as chat_app
 from agl.core import home_chat as core
@@ -19,12 +20,16 @@ def _body(body):
     return data if isinstance(data, dict) else {}
 
 
-def handle(method, path, body, *, store, model_call, enabled=True, log=None):
+def handle(method, path, body, *, store, model_call, enabled=True, log=None, model_stream=None):
     """One Home Chat request. 404 when the feature is off. `log` (optional) hears one line per hidden failure."""
     if not enabled:
         return 404, {"error": "not found"}
     clean = path.split("?", 1)[0]
     try:
+        if method == "POST" and clean == "/api/chat/stream" and model_stream:
+            data = _body(body)
+            return 200, chat_app.stream_frames(store, model_stream, data.get("persona_id", ""),
+                                               data.get("message", ""), time.monotonic)
         return _route(method, clean, _body(body), store, model_call)
     except core.NoSuchPersona:
         return 404, {"error": "no such persona"}
@@ -40,10 +45,10 @@ def handle(method, path, body, *, store, model_call, enabled=True, log=None):
         return 500, {"error": "chat storage failed"}
 
 
-def bound_handler(store, model_call, log=None):
+def bound_handler(store, model_call, log=None, model_stream=None):
     """(method, path, headers, body) -> (status, payload) for the Homeport router. Headers are ignored here."""
     def handle_request(method, path, headers, body):
-        return handle(method, path, body, store=store, model_call=model_call, log=log)
+        return handle(method, path, body, store=store, model_call=model_call, log=log, model_stream=model_stream)
 
     return handle_request
 

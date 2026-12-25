@@ -126,7 +126,8 @@ class TestOneOwnerOfTheCurrentPersona(unittest.TestCase):
         reset = _body("hardReset")
         self.assertIn("select(who);", reset)
         self.assertLess(reset.index("if (who !== current) return;"), reset.index("select(who);"))
-        self.assertIn("if (who === current && controller === mine) addLine(", _body("send"))
+        self.assertIn("const ours = () => who === current && controller === mine;", _body("send"))
+        self.assertIn("if (!ours()) { mine.abort(); return; }", _body("send"))
 
     def test_a_disowned_send_that_fails_leaves_no_note_on_the_new_persona(self):
         self.assertIn("else if (controller === mine) note(err && err.message", _body("send"))

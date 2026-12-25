@@ -44,6 +44,8 @@ The pass-through sits between your agent and Ollama. Requests sent to it show up
 
 Home Chat and the built-in shell go through the pass-through on their own when Homeport is running, so their questions show on the Timeline too.
 
+Home Chat writes each reply as the model produces it. The small line under a reply counts tokens and tokens per second while it writes. When it finishes, it shows the count, the speed, the total time and the time to the first word, all from Ollama's own timings where Ollama gives them. **Stop** hangs up on the model and keeps what was already written. If you press it before the first word appears, the model stops as soon as that word is ready.
+
 ## What `--once` prints
 
 This is real output from the PC that built this page, with no model loaded:

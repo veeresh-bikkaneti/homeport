@@ -1,0 +1,42 @@
+/* island.css */
+/* island story view */
+.isl{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:14px;align-items:start}
+.isl svg{width:100%;height:auto;display:block;border-radius:6px}
+#island .tw{animation:tw 3s ease-in-out infinite}#island .glint{opacity:.32;animation:glint 2.6s ease-in-out infinite}@keyframes tw{50%{opacity:.25}}@keyframes glint{50%{opacity:.1}}
+#island text{font:600 11px var(--sans);fill:#fff;paint-order:stroke;stroke:rgb(0 0 0 / .45);stroke-width:3px}
+#island .win{fill:#2b3a40;transition:fill .4s}
+#island[data-m="GEN"] .win,#island[data-m="IDLE"] .win,#island[data-m="LOADING"] .win{fill:#ffcf6b}
+#island[data-m="LOADING"] .win{animation:blink .6s steps(2) infinite}
+@keyframes blink{50%{fill:#2b3a40}}
+#island .smoke{opacity:0}
+#island[data-m="GEN"] .smoke{animation:smoke 2.4s linear infinite}
+#island .smoke:nth-of-type(2){animation-delay:.8s!important}#island .smoke:nth-of-type(3){animation-delay:1.6s!important}
+@keyframes smoke{0%{opacity:0;transform:translate(0,0) scale(.6)}20%{opacity:.8}100%{opacity:0;transform:translate(14px,-34px) scale(1.6)}}
+#island .orb{opacity:0;offset-rotate:0deg}
+#island[data-m="GEN"] .orb.a{animation:travel 2.2s linear infinite;offset-path:path("M398 176 Q560 120 688 238")}
+#island[data-m="GEN"] .orb.a:nth-of-type(2){animation-delay:.73s}#island[data-m="GEN"] .orb.a:nth-of-type(3){animation-delay:1.46s}
+@keyframes travel{0%{offset-distance:0%;opacity:0}10%{opacity:1}90%{opacity:1}100%{offset-distance:100%;opacity:0}}
+#island .bob{animation:bob 3.2s ease-in-out infinite;transform-box:fill-box}
+#island .bob.b2{animation-duration:4.1s}#island .bob.b3{animation-duration:5s}
+@keyframes bob{50%{transform:translateY(3px) rotate(1.5deg)}}
+#island .beam{transform-origin:230px 175px;animation:sweep 4s ease-in-out infinite alternate}
+@keyframes sweep{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
+#island[data-m="STOPPED"] .beam,#island[data-m="STOPPED"] .lamp{opacity:0}
+#island[data-m="STOPPED"] .scene{filter:brightness(.45) saturate(.6)}
+#island .closed{opacity:0}#island[data-m="UNLOADED"] .closed{opacity:1}
+#island .glow{transition:opacity .6s}
+@media (prefers-reduced-motion:reduce){#island *{animation:none!important}#island[data-m="GEN"] .orb.a{opacity:.9;offset-distance:50%}}
+.story{display:flex;flex-direction:column;gap:2px}
+.story .it{display:grid;grid-template-columns:2rem minmax(0,1fr);gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.story .it:first-child{border-top:0}
+.story .ic{width:2rem;height:2rem;border-radius:50%;display:grid;place-items:center;font:700 .8rem var(--mono);color:#fff}
+.story p{margin:0;font-size:.95rem}
+.story small{display:block;color:var(--muted);font-size:.78rem;margin-top:2px}
+.story .act{margin-top:6px}
+.key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.78rem;color:var(--muted);margin-top:8px}
+.key b{color:var(--ink);font-weight:600}
+@media (max-width:980px){.isl{grid-template-columns:minmax(0,1fr)}}
+/* instrument: calmer island, half-strength facets, a hairline frame */
+.isl svg{border-radius:0;outline:1px solid var(--line)}
+#island .scene>path[fill="#fff"],#island .scene>path[fill="#000"]{fill-opacity:.5}
+.story .ic{border-radius:0}

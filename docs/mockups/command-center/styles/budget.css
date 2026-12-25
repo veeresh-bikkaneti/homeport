@@ -1,0 +1,16 @@
+/* budget.css */
+/* budget */
+.bud{margin-bottom:14px}
+.bud .row{display:flex;justify-content:space-between;gap:8px;font-size:.88rem}
+.stack{position:relative;display:flex;height:22px;border-radius:4px;overflow:hidden;background:var(--grid);margin:6px 0 4px}
+.stack span{height:100%}
+.ghosts{position:relative;height:38px;font:500 .7rem var(--mono);color:var(--muted)}
+.ghosts .gh{position:absolute;top:0;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;white-space:nowrap}
+.ghosts .gh::before{content:"";width:2px;height:8px;background:var(--ghost)}
+.ghosts .gh.cur{color:var(--ink)} .ghosts .gh.cur::before{background:var(--ink)}
+.ghosts .gh.over{color:var(--red)} .ghosts .gh.over::before{background:var(--red)}
+.ghosts .gh.r{transform:translateX(-100%);align-items:flex-end}
+.ghosts .gh.l{transform:none;align-items:flex-start}
+.mark85{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--red)}
+/* instrument: square corners, no fills behind panels */
+.stack{border-radius:0}

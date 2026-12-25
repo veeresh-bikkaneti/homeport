@@ -1,0 +1,17 @@
+/* status.css */
+.status{display:flex;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;min-width:0}
+.lamp{width:14px;height:14px;border-radius:50%;flex:none;background:var(--teal);box-shadow:0 0 0 4px color-mix(in srgb,var(--teal) 22%,transparent)}
+.status[data-m="IDLE"] .lamp{background:var(--blue);box-shadow:0 0 0 4px color-mix(in srgb,var(--blue) 22%,transparent)}
+.status[data-m="LOADING"] .lamp{background:var(--blue);animation:pulse 1s infinite}
+.status[data-m="UNLOADED"] .lamp{background:var(--amber);box-shadow:0 0 0 4px color-mix(in srgb,var(--amber) 22%,transparent)}
+.status[data-m="STOPPED"] .lamp{background:var(--red);box-shadow:0 0 0 4px color-mix(in srgb,var(--red) 22%,transparent)}
+@keyframes pulse{50%{opacity:.35}}
+.status b{display:block;font-size:1.05rem}
+.status span{color:var(--muted);font-size:.9rem}
+/* instrument: a plain lamp, amber only while something is live */
+.status{background:transparent;border:0;border-top:1px solid var(--rule);border-radius:0;padding:10px 0 0}
+.lamp,.status[data-m] .lamp{box-shadow:none!important;border-radius:0;width:10px;height:10px}
+.status[data-m="GEN"] .lamp,.status[data-m="LOADING"] .lamp{background:var(--live)}
+.status[data-m="IDLE"] .lamp{background:transparent;outline:1.5px solid var(--ink)}
+.status[data-m="UNLOADED"] .lamp{background:var(--ghost)}
+.status b{font-family:var(--mono);font-variation-settings:"MONO" 1;text-transform:uppercase;letter-spacing:.06em}

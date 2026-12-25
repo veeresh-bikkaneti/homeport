@@ -1,0 +1,14 @@
+/* terminal.css */
+/* terminal */
+.termwrap{display:flex;flex-direction:column;gap:8px;min-width:0}
+.termbar{display:flex;gap:6px;align-items:center;background:#1b2622;border-radius:8px 8px 0 0;padding:7px 12px;color:#9fb5ab;font:500 .78rem var(--mono)}
+.termbar i{width:10px;height:10px;border-radius:50%;background:#3a4a44;display:inline-block}
+.tui{margin:0;margin-top:-8px;background:#0b1210;color:#cfe2d9;border-radius:0 0 8px 8px;padding:12px 14px;font:13px/1.32 var(--mono);white-space:pre;overflow-x:auto;min-height:520px;outline:none}
+.tui:focus{box-shadow:inset 0 0 0 2px #2f6f5a}
+.tui .g{color:#43d6a3}.tui .b{color:#6aa8ff}.tui .y{color:#f2bd55}.tui .r{color:#ff7a70}.tui .d{color:#6d8379}.tui .w{color:#f1f7f4;font-weight:700}.tui .p{color:#b39bff}
+.tui .inv{background:#cfe2d9;color:#0b1210;font-weight:700}
+.tui .cur{background:#43d6a3;color:#0b1210}
+.tui [data-dr]{cursor:pointer}
+@media (max-width:640px){.tui{font-size:11px}}
+.termbar{border-radius:0;background:#1a1d1c;color:#9aa19c}
+.tui{border-radius:0;box-shadow:none;background:#0d0f0e;color:#dcd8cc;font-variation-settings:"MONO" 1,"CASL" 0}

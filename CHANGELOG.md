@@ -4,6 +4,9 @@ All the notable changes to Homeport live here, newest first. The format follows 
 
 ## [Unreleased]
 
+- Security: requests to this PC (Ollama, the relay, health checks) no longer go through `HTTP_PROXY` or the system proxy, and coding apps we start are told the same.
+- Security: the coding agent's file tools stay inside the workspace folder, in autonomous mode too.
+- Security: a folder anywhere inside Homeport's own code now sends the agent to `workspace/`, and a model name with a trailing newline is refused.
 - Home Chat replies appear as they are written, with a small speed line under each one, and Stop now stops the model (#338).
 - Home Chat and the built-in shell now show on the dashboard Timeline (#329).
 - The model menu looks up newer models, and offers to remove the ones they replace. Nothing is removed unless you type yes (#331).

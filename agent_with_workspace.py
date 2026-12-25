@@ -47,8 +47,9 @@ except ImportError:
     sys.exit(1)
 
 async def main():
-    from agl.app import agent_policy, step_shell
-    from agl.platform import config  # the one default lives in agl.platform.config
+    from agl.app import agent_policy, agent_state, step_shell
+    from agl.platform import config, http, userdata  # the one default lives in agl.platform.config
+    os.environ.update(http.loopback_no_proxy(os.environ))
     model, base_url = resolve_model(ARGS.model, environ=os.environ, default_base_url=config.LLM_BASE_URL)
     workspace_dir = os.environ.get(
         "WORKSPACE_DIR",
@@ -57,7 +58,7 @@ async def main():
     os.makedirs(workspace_dir, exist_ok=True)
 
     autonomous = agent_policy.is_autonomous(os.environ, flag=ARGS.autonomous)
-    config = LocalOpenAIAgentConfig(
+    config = agent_state.with_state(LocalOpenAIAgentConfig, userdata.data_dir)(
         model=model,
         base_url=base_url,
         workspaces=[workspace_dir],

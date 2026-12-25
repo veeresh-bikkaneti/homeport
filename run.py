@@ -174,6 +174,7 @@ def main(argv=None):
     # Direct `python run.py` records setup too; skip during uninstall or test runs.
     if not no_log and "unittest" not in sys.modules and "PYTEST_CURRENT_TEST" not in os.environ:
         os.environ.setdefault("HOMEPORT_SETUP_RECORD", "1")
+        os.environ.update(http.loopback_no_proxy(os.environ))  # SDK calls stay on this PC too
     with scripted_input.guard():  # input() and stdout come back however the run ends
         if no_log:
             return _main(argv)  # no log tee: uninstall deletes logs/, so it must not recreate it

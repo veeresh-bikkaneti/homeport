@@ -1,0 +1,8 @@
+/* needs.css */
+/* needs + events */
+.need{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}
+.need p{margin:0;font-size:.9rem}
+.events{list-style:none;margin:0;padding:0;font:400 .8rem var(--mono);max-height:220px;overflow:auto}
+.events li{display:grid;grid-template-columns:4.6rem 3rem minmax(0,1fr);gap:6px;padding:3px 0;border-top:1px dashed var(--line)}
+.events .lv{font-weight:700} .lv.INFO{color:var(--teal)} .lv.WARN{color:var(--amber)} .lv.ACT{color:var(--blue)}
+/* instrument: square corners, no fills behind panels */

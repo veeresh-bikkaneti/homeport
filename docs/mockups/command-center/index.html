@@ -1,0 +1,176 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Homeport command center</title>
+<meta name="description" content="Homeport command center mockup, built as a shell plus components">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap">
+<link rel="stylesheet" href="styles/tokens.css">
+<link rel="stylesheet" href="styles/shell.css">
+<link rel="stylesheet" href="styles/status.css">
+<link rel="stylesheet" href="styles/command-bar.css">
+<link rel="stylesheet" href="styles/island.css">
+<link rel="stylesheet" href="styles/path.css">
+<link rel="stylesheet" href="styles/timeline.css">
+<link rel="stylesheet" href="styles/inspector.css">
+<link rel="stylesheet" href="styles/budget.css">
+<link rel="stylesheet" href="styles/needs.css">
+<link rel="stylesheet" href="styles/terminal.css">
+</head>
+<!-- Shell: layout and slots only. Each [data-slot] is filled by components/<name>.js (mount + update).
+     Styles: styles/tokens.css holds every color; each component has styles/<name>.css. -->
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="logo" viewBox="0 0 32 32"><rect x="2" y="4" width="28" height="24" rx="4" fill="#0f1714" stroke="#0f8a6a" stroke-width="2"/><circle cx="6.5" cy="8" r="1.2" fill="#0f8a6a"/><circle cx="10" cy="8" r="1.2" fill="#0f8a6a" opacity=".6"/><path d="M7 14.5l4 3.5-4 3.5" fill="none" stroke="#3fcf9f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="15" y="12.5" width="8" height="7" rx="1" fill="#e39a2d"/><rect x="15.5" y="23" width="7" height="1.6" rx=".8" fill="#e39a2d" opacity=".4"/></symbol>
+</defs></svg>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1><svg width="28" height="28" aria-hidden="true"><use href="#logo"/></svg>Homeport command center</h1>
+      <div class="muted">Mockup for antigravity-local PR 15, built as a shell plus components so each part can move into the real app on its own. Every number is <span class="sample">sample data</span></div>
+    </div>
+    <div class="switch" role="group" aria-label="Choose view">
+      <button id="v-both" aria-pressed="true">Both</button>
+      <button id="v-web" aria-pressed="false">Web page</button>
+      <button id="v-term" aria-pressed="false">Terminal</button>
+    </div>
+  </header>
+
+  <section class="panel" aria-labelledby="own">
+    <h2 id="own">What's ours, and what we only took from other monitors</h2>
+    <p class="muted" style="margin:0">From other local model monitors we kept the list of things worth measuring: speed, VRAM, context, and each request. The way you see and act on them is new.</p>
+    <div class="ours">
+      <div><b>Request path</b><p>Agent, pass-through, Ollama, model, GPU in one line. Click a stage to see it and act on it.</p></div>
+      <div><b>One command bar</b><p>Type <span class="mono">switch</span>, <span class="mono">unload</span>, <span class="mono">context 64k</span>. Same words on the page and in the terminal, and every button shows its command.</p></div>
+      <div><b>Session timeline</b><p>Each agent's requests on lanes, with speed, GPU, VRAM and context on one time axis. Scrub to any moment.</p></div>
+      <div><b>Memory budget</b><p>VRAM split into model, context cache, other apps and free, with markers for where every installed model would land.</p></div>
+      <div><b>Needs you</b><p>Only what to act on now, each with its one-click fix. Healthy means this list is empty.</p></div>
+      <div><b>Terminal deck</b><p>Braille line charts with twice the points per character of block bars, a live packet on the path, and a command prompt with Tab completion.</p></div>
+    </div>
+  </section>
+  <div class="views" id="views">
+    <section class="deck" id="web" aria-label="Web command center">
+      <div class="cmdrow">
+        <div data-slot="status"></div>
+        <div data-slot="command-bar"></div>
+      </div>
+      <div data-slot="island"></div>
+      <div data-slot="path"></div>
+      <div class="grid2">
+        <div data-slot="timeline"></div>
+        <div data-slot="inspector"></div>
+      </div>
+      <div class="grid2">
+        <div data-slot="budget"></div>
+        <div data-slot="needs"></div>
+      </div>
+    </section>
+
+    <section class="termwrap" id="term" aria-label="Terminal view for run.py --monitor">
+      <div data-slot="terminal"></div>
+    </section>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <section class="panel" aria-labelledby="bs">
+    <h2 id="bs">How it runs, and the actions behind every button</h2>
+
+    <details open style="margin-top:14px">
+      <summary>Starts with the server (your ask)</summary>
+      <div class="autostart">
+        <div><b>When</b>run.py starts it right after Step 2 confirms Ollama answers, whether run.py launched Ollama or found it running.</div>
+        <div><b>How it runs</b>As a detached child, like <span class="mono">ollama serve</span>. run.py exits when it hands over to an agent, so a thread would die with it.</div>
+        <div><b>How it opens</b>Free port, URL printed in the banner, browser tab opened once per boot. <span class="mono">run.py --monitor</span> shows the terminal view instead.</div>
+        <div><b>Already running</b>A small state file holds port and pid. run.py checks its health URL and reuses it, so no second copy.</div>
+        <div><b>Turn it off</b><span class="mono">--no-monitor</span>, or a saved setting in the wizard. Stop it with <span class="mono">run.py --monitor stop</span>.</div>
+        <div><b>Windows and WSL</b>Inside WSL, nvidia-smi can't report GPU load, so read GPU stats from Windows' nvidia-smi.exe. Open the tab with the Windows browser.</div>
+      </div>
+    </details>
+    <details open>
+      <summary>Actions, ranked, and where the code comes from</summary>
+      <div class="tablewrap" style="margin-top:8px">
+        <table class="acttable">
+          <thead><tr><th>#</th><th>Action</th><th>Confirm?</th><th>Built from (main 2fe3c08)</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>One-click hint fixes (reload at 64k, unload, re-index)</td><td>Only if slow</td><td>New wiring to the actions below</td></tr>
+            <tr><td>2</td><td>Unload model</td><td>If mid-answer</td><td>New: keep_alive 0 call in agl/platform/ollama</td></tr>
+            <tr><td>3</td><td>Switch model (on this PC only), ranked best first</td><td>If mid-answer</td><td>Reuse /api/tags, quant_pick fit, ranking.rank_key, ledger (agent test results); new: measured speed per model from the pass-through, load call</td></tr>
+            <tr><td>4</td><td>Set context size and reload</td><td>Yes, restarts Ollama</td><td>Reuse check_ollama_service and process.popen; new restart with OLLAMA_CONTEXT_LENGTH</td></tr>
+            <tr><td>5</td><td>Re-index memory</td><td>No</td><td>Reuse agl/app/memory index_all</td></tr>
+            <tr><td>6</td><td>Agent test, one model or all installed</td><td>For all (slow)</td><td>Reuse probe.run_probe and ledger.append</td></tr>
+            <tr><td>7</td><td>Connect, switch or fix an agent</td><td>Yes</td><td>Reuse agent_setup write_config and claude_doctor</td></tr>
+            <tr><td>8</td><td>Keep loaded / let it unload</td><td>No</td><td>New: keep_alive -1 or 5m on a preload request</td></tr>
+            <tr><td>9</td><td>Restart Ollama</td><td>Yes</td><td>Reuse check_ollama_service; new stop step</td></tr>
+            <tr><td>10</td><td>Open today's log</td><td>No</td><td>Reuse runlog.log_path</td></tr>
+            <tr><td>11</td><td>Get a new model</td><td>Always, with size and disk check</td><td>Reuse pull_gate ask_pull, check_disk, size_line; new web confirm</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="sub" style="margin:8px 0 0"><b>Proposed split (sizes inferred):</b> 15a read-only center and terminal view (~650 lines with tests). 15b pass-through, Recent requests, Context fill (~450). 15c lifecycle: start, stop, start at login, graceful shutdown, crash recovery (~400). 15d model actions 1 to 4, 8, 9 plus the localhost guard (~550). 15e agent, memory, test prompt, logs, downloads (~450). Each ships on its own.</p>
+    </details>
+    <details open>
+      <summary>Starts and stops by itself (for a novice)</summary>
+      <div class="autostart">
+        <div><b>Reuse Ollama's own startup</b>The Ollama Windows app already starts at login and serves on port 11434. We use it and never start a second Ollama. We stop Ollama only if we started it.</div>
+        <div><b>Start at login</b>One toggle. On Windows it adds the command center to your login items. Your setup needs this first, because Ollama runs on Windows.</div>
+        <div><b>Graceful stop, in order</b>Stop taking new requests, wait for answers in progress (or cancel on confirm), stop the pass-through, unload the model, save the memory index, delete the state file, free the port.</div>
+        <div><b>Shutdown or log off</b>The same stop runs when Windows signals the app to close, so no orphan processes are left behind.</div>
+        <div><b>After a crash</b>The state file holds pid, port and start time. If that process is gone, delete the file and start fresh. If it is alive and answers its health check, reuse it. If another app holds the port, pick a free one.</div>
+        <div><b>WSL later</b>A WSL distro shuts down when idle (15 s by default), so a server inside WSL needs systemd or a keep-alive. Not needed while Ollama runs on Windows.</div>
+      </div>
+    </details>
+    <details>
+      <summary>Unload and switch models any time (your ask)</summary>
+      <div class="autostart">
+        <div><b>Unload</b>One button frees the GPU. Ollama unloads a model when it gets an empty request with keep_alive 0, the same as <span class="mono">ollama stop</span>.</div>
+        <div><b>Switch</b>Lists only models already on this PC, with whether each fits in 16 GB. No download button, ever.</div>
+        <div><b>Mid-answer</b>If an agent is mid-answer, you choose: wait for it to finish, or switch now and cut it off.</div>
+        <div><b>Running agents</b>Claude Code and Aider ask for a model by name. The pass-through swaps that name, so they keep working without a restart.</div>
+        <div><b>Memory</b>Memory index and HANDOFF.md are refreshed at the switch, so the new model starts with the same context.</div>
+        <div><b>Safety</b>Unload and switch accept only POST from this PC with a per-run token, so a web page can't trigger them. Off entirely when the server binds 0.0.0.0 (Docker).</div>
+      </div>
+    </details>
+    <details>
+      <summary>Later ideas (not in PR 15)</summary>
+      <ul>
+        <li>Keep-alive countdown nudge: "model unloads in 1 min, keep it warm?"</li>
+        <li>Session history across days, exported as CSV.</li>
+        <li>Open on your phone over the LAN with a QR code. Needs a deliberate bind to 0.0.0.0 and a token, so it stays off by default.</li>
+        <li>Compare two models side by side on the same prompt.</li>
+        <li>Desktop notification when a long agent run finishes or fails.</li>
+        <li>Thermal coach: "GPU above 85°C for 10 min, laptop may be throttling".</li>
+  </section>
+
+  <section class="panel facts" aria-labelledby="fx">
+    <h2 id="fx">What the readings come from (checked Nov 20, 2026)</h2>
+    <ul>
+      <li><b>Loaded model, VRAM share, context loaded, unload time:</b> Ollama <span class="mono">GET /api/ps</span> gives size, size_vram, context_length, expires_at. Docs and source v0.40.16 agree. <span class="tag">[High 3/3]</span></li>
+      <li><b>Speed and token counts:</b> final <span class="mono">/api/chat</span> and <span class="mono">/api/generate</span> reply carries prompt_eval_count, prompt_eval_duration, eval_count, eval_duration (ns). <span class="tag">[High 3/3]</span></li>
+      <li><b>Prompt reused:</b> prompt_eval_cached_count on native replies, and usage.prompt_tokens_details.cached_tokens on <span class="mono">/v1/chat/completions</span>. In release v0.40.16. <span class="tag">[High 3/3]</span></li>
+      <li><b>/v1 calls:</b> usage has token counts but no timings. Streamed /v1 replies carry usage only if the client asks (stream_options.include_usage), so the pass-through times them itself (inferred). <span class="tag mod">[Moderate 2/3]</span></li>
+      <li><b>Default context:</b> Ollama loads 4k on GPUs under 24 GiB. Your 16 GB card gets 4k unless OLLAMA_CONTEXT_LENGTH is set. <span class="tag mod">[Moderate 1 primary]</span></li>
+      <li><b>GPU fields:</b> nvidia-smi query names utilization.gpu, memory.used, memory.total, temperature.gpu, power.draw, power.limit, pcie.link.gen.current, pcie.link.width.current. Four working codebases agree; NVIDIA's own list sits behind --help-query-gpu, not read. <span class="tag mod">[Moderate]</span></li>
+      <li><b>WSL:</b> nvidia-smi works in WSL2 with a limited set; NVIDIA lists GPU utilization as not yet supported. <span class="tag mod">[Moderate 1 primary]</span></li>
+      <li><b>Unload:</b> an empty <span class="mono">/api/generate</span> or <span class="mono">/api/chat</span> request with keep_alive 0 unloads the model (done_reason "unload"); <span class="mono">ollama stop</span> does the same from the CLI. API docs and FAQ agree. <span class="tag mod">[Moderate 2/3]</span></li>
+      <li><b>Installed models:</b> <span class="mono">GET /api/tags</span>, which run.py already reads. <span class="tag">[High 3/3]</span></li>
+      <li><b>Context on switch:</b> native calls can pass options.num_ctx. The OpenAI-style API has no way to set context size, so those agents get the server default (OLLAMA_CONTEXT_LENGTH) or a Modelfile. <span class="tag mod">[Moderate 2/3]</span> A request with a different context may reload the model (inferred).</li>
+      <li><b>Keep-alive:</b> keep_alive on a request sets how long the model stays (-1 keeps it, 0 unloads); OLLAMA_KEEP_ALIVE sets the server default and the request value overrides it. <span class="tag mod">[Moderate 2/3]</span></li>
+      <li><b>Ollama on Windows:</b> runs in the background on localhost:11434 and registers as a login item at install, which you can disable in Task Manager's Startup apps. <span class="tag mod">[Moderate 1 primary]</span></li>
+      <li><b>WSL:</b> systemd turns on with systemd=true under [boot] in /etc/wsl.conf. A distro shuts down after 15,000 ms idle by default (instanceIdleTimeout), and the VM after 60,000 ms (vmIdleTimeout). Docs dated Oct 16, 2026. <span class="tag mod">[Moderate 1 primary]</span></li>
+      <li><b>Python on Windows:</b> signal handlers work only for SIGINT, SIGTERM, SIGBREAK and a few faults. CTRL_BREAK_EVENT can be sent only to a child started with CREATE_NEW_PROCESS_GROUP. <span class="tag mod">[Moderate 1 primary]</span></li>
+      <li><b>Not verified:</b> Task Scheduler at logon, the Startup folder, systemd user services, and how Windows tells a console app about log off or shutdown. I couldn't open Microsoft's or freedesktop's pages from here. 15c's builder must confirm them first.</li>
+      <li><b>Model name swap, localhost token, code reuse map and PR sizes:</b> design choices from reading main 2fe3c08, inferred, not Ollama facts.</li>
+      <li><b>Left out:</b> Another monitor's "experts cached / experts in VRAM" (no such Ollama field) and Disk read (low value for this job).</li>
+      <li><b>Model vs context cache split in the budget bar:</b> /api/tags gives each model's file size; /api/ps size minus that is roughly the context cache (inferred). Markers for other models use quant_pick's fit estimate (inferred).</li>
+      <li><b>Braille charts:</b> Unicode braille runs from U+2800 (blank) to U+28FF (all 8 dots), 2 dots wide by 4 high per character (tested with Python's unicodedata). Whether Windows Terminal's default font draws them is not checked, so the builder keeps a block fallback (inferred).</li>
+    </ul>
+  </section>
+
+</div>
+<script type="module" src="shell/main.js"></script>
+</body>
+</html>
+
+</body></html>

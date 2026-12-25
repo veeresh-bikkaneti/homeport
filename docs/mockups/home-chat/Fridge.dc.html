@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home Chat, direction B: Fridge</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+input::placeholder{color:var(--muted)}
+:focus-visible{outline:2px solid var(--live);outline-offset:2px}
+</style>
+</helmet>
+<div style="width:1100px;height:780px;box-sizing:border-box;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:15px/1.5 ui-sans-serif,system-ui,sans-serif;border:1px solid var(--line);{{vars}}">
+
+  <header style="display:flex;align-items:center;justify-content:space-between;padding:12px 24px;border-bottom:2px solid var(--ink)">
+    <div style="display:flex;align-items:center;gap:12px">
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 14 14 5l10 9M7 12v11h14V12"/><path d="M12 23v-6h4v6"/></svg>
+      <span style="font-size:22px;font-weight:600;letter-spacing:-.01em">Homeport</span>
+      <span style="font:12px ui-monospace,Consolas,monospace;letter-spacing:.12em;color:var(--muted)">HOME CHAT</span>
+    </div>
+    <button type="button" onClick="{{toggleDark}}" style="min-height:44px;padding:0 16px;border:1px solid var(--ink);background:var(--bg)">{{themeLabel}}</button>
+  </header>
+
+  <nav aria-label="Personas" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:14px 24px">
+    <sc-for list="{{personas}}" as="p" hint-placeholder-count="2">
+      <button type="button" aria-pressed="{{p.on}}" onClick="{{p.pick}}" style="text-align:left;display:flex;gap:12px;align-items:center;padding:10px 12px;min-height:76px;background:var(--bg);border:{{p.border}}">
+        <span style="width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--ink);color:var(--bg);font-size:22px;font-weight:600">{{p.initial}}</span>
+        <span style="display:flex;flex-direction:column;min-width:0">
+          <span style="font-weight:600">{{p.name}} <span style="font:11px ui-monospace,Consolas,monospace;color:var(--muted)">{{p.model}}</span></span>
+          <span style="color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{p.prompt}}</span>
+        </span>
+      </button>
+    </sc-for>
+    <button type="button" onClick="{{toggleCreate}}" style="min-height:76px;border:1px dashed var(--ink);background:var(--bg)">{{createLabel}}</button>
+  </nav>
+
+  <sc-if value="{{creating}}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;flex-wrap:wrap;gap:8px;padding:0 24px 12px">
+      <input aria-label="New persona name" placeholder="New persona name" value="{{nName}}" onInput="{{onNName}}" style="min-height:44px;padding:0 12px;border:1px solid var(--ink);background:var(--bg);width:200px">
+      <input aria-label="Instructions for this persona" placeholder="Instructions for this persona" value="{{nPrompt}}" onInput="{{onNPrompt}}" style="min-height:44px;padding:0 12px;border:1px solid var(--ink);background:var(--bg);flex:1;min-width:240px">
+      <input aria-label="Preferred model (optional)" placeholder="Preferred model (optional)" value="{{nModel}}" onInput="{{onNModel}}" style="min-height:44px;padding:0 12px;border:1px solid var(--ink);background:var(--bg);width:220px">
+      <button type="button" onClick="{{create}}" style="min-height:44px;padding:0 20px;border:1px solid var(--ink);background:var(--ink);color:var(--bg)">Create persona</button>
+    </div>
+  </sc-if>
+
+  <div style="flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);border-top:1px solid var(--line)">
+
+    <section aria-label="Conversation" style="display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)">
+      <div style="flex:1;min-height:0;overflow-y:auto;padding:16px 24px;display:flex;flex-direction:column;gap:12px">
+        <sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+          <p style="margin:auto;color:var(--muted);text-align:center">{{name}} is ready. Say something below.</p>
+        </sc-if>
+        <sc-for list="{{msgs}}" as="m" hint-placeholder-count="2">
+          <div style="display:flex;flex-direction:column;align-items:{{m.align}};gap:4px">
+            <span style="font:11px ui-monospace,Consolas,monospace;letter-spacing:.1em;color:var(--muted)">{{m.label}}</span>
+            <div style="max-width:78%;padding:10px 14px;border:1px solid var(--ink);background:{{m.bg}};color:{{m.fg}}">{{m.text}}</div>
+          </div>
+        </sc-for>
+        <sc-if value="{{thinking}}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;align-items:center;gap:10px;color:var(--liveText)">
+            <span style="width:10px;height:10px;border-radius:50%;background:var(--live)"></span>
+            <span style="font:12px ui-monospace,Consolas,monospace;letter-spacing:.08em">{{nameUp}} IS THINKING</span>
+          </div>
+        </sc-if>
+      </div>
+
+      <sc-if value="{{confirm}}" hint-placeholder-val="{{ false }}">
+        <div role="alert" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 24px;border-top:2px solid var(--red);background:var(--chip)">
+          <span style="flex:1;min-width:260px"><strong style="color:var(--red)">Hard reset for {{name}}?</strong> This deletes its chat history and remembered facts. It cannot be undone.</span>
+          <button type="button" onClick="{{doReset}}" style="min-height:44px;padding:0 16px;border:1px solid var(--red);background:var(--red);color:var(--bg)">Yes, reset {{name}}</button>
+          <button type="button" onClick="{{cancelReset}}" style="min-height:44px;padding:0 16px;border:1px solid var(--ink);background:var(--bg)">Keep it</button>
+        </div>
+      </sc-if>
+
+      <div style="border-top:2px solid var(--ink);padding:12px 24px;display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;gap:8px">
+          <input aria-label="Message" placeholder="Type a message" value="{{draft}}" onInput="{{onDraft}}" onKeyDown="{{draftKey}}" style="min-height:44px;padding:0 12px;border:1px solid var(--ink);background:var(--bg);flex:1;min-width:0">
+          <button type="button" onClick="{{send}}" style="min-height:44px;padding:0 22px;border:1px solid var(--ink);background:var(--ink);color:var(--bg)">Send</button>
+          <button type="button" onClick="{{stop}}" style="min-height:44px;padding:0 18px;border:1px solid var(--ink);background:var(--bg)">Stop</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <button type="button" onClick="{{newChat}}" style="min-height:44px;padding:0 14px;border:1px solid var(--line);background:var(--bg)">New chat</button>
+          <button type="button" onClick="{{askReset}}" style="min-height:44px;padding:0 14px;border:1px solid var(--red);background:var(--bg);color:var(--red)">Hard reset</button>
+        </div>
+      </div>
+    </section>
+
+    <aside aria-label="{{name}}'s fridge" style="display:flex;flex-direction:column;min-height:0;padding:16px 20px;gap:12px;background:var(--chip)">
+      <div style="display:flex;align-items:baseline;justify-content:space-between">
+        <span style="font:12px ui-monospace,Consolas,monospace;letter-spacing:.1em">{{nameUp}}'S FRIDGE</span>
+        <span style="color:var(--muted)">{{factCount}} of 30 notes</span>
+      </div>
+      <div style="flex:1;min-height:0;overflow-y:auto">
+        <sc-if value="{{noFacts}}" hint-placeholder-val="{{ false }}">
+          <p style="margin:0;color:var(--muted)">Nothing on the fridge yet. Stick up a note and {{name}} will keep it in mind.</p>
+        </sc-if>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+          <sc-for list="{{facts}}" as="f" hint-placeholder-count="3">
+            <div style="background:{{f.tint}};color:var(--ink);padding:12px 12px 4px;display:flex;flex-direction:column;justify-content:space-between;min-height:108px;border:1px solid var(--ink);transform:rotate({{f.tilt}}deg)">
+              <span style="font-size:14px">{{f.text}}</span>
+              <button type="button" aria-label="Forget this note" onClick="{{f.forget}}" style="align-self:flex-end;min-height:44px;padding:0 4px;border:0;background:none;text-decoration:underline">Forget</button>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+      <div>
+        <div style="display:flex;gap:8px">
+          <input aria-label="New fact" placeholder="Something {{name}} should know" value="{{factDraft}}" onInput="{{onFact}}" onKeyDown="{{factKey}}" style="min-height:44px;padding:0 12px;border:1px solid var(--ink);background:var(--bg);flex:1;min-width:0">
+          <button type="button" onClick="{{remember}}" style="min-height:44px;padding:0 14px;border:1px solid var(--ink);background:var(--ink);color:var(--bg)">Remember this</button>
+        </div>
+        <div style="margin-top:10px;height:12px;border:1px solid var(--line);background:var(--grid)"><div style="height:100%;width:{{pct}}%;background:var(--teal)"></div></div>
+        <p style="margin:6px 0 0;color:var(--muted);font-size:13px">{{factsNote}}</p>
+        <p style="margin:2px 0 0;color:var(--muted);min-height:22px">{{note}}</p>
+      </div>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1100,"height":780}}'>
+const LIGHT = { bg: '#f4f1ea', panel: '#f4f1ea', ink: '#17201d', muted: '#5f6b66', line: '#cfc8b8', grid: '#e4dfd3', chip: '#e9e4d8', live: '#b5640c', liveText: '#8a4b06', teal: '#2f7a66', red: '#a63628' };
+const DARK = { bg: '#111413', panel: '#111413', ink: '#e7e3d8', muted: '#9aa19b', line: '#2c312f', grid: '#1b1f1d', chip: '#1c201e', live: '#e3a043', liveText: '#e3a043', teal: '#6fb39d', red: '#e07a66' };
+const TINTS_LIGHT = ['#f1dcae', '#cfe3da', '#ddd7ea'], TINTS_DARK = ['#4a3a1c', '#1f4034', '#352f4d'];
+const MAX_FACT = 300, MAX_FACTS = 30, BUDGET = 2000;
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { dark: null, cur: 0, draft: '', factDraft: '', thinking: false, confirm: false, creating: false,
+      nName: '', nPrompt: '', nModel: '', note: '',
+      personas: [
+        { id: 'sam', name: 'Sam', model: 'qwen2.5:14b', prompt: 'Be short and friendly.',
+          facts: ['We eat dinner at six.', 'Dad is allergic to peanuts.'],
+          msgs: [{ w: 'me', t: 'What is a good snack for tonight?' }, { w: 'ai', t: 'Fruit and cheese. No peanuts, since Dad is allergic, and keep it small: dinner is at six.' }] },
+        { id: 'nana', name: 'Nana', model: 'gemma2:27b', prompt: 'Explain things slowly, with an example.', facts: [], msgs: [] }
+      ] };
+  }
+  componentWillUnmount() { clearTimeout(this._timer); }
+  edit(fn, extra, idx) {
+    const at = idx === undefined ? this.state.cur : idx;
+    const personas = this.state.personas.map((p, i) => (i === at ? fn({ ...p }) : p));
+    this.setState({ personas, ...(extra || {}) });
+  }
+  renderVals() {
+    const s = this.state, p = s.personas[s.cur];
+    const dark = s.dark === null ? !!this.props.dark : s.dark, c = dark ? DARK : LIGHT, tints = dark ? TINTS_DARK : TINTS_LIGHT;
+    const vars = Object.keys(c).map((k) => '--' + k + ':' + c[k]).join(';') + ';--rule:' + c.ink;
+    let used = 0, sent = 0;
+    for (let i = p.facts.length - 1; i >= 0; i--) { if (used + p.facts[i].length + 3 > BUDGET) break; used += p.facts[i].length + 3; sent++; }
+    const cut = p.facts.length - sent;
+    const send = () => {
+      const t = s.draft.trim(), at = s.cur;
+      if (!t || s.thinking) return;
+      this.edit((q) => { q.msgs = q.msgs.concat([{ w: 'me', t }]); return q; }, { draft: '', thinking: true, note: '' });
+      this._timer = setTimeout(() => {
+        this.edit((q) => { q.msgs = q.msgs.concat([{ w: 'ai', t: 'This is a sample reply. In Homeport, the model you picked answers here.' }]); return q; }, { thinking: false }, at);
+      }, 1100);
+    };
+    const remember = () => {
+      const t = s.factDraft.split(/\s+/).join(' ').trim();
+      if (!t) { this.setState({ note: 'A fact needs some text.' }); return; }
+      if (t.length > MAX_FACT) { this.setState({ note: 'A fact is too long (the limit is ' + MAX_FACT + ' characters).' }); return; }
+      if (p.facts.length >= MAX_FACTS) { this.setState({ note: 'Memory is full (' + MAX_FACTS + ' facts); forget one first.' }); return; }
+      this.edit((q) => { q.facts = q.facts.concat([t]); return q; }, { factDraft: '', note: 'Saved. ' + p.name + ' will keep that in mind.' });
+    };
+    return {
+      vars, themeLabel: dark ? 'Light mode' : 'Dark mode', name: p.name, nameUp: p.name.toUpperCase(),
+      toggleDark: () => this.setState({ dark: !dark }),
+      personas: s.personas.map((q, i) => ({ name: q.name, model: q.model, prompt: q.prompt || 'No instructions yet.', initial: q.name.charAt(0).toUpperCase(), on: i === s.cur,
+        border: i === s.cur ? '3px solid ' + c.ink : '1px solid ' + c.line,
+        pick: () => { clearTimeout(this._timer); this.setState({ cur: i, thinking: false, confirm: false, note: '' }); } })),
+      creating: s.creating, createLabel: s.creating ? 'Close' : 'New persona',
+      toggleCreate: () => this.setState({ creating: !s.creating }),
+      nName: s.nName, nPrompt: s.nPrompt, nModel: s.nModel,
+      onNName: (e) => this.setState({ nName: e.target.value }), onNPrompt: (e) => this.setState({ nPrompt: e.target.value }), onNModel: (e) => this.setState({ nModel: e.target.value }),
+      create: () => {
+        const n = s.nName.trim();
+        if (!n) { this.setState({ note: 'A persona needs a name.' }); return; }
+        this.setState({ personas: s.personas.concat([{ id: n.toLowerCase(), name: n, model: s.nModel.trim() || 'default model', prompt: s.nPrompt, facts: [], msgs: [] }]),
+          cur: s.personas.length, creating: false, nName: '', nPrompt: '', nModel: '', note: 'Created ' + n + '.' });
+      },
+      empty: p.msgs.length === 0 && !s.thinking, thinking: s.thinking,
+      msgs: p.msgs.map((m) => ({ text: m.t, label: m.w === 'me' ? 'YOU' : p.name.toUpperCase(), align: m.w === 'me' ? 'flex-end' : 'flex-start',
+        bg: m.w === 'me' ? c.ink : c.bg, fg: m.w === 'me' ? c.bg : c.ink })),
+      factCount: p.facts.length, pct: Math.round((used / BUDGET) * 100),
+      factsNote: 'Room on the fridge: ' + used + ' of ' + BUDGET + ' characters go out with each request.' + (cut > 0 ? ' ' + cut + ' oldest stay saved but are left out.' : ''),
+      facts: p.facts.map((t, i) => ({ text: t, tint: tints[i % 3], tilt: i % 2 === 0 ? -1 : 1,
+        forget: () => this.edit((q) => { q.facts = q.facts.filter((_, j) => j !== i); return q; }, { note: 'Forgotten.' }) })),
+      noFacts: p.facts.length === 0,
+      factDraft: s.factDraft, onFact: (e) => this.setState({ factDraft: e.target.value }), factKey: (e) => { if (e.key === 'Enter') remember(); }, remember,
+      confirm: s.confirm, askReset: () => this.setState({ confirm: true }), cancelReset: () => this.setState({ confirm: false }),
+      doReset: () => { clearTimeout(this._timer); this.edit((q) => { q.msgs = []; q.facts = []; return q; }, { confirm: false, thinking: false, note: 'Hard reset done. ' + p.name + ' starts empty now.' }); },
+      draft: s.draft, onDraft: (e) => this.setState({ draft: e.target.value }), draftKey: (e) => { if (e.key === 'Enter') send(); }, send,
+      stop: () => { if (!s.thinking) return; clearTimeout(this._timer); this.setState({ thinking: false, note: 'Stopped. This exchange may still be saved; use Hard reset to clear it.' }); },
+      newChat: () => this.edit((q) => { q.msgs = []; return q; }, { note: '' }),
+      note: s.note
+    };
+  }
+}
+</script>
+</body>
+</html>

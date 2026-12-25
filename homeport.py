@@ -45,6 +45,7 @@ def _hooks(tracker):
 def _host(base=None):
     """The platform adapters and the root helpers the app layer calls, wired here and nowhere else."""
     resolved = base or homeport_wiring.ollama_base()
+    call, stream = home_chat_model.relay_calls(resolved, life.read_state, os.getpid())
     return types.SimpleNamespace(
         life=life, ollama=ollama, log=homeport_log, server=homeport_server, relay=relay_server, ledger=ledger,
         base=resolved, configured_model=homeport_wiring.configured_model,
@@ -54,9 +55,7 @@ def _host(base=None):
         history=lambda ports: _history(ports), start_relay=lambda ports, tracker, out: _start_relay(ports, tracker, out),
         agent_texts=lambda: _agent_texts(), state=lambda: _state(), exit_later=homeport_exit.exit_later, stop_trace=homeport_exit.trace,
         make_chat=lambda out: home_chat_http.bound_handler(
-            PersonaStore(home_chat_store.default_dir()),
-            lambda req: home_chat_model.ollama_model_call(
-                req, home_chat_model.through_relay(resolved, life.read_state(), os.getpid())), out))
+            PersonaStore(home_chat_store.default_dir()), call, out, model_stream=stream))
 
 
 def _stdin_lines():

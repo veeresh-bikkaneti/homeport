@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home Chat (Fridge board): stats line under each reply, the one delta</title>
+<style>
+:root{--bg:#f4f1ea;--ink:#17201d;--muted:#5f6b66;--line:#cfc8b8;--chip:#e9e4d8;--live:#b5640c;--liveText:#8a4b06}
+.dark{--bg:#111413;--ink:#e7e3d8;--muted:#9aa19b;--line:#2c312f;--chip:#1c201e;--live:#e3a043;--liveText:#e3a043}
+body{margin:0;font:15px/1.5 ui-sans-serif,system-ui,sans-serif}
+.wrap{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.pane{background:var(--bg);color:var(--ink);padding:24px;display:flex;flex-direction:column;gap:12px;border:1px solid var(--line)}
+h1{font-size:18px;margin:0 0 4px}
+p.note{margin:0 0 8px;color:var(--muted);font-size:13px}
+.row{display:flex;flex-direction:column;gap:4px}
+.row.me{align-items:flex-end}.row.bot{align-items:flex-start}
+.lab{font:11px ui-monospace,Consolas,monospace;letter-spacing:.1em;color:var(--muted)}
+.bub{max-width:78%;padding:10px 14px;border:1px solid var(--ink)}
+.me .bub{background:var(--ink);color:var(--bg)}
+.bot .bub{background:var(--chip)}
+.stats{font:11px ui-monospace,Consolas,monospace;letter-spacing:.04em;color:var(--muted)}
+.stats b{font-weight:600;color:var(--ink)}
+.live{color:var(--liveText)}
+.cur{display:inline-block;width:7px;height:15px;background:var(--live);vertical-align:-2px;margin-left:2px}
+.delta{outline:2px dashed var(--live);outline-offset:3px}
+.key{font-size:13px;color:var(--muted);margin-top:8px}
+@media (prefers-reduced-motion:no-preference){.cur{animation:blink 1s steps(2) infinite}@keyframes blink{50%{opacity:0}}}
+@media (max-width:760px){.wrap{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<section class="pane" aria-label="Light mode">
+  <h1>Fridge board: the only new thing</h1>
+  <p class="note">Everything else stays as the approved Fridge board. The dashed outline marks the delta: a small line under each reply, filled from Ollama's own timings.</p>
+
+  <div class="row me"><span class="lab">YOU</span><div class="bub">What is my name?</div></div>
+  <div class="row bot"><span class="lab">SAM'S HELPER</span><div class="bub">Your name is Sam. You told me this morning.</div>
+    <span class="stats delta"><b>14</b> tokens · <b>21.3</b> tok/s · 0.7 s · first word 0.3 s</span></div>
+
+  <div class="row me"><span class="lab">YOU</span><div class="bub">Plan a short grocery list for tacos.</div></div>
+  <div class="row bot"><span class="lab">SAM'S HELPER</span><div class="bub">Tortillas, ground beef or beans, onion, cilantro, lime, salsa, cheese<span class="cur" aria-hidden="true"></span></div>
+    <span class="stats delta live">writing · <b>38</b> tokens · <b>20.8</b> tok/s</span></div>
+
+  <p class="key">While it writes: the line counts up live. When it's done: tokens · tok/s · total time · time to first word. If you stop it: "stopped · N tokens".</p>
+</section>
+<section class="pane dark" aria-label="Dark mode">
+  <h1>Same line, dark mode</h1>
+  <p class="note">Muted text passes 4.5:1 on both backgrounds.</p>
+  <div class="row me"><span class="lab">YOU</span><div class="bub">What is my name?</div></div>
+  <div class="row bot"><span class="lab">SAM'S HELPER</span><div class="bub">Your name is Sam. You told me this morning.</div>
+    <span class="stats delta"><b>14</b> tokens · <b>21.3</b> tok/s · 0.7 s · first word 0.3 s</span></div>
+  <div class="row bot"><span class="lab">SAM'S HELPER</span><div class="bub">Okay, I'll stop there.</div>
+    <span class="stats delta">stopped · <b>9</b> tokens</span></div>
+</section>
+</div>
+</body>
+</html>

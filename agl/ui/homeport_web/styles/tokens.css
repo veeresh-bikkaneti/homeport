@@ -4,17 +4,17 @@
 :root{
   --bg:#f4f1ea; --panel:#f4f1ea; --ink:#17201d; --muted:#5f6b66; --line:#cfc8b8; --grid:#e4dfd3; --rule:#17201d;
   --teal:#2f7a66; --blue:#3f6a8f; --amber:#b5640c; --red:#b23b2c; --violet:#6b5f8f; --ghost:#a7a397;
-  --chip:#e9e4d8; --focus:#b5640c; --live:#b5640c;
+  --chip:#e9e4d8; --focus:#b5640c; --live:#b5640c; --live-text:#8a4b06;
   --mono:ui-monospace,Consolas,monospace; --sans:ui-sans-serif,system-ui,sans-serif;
   color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#111413; --panel:#111413; --ink:#e7e3d8; --muted:#8e958f; --line:#2c312f; --grid:#1b1f1d; --rule:#e7e3d8;
   --teal:#6fb39d; --blue:#86a6c6; --amber:#e3a043; --red:#d86a56; --violet:#a397c4; --ghost:#5a5f5b;
-  --chip:#1c201e; --focus:#e3a043; --live:#e3a043; color-scheme:dark}}
+  --chip:#1c201e; --focus:#e3a043; --live:#e3a043; --live-text:#e3a043; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#111413; --panel:#111413; --ink:#e7e3d8; --muted:#8e958f; --line:#2c312f; --grid:#1b1f1d; --rule:#e7e3d8;
   --teal:#6fb39d; --blue:#86a6c6; --amber:#e3a043; --red:#d86a56; --violet:#a397c4; --ghost:#5a5f5b;
-  --chip:#1c201e; --focus:#e3a043; --live:#e3a043; color-scheme:dark}
+  --chip:#1c201e; --focus:#e3a043; --live:#e3a043; --live-text:#e3a043; color-scheme:dark}
 :root{--sky1:#d3e5de;--sky2:#e8e7d5;--sky3:#f3dcb4;--sea1:#78b6a8;--sea2:#46958a;--sea3:#2c736a;--sand:#e3cf9c;--g1:#5c9f74;--g2:#47875f;--g3:#7dbb8a;--g4:#376e4d;--m1:#7fae9b;--m2:#a1c7b6;--m3:#adc9bd;--m4:#c3dbd0;--moon:#fff1c9;--star:transparent;--halo:#f2b24a;--wall:#f3ead8;--roof:#c4553b;--hull:#7a4b2a;--sail:#ffffff;--tower:#ffffff}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--sky1:#031210;--sky2:#082624;--sky3:#1c3d35;--sea1:#123f38;--sea2:#0a2c28;--sea3:#051b19;--sand:#7d6c4a;--g1:#215a47;--g2:#1a4a3a;--g3:#2d7259;--g4:#123528;--m1:#06191a;--m2:#0f2f2a;--m3:#0a2220;--m4:#12322d;--moon:#f1dfae;--star:#cfe9df;--halo:#e39a2d;--wall:#d9cfba;--roof:#9c3f2c;--hull:#5c381f;--sail:#dfe7ee;--tower:#e7edf0}}
 :root[data-theme="dark"]{--sky1:#031210;--sky2:#082624;--sky3:#1c3d35;--sea1:#123f38;--sea2:#0a2c28;--sea3:#051b19;--sand:#7d6c4a;--g1:#215a47;--g2:#1a4a3a;--g3:#2d7259;--g4:#123528;--m1:#06191a;--m2:#0f2f2a;--m3:#0a2220;--m4:#12322d;--moon:#f1dfae;--star:#cfe9df;--halo:#e39a2d;--wall:#d9cfba;--roof:#9c3f2c;--hull:#5c381f;--sail:#dfe7ee;--tower:#e7edf0}

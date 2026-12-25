@@ -851,21 +851,20 @@ class TestChatUi(unittest.TestCase):
 
     def test_model_text_is_written_as_text_never_as_markup(self):
         comp = self._read("components", "home-chat.js")
-        self.assertIn('addLine("Model", data.reply || "");', comp)
+        self.assertIn('querySelector(".chat-line").textContent += data.text;', comp)
         self.assertIn('el("p", "chat-line", text)', comp)
         self.assertIn("node.textContent = String(text);", self._read("ui", "dom.js"))
         for bad in ("innerHTML", "outerHTML", "insertAdjacentHTML"):
             self.assertNotIn(bad, comp)
 
-    def test_stop_aborts_the_request_and_says_the_exchange_may_still_be_saved(self):
+    def test_stop_aborts_the_request_and_says_how_far_the_reply_got(self):
         comp = self._read("components", "home-chat.js")
         self.assertIn('stopBtn.addEventListener("click", () => { if (controller) controller.abort(); });', comp)
-        self.assertIn('if (err && err.name === "AbortError") note("Stopped. This exchange may still be saved; '
-                      'use Hard reset to clear it.");', comp)
+        self.assertIn('if (ours()) showStats(bubble(), ["stopped", count(tokens, "tokens")]);', comp)
 
     def test_send_and_hard_reset_call_the_api_with_the_right_fields(self):
         comp = self._read("components", "home-chat.js")
-        self.assertIn('call("POST", "/api/chat", { persona_id: who, message: text }, mine.signal);', comp)
+        self.assertIn('call("POST", "/api/chat/stream", { persona_id: who, message: text }, mine.signal);', comp)
         self.assertIn('call("POST", "/api/chat/reset", { persona_id: who, confirm: true });', comp)
         self.assertNotIn("window.confirm(", comp)  # the question is asked on the page now, not in a browser popup
         self.assertIn('el("button", "act chat-danger-ghost", "Hard reset")', comp)

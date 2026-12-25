@@ -1,0 +1,10 @@
+/* timeline.css */
+.tlbox{overflow-x:auto}
+#tl{min-width:720px;width:100%;height:auto;display:block;font:10.5px var(--mono);fill:var(--muted);touch-action:pan-y}
+#tl .lane{fill:var(--grid)}
+#tl .bar{cursor:pointer} #tl .bar:focus{outline:none} #tl .bar:focus rect,#tl .bar.sel rect{stroke:var(--ink);stroke-width:1.2}
+.tlread{font:500 .8rem var(--mono);color:var(--muted);min-height:1.3em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tlread b{color:var(--ink);font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.78rem;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+/* instrument: square corners, no fills behind panels */

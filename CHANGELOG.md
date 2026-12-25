@@ -4,6 +4,9 @@ All the notable changes to Homeport live here, newest first. The format follows 
 
 ## [Unreleased]
 
+- Security: fridge notes can no longer pose as the end of the notes or as a new rule.
+- An empty model reply now says so, instead of showing a blank answer.
+- Setup says what pip will download before it runs.
 - Security: requests to this PC (Ollama, the relay, health checks) no longer go through `HTTP_PROXY` or the system proxy, and coding apps we start are told the same.
 - Security: the coding agent's file tools stay inside the workspace folder, in autonomous mode too.
 - Security: a folder anywhere inside Homeport's own code now sends the agent to `workspace/`, and a model name with a trailing newline is refused.

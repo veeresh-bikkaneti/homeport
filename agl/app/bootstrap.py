@@ -204,6 +204,7 @@ def _ensure_dependencies(venv_python, project_dir, *, ports, out, healthy):
         )
         return
     out("  Installing dependencies from requirements.txt (first run only)...")
+    out("  pip will download google-antigravity, python-dotenv and what they need.")
     req_file = os.path.join(project_dir, "requirements.txt")
     pip_rc, pip_out = _run_captured(
         ports.process,

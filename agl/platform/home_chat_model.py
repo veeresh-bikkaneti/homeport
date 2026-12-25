@@ -17,6 +17,7 @@ log = logging.getLogger(__name__)
 
 TIMEOUT_S = 180  # a cold, partly offloaded model can take minutes to load
 NO_ANSWER = "the model did not answer; check that it is running"
+EMPTY_REPLY = "The model returned nothing; try again."
 
 # The default opener honours HTTP_PROXY, which could carry saved facts off this PC. This one never uses a proxy.
 _NO_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -74,6 +75,8 @@ def ollama_model_call(request, base_url=None, environ=None):
     except (OSError, ValueError, HTTPException):
         raise core.ModelError(NO_ANSWER) from None
     content, thinking = core.extract_reply(data)
+    if not content.strip():
+        raise core.ModelError(EMPTY_REPLY)
     used = _prompt_tokens(data)
     if not (thinking or used):
         return content
@@ -96,13 +99,17 @@ def ollama_stream_call(request, base_url=None, environ=None):
 
 
 def _pieces(resp, model):
+    said = False
     with resp:
         try:
             for line in resp:
                 piece = json.loads(line)
                 if piece.get("error"):
                     raise core.ModelError(NO_ANSWER)
+                said = said or bool(str((piece.get("message") or {}).get("content") or "").strip())
                 if piece.get("done"):
+                    if not said:
+                        raise core.ModelError(EMPTY_REPLY)
                     piece["context"] = _loaded_context(model)
                 yield piece
         except (OSError, ValueError, HTTPException, AttributeError):

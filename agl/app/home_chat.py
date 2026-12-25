@@ -65,8 +65,7 @@ def stream_frames(store, model_stream, persona_id, message, clock):
     message, pieces, generation = _run(store, model_stream, persona_id, message)
 
     def save(text):
-        if text:
-            store.append_exchange(persona_id, message, text, generation)
+        store.append_exchange(persona_id, message, text, generation)
 
     return _frames(pieces, save, lambda: core.clean_history(store.history(persona_id)), started, clock)
 
@@ -99,7 +98,7 @@ def _frames(pieces, save, rows, started, clock):
         yield chat_stream.frame("error", error=str(exc))
     finally:
         pieces.close()
-        if not saved:
+        if not saved and text:  # stopped or cut off: keep what was written
             save("".join(text))
 
 

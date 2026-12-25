@@ -68,6 +68,11 @@ class StreamRouteTests(unittest.TestCase):
         self.assertTrue(self.upstream.closed)
         self.assertEqual(self.saved(), ["hi", "Okay, "])
 
+    def test_a_finished_reply_with_only_thinking_still_keeps_the_question(self):
+        _, frames = self.ask([{"message": {"thinking": "hmm"}}, FINAL])
+        list(frames)
+        self.assertEqual(self.saved(), ["hi", ""])
+
     def test_a_reply_with_no_final_message_is_an_error_not_a_done(self):
         _, frames = self.ask(words("half", final=None))
         self.assertEqual(json.loads(list(frames)[-1])["type"], "error")

@@ -92,7 +92,9 @@ export function goalChannels({ goals, cards, statuses, inline, unread = false })
     const mine = cards.filter((c) => c.goal === g.id).sort((a, b) => rank(b.status) - rank(a.status) || a.id.localeCompare(b.id));
     const done = mine.filter((c) => c.status === "Done").length;
     const started = mine.some((c) => c.status !== "Backlog" && c.status !== "Ready");
-    const state = mine.length && done === mine.length ? "docked" : started || done ? "under-way" : "moored";
+    // A Delivered goal stays docked when someone files more work on it; the note says how much is open.
+    const extra = g.when === "Delivered" ? mine.length - done : 0;
+    const state = mine.length && (done === mine.length || extra) ? "docked" : started || done ? "under-way" : "moored";
     const label = unread && g.when !== "Delivered" ? "Issues not read" : { docked: "Docked", "under-way": "Under way", moored: "Moored" }[state];
     const segs = mine.length
       ? mine.map((c) => `<li data-status="${slug(c.status)}" title="${esc(c.id)}: ${c.status}"><span>${esc(c.id)}</span></li>`).join("")
@@ -100,7 +102,7 @@ export function goalChannels({ goals, cards, statuses, inline, unread = false })
     return `<li class="goal" data-state="${state}" data-when="${slug(g.when)}" style="--gh:${g.hue}">
         <div class="gtop"><span class="gid">${esc(g.id)}</span><b>${esc(g.name)}</b><span class="gwhen">${esc(g.when)}</span></div>
         <div class="gbar"><ol class="channel" role="img" aria-label="${esc(g.id)} ${esc(g.name)}: ${done} of ${mine.length} cards done">${segs}</ol><span class="buoy" aria-hidden="true"></span></div>
-        <p class="gnote"><em>${label}</em> ${done}/${mine.length} · ${inline(g.note)}</p>
+        <p class="gnote"><em>${label}</em> ${done}/${mine.length} · ${extra ? `${plural(extra, "follow-up")} open · ` : ""}${inline(g.note)}</p>
       </li>`;
   }).join("\n      ");
 }

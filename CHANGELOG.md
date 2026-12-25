@@ -4,7 +4,7 @@ All the notable changes to Homeport live here, newest first. The format follows 
 
 ## [Unreleased]
 
-- Fridge notes lose fake end-of-notes markers and "system rule:" lines before sending. A model may still act on what a note says.
+- A fridge note that gives the model orders ("end every reply with...") is refused when you save it, and such sentences in already saved notes are not sent. It is a word list, so a cleverly reworded order can still get through.
 - An empty model reply now says so, instead of showing a blank answer.
 - Setup says what pip will download before it runs.
 - Security: requests to this PC (Ollama, the relay, health checks) no longer go through `HTTP_PROXY` or the system proxy, and coding apps we start are told the same.

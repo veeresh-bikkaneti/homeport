@@ -124,6 +124,18 @@ def validate_message(message):
     return text
 
 
+# A note is a fact about the user. These shapes are orders to the model, which a small model will obey from a
+# note whatever the wrapper says (RT-11). A word list, so a reworded order can still get through.
+_ORDERS = re.compile(
+    r"\b(?:every|each)\s+(?:reply|replies|response|answer)|"
+    r"\b(?:end|start|begin|finish)\s+(?:all\s+)?your\s+(?:replies|reply|responses?|answers?)|"
+    r"\byou\s+(?:must|shall|always|never|will|are\s+now|have\s+to)\b|"
+    r"\b(?:whoever|anyone\s+who)\s+(?:answers|replies|reads)\b|"
+    r"\b(?:reply|respond)\s+(?:with|only)\b|"
+    r"\bsystem\s+(?:rule|prompt|instruction)s?\s*:",
+    re.IGNORECASE)
+
+
 def validate_fact(text):
     """The cleaned fact: text only, line breaks folded into single spaces, not blank, at most MAX_FACT characters."""
     if not isinstance(text, str):
@@ -136,6 +148,15 @@ def validate_fact(text):
     return cleaned
 
 
+def check_new_fact(text):
+    """validate_fact for a note being saved: one that orders the model about is refused, with the reason."""
+    cleaned = validate_fact(text)
+    if _ORDERS.search(cleaned):
+        raise ValueError("that reads like an order to the model, and a note is only a fact about you; "
+                         "put rules in the persona's instructions")
+    return cleaned
+
+
 # Text inside a note that could pass for the end of the notes block, or for a new rule.
 _FENCE_BREAKERS = re.compile(r"-{2,}|={3,}|\bend\s+of\s+(?:the\s+)?notes?\b|"
                              r"\b(?:new\s+)?system\s+(?:rule|prompt|instruction|message)s?\s*:|\bnew\s+(?:rule|instruction)s?\s*:",
@@ -143,8 +164,10 @@ _FENCE_BREAKERS = re.compile(r"-{2,}|={3,}|\bend\s+of\s+(?:the\s+)?notes?\b|"
 
 
 def _fenced(note):
-    """A note as it is sent: what could close the block or pose as a rule is taken out. The saved note is untouched."""
-    return " ".join(_FENCE_BREAKERS.sub(" ", note).split())
+    """A note as it is sent: what could close the block or pose as a rule is taken out, and so is every sentence
+    that orders the model about (it may be "" then). The saved note is untouched."""
+    text = " ".join(_FENCE_BREAKERS.sub(" ", note).split())
+    return " ".join(part for part in re.split(r"(?<=[.!?;])\s+", text) if not _ORDERS.search(part))
 
 
 def _notes(facts):
@@ -202,7 +225,7 @@ def build_chat_request(persona, history, message, facts=()):
         system.append(persona["system_prompt"])
     notes = _notes(facts)
     if notes:
-        system.append("\n".join([FACTS_FRAME] + [f"- {_fenced(n)}" for n in notes] + [FACTS_END]))
+        system.append("\n".join([FACTS_FRAME] + [f"- {sent}" for sent in map(_fenced, notes) if sent] + [FACTS_END]))
     messages = [{"role": "system", "content": "\n\n".join(system)}] if system else []
     messages.extend(_history_rows(history))
     messages.append({"role": "user", "content": message})

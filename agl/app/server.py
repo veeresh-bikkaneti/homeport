@@ -9,6 +9,8 @@ import os
 from agl.app import homeport_life
 from agl.core.vscode_models import DEFAULT_ENDPOINTS
 
+OLLAMA_START_WAIT = 90  # seconds
+
 DEFAULT_OLLAMA_HOSTS = DEFAULT_ENDPOINTS
 
 
@@ -228,12 +230,18 @@ def check_ollama_service(base_url, *, ports, out):
         pid = getattr(proc, "pid", None)  # only an Ollama we started is ours to stop or restart later
         ports.owned_ollama_pid = pid if isinstance(pid, int) and not isinstance(pid, bool) else None
 
-        # Wait up to 12 seconds for Ollama to spin up
-        for _ in range(12):
+        # A first start after a fresh install is slow, so wait by the clock and say that we are still here
+        started = ports.time.monotonic()
+        told = 0
+        while ports.time.monotonic() - started < OLLAMA_START_WAIT:
             ports.time.sleep(1)
             if ports.ollama.check_service(base_url=base_url, timeout=1):  # the HTTP ask lives in agl.platform.ollama
                 out(f"  {_check_mark(ports)} Ollama service successfully started.")
                 return True
+            waited = int(ports.time.monotonic() - started)
+            if waited // 10 > told and waited < OLLAMA_START_WAIT:
+                told = waited // 10
+                out(f"       Still waiting for Ollama to answer ({waited}s of up to {OLLAMA_START_WAIT}s)...")
     except Exception as exc:
         out(f"  Warning: Auto-start attempted but got: {exc}")
 

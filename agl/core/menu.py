@@ -9,6 +9,14 @@ import re
 
 from agl.core import capabilities, usage
 
+CANNOT_CODE = "With 8 GB of memory and no graphics card, the small model that fits here can chat but can't do coding work."
+
+
+def too_small_to_code(vram_gb, ram_gb):
+    """True for a PC with no graphics card and 8 GB of memory or less (README: hardware table)."""
+    return bool(ram_gb) and not vram_gb and ram_gb <= 8.5
+
+
 # Re-check this list when you touch it: `curl -I https://registry.ollama.ai/v2/library/<name>/manifests/<tag>`
 # must return 200, and sizes come from the manifest layers. Nothing here has been run through this
 # project's agent loop yet, so the notes say what is reported, not what we measured.

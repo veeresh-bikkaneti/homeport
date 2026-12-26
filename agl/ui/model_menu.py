@@ -7,6 +7,7 @@ import re
 
 from agl.core import capabilities, flags
 from agl.ui import menu_cursor, newer_menu
+from agl.core import menu as core_menu
 from agl.core.menu import (
     SPEED_FIT,
     TAG_RE,
@@ -73,7 +74,8 @@ def _hardware_line(hardware, plain):
         parts.append(f"memory: {ram_txt} GB")
     if not parts:
         return None
-    return "  " + _sep(plain).join(parts)
+    line = "  " + _sep(plain).join(parts)
+    return f"{line}\n  {core_menu.CANNOT_CODE}" if core_menu.too_small_to_code(vram, ram) else line
 
 
 def _pick_rows(menu):

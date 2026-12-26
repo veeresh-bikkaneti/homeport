@@ -34,7 +34,7 @@ _STATES = re.compile(
     r"we\s+(?:live|have|always|never|eat)\b)", re.IGNORECASE)
 _PASSING = re.compile(
     r"\b(?:today|tonight|tomorrow|yesterday|now|currently|just|still|broken|error|problem|question|idea|trouble|"
-    r"password|passcode|passphrase|pin|cvv|card\s+number|"
+    r"passwords?|passcodes?|passphrases?|pins?|cvvs?|card\s+numbers?|account\s+numbers?|"
     r"sorry|sure|tired|back|ready|here|done|confused|stuck|have\s+to|i\s*(?:['\u2019]?m|\s+am)\s+(?:not\s+)?\w+ing)\b",
     re.IGNORECASE)
 

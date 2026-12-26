@@ -22,7 +22,8 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from agl.core import eval_score  # noqa: E402
-from edit_eval_trial import oracle, run_trial  # noqa: E402
+from agl.platform import process  # noqa: E402
+from edit_eval_trial import InfraError, oracle, run_trial  # noqa: E402
 
 DEFAULT_SUITE = REPO / "evals" / "edit_suite"
 SCRATCH = REPO / "workspace" / "edit-eval"  # gitignored, and ruff skips it
@@ -113,6 +114,15 @@ def _pick(suite, wanted):
     return [d for d in dirs if d.name in names]
 
 
+def _same_setup(out, setup):
+    """False when this run folder already holds rows made with another model, timeout or commit."""
+    path = out / "run.json"
+    if not (out / RESULTS).is_file() or not path.is_file():
+        return True
+    old = json.loads(path.read_text(encoding="utf-8"))
+    return all(old.get(key) == value for key, value in setup.items())
+
+
 def run(args):
     """Run every missing trial, one at a time, in a seeded order, appending a row after each."""
     if (REPO / ".env").exists():
@@ -125,11 +135,20 @@ def run(args):
     order = eval_score.missing_trials(read_rows(out), list(tasks), arms, args.trials)
     random.Random(args.seed).shuffle(order)
     opts = {"model": args.model, "base_url": args.base_url, "timeout": args.timeout}
+    head = process.run(["git", "-C", str(REPO), "rev-parse", "HEAD"], capture_output=True, encoding="utf-8")
+    setup = {**opts, "commit": head.stdout.strip()}
+    if not _same_setup(out, setup):
+        sys.stdout.write(f"refusing to mix runs: {out} has rows from another setup; use a new --out\n")
+        return 2
     (out / "run.json").write_text(json.dumps(
-        {**opts, "seed": args.seed, "arms": arms, "trials": args.trials, "order": order}, indent=2),
+        {**setup, "seed": args.seed, "arms": arms, "trials": args.trials, "order": order}, indent=2),
         encoding="utf-8")
     for done, (task, arm, number) in enumerate(order, 1):
-        row = run_trial(tasks[task], arm, number, out, opts)
+        try:
+            row = run_trial(tasks[task], arm, number, out, opts)
+        except InfraError as error:
+            sys.stdout.write(f"stopped, no row written for {task} {arm} {number}: {error}\n")
+            return 3
         with (out / RESULTS).open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(row) + "\n")
         sys.stdout.write(f"[{done}/{len(order)}] {task} {arm} {number}: "

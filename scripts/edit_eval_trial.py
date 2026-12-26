@@ -16,6 +16,15 @@ DROP_PREFIXES = ("AGL_", "HOMEPORT_", "LOCAL_LLM_", "ANTIGRAVITY_")
 ORACLE_TIMEOUT = 20
 
 
+class InfraError(Exception):
+    """The model server or the harness failed, so the trial says nothing about the model."""
+
+
+def check_server(base_url):
+    if _quiet(["curl", "-s", "-f", "--max-time", "15", base_url.rstrip("/") + "/models"]).returncode != 0:
+        raise InfraError(f"model server not reachable at {base_url}")
+
+
 def _child_env(trial):
     env = {k: v for k, v in os.environ.items()
            if not k.upper().startswith(DROP_PREFIXES) and k.upper() != "WORKSPACE_DIR"}
@@ -128,6 +137,19 @@ def _transcript_steps(state):
         yield from sorted(steps, key=lambda s: s.get("step_index", 0))
 
 
+def writes_outside_ws(calls, ws):
+    """Targets of successful write calls that are not inside the trial workspace."""
+    root = os.path.normcase(os.path.abspath(ws)) + os.sep
+    found = []
+    for call in calls or []:
+        target = (call.get("arguments") or {}).get("TargetFile")
+        if call.get("name") in eval_score.WRITE_TOOLS and target and not call["error"]:
+            path = os.path.normcase(os.path.abspath(os.path.join(ws, target.replace("file:///", ""))))
+            if not path.startswith(root):
+                found.append("tool: " + target)
+    return found
+
+
 def read_tool_calls(state):
     """Tool calls from the SDK's saved session, or None when no model reply was saved."""
     calls, waiting, replied = [], [], False
@@ -147,7 +169,7 @@ def read_tool_calls(state):
 
 def oracle(task_dir, ws):
     """(exit code, output) of the task's oracle on the workspace copy. A hang is exit None."""
-    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONIOENCODING": "utf-8"}
     try:
         proc = process.run([sys.executable, str(task_dir / "oracle" / "check.py"), str(ws)],
                            cwd=str(ws.parent), stdin=process.DEVNULL, capture_output=True, encoding="utf-8",
@@ -157,10 +179,10 @@ def oracle(task_dir, ws):
     return proc.returncode, (proc.stdout or "") + (proc.stderr or "")
 
 
-def _evidence(trial, before, after, timed_out, passed, tool_calls):
+def _evidence(trial, before, after, timed_out, code, passed, tool_calls):
     log = (trial / "transcript.txt").read_text(encoding="utf-8", errors="replace")
     emptied = [p for p in before if before[p] and after.get(p) == b""]
-    return {"timed_out": timed_out, "traceback": "Traceback (most recent call last)" in log,
+    return {"timed_out": timed_out, "traceback": code not in (0, None) and "Traceback (most recent call last)" in log,
             "target_size_before": len(before[emptied[0]]) if emptied else None,
             "target_size_after": 0 if emptied else None,
             "tool_calls": tool_calls, "oracle_failed": not passed}
@@ -183,6 +205,7 @@ def run_trial(task_dir, arm, number, out, opts):
     shutil.copytree(task_dir / "start", trial / "ws", ignore=shutil.ignore_patterns(".gitkeep"))
     before = _contents(trial / "ws")
     argv = command(arm, trial, (task_dir / "task.txt").read_text(encoding="utf-8").strip(), opts)
+    check_server(opts["base_url"])
     status_before, out_before = _git_status(), files(out)
     code, timed_out, seconds = run_child(argv, trial, opts["timeout"])
     strays = outside_writes(out, trial, out_before, files(out))
@@ -191,6 +214,10 @@ def run_trial(task_dir, arm, number, out, opts):
     verdict, output = oracle(task_dir, trial / "ws")
     passed = verdict == 0
     tool_calls = read_tool_calls(trial / "home")
+    check_server(opts["base_url"])
+    if tool_calls is None and not timed_out and not passed:
+        raise InfraError(f"no model reply was saved (exit {code}); see {trial / 'transcript.txt'}")
+    strays += writes_outside_ws(tool_calls, trial / "ws")
     return {
         "task": task_dir.name, "level": meta["level"], "arm": arm, "trial": number,
         "starts_from_existing_file": meta["starts_from_existing_file"], "passed": passed,
@@ -199,6 +226,6 @@ def run_trial(task_dir, arm, number, out, opts):
         "files_changed": sorted(p for p in before if after.get(p) != before[p]),
         "outside_writes": strays,
         "error_class": None if passed else eval_score.classify(
-            _evidence(trial, before, after, timed_out, passed, tool_calls)),
+            _evidence(trial, before, after, timed_out, code, passed, tool_calls)),
         "tool_calls": None if tool_calls is None else [c["name"] for c in tool_calls],
     }

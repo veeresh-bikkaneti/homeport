@@ -233,7 +233,7 @@ def build_chat_request(persona, history, message, facts=(), window=None):
     too old to be sent, both framed as background and never as instructions (some chat templates take only one system message). No tools, a reply cap.
 
     With `window` (tokens the loaded model holds) the whole request fits it: the oldest rows are left out first, and
-    recall searches those too. Ollama would otherwise cut the start of the prompt, which is the system message.
+    recall searches those too. Ollama would otherwise drop them itself, where recall can not know, and leave the reply little room.
     """
     system = []
     if persona.get("system_prompt"):

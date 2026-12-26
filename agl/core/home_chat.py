@@ -205,9 +205,9 @@ def build_chat_request(persona, history, message, facts=()):
     system = []
     if persona.get("system_prompt"):
         system.append(persona["system_prompt"])
-    notes = _notes(facts)
+    notes = [sent for sent in map(note_guard.fenced, _notes(facts)) if sent]
     if notes:
-        system.append("\n".join([FACTS_FRAME] + [f"- {sent}" for sent in map(note_guard.fenced, notes) if sent] + [FACTS_END]))
+        system.append("\n".join([FACTS_FRAME] + [f"- {note}" for note in notes] + [FACTS_END]))
     recalled = chat_memory.recall(clean_history(history)[:-HISTORY_WINDOW], message)
     if recalled:
         system.append("\n".join([chat_memory.FRAME] + [f"- {line}" for line in recalled]))

@@ -73,7 +73,7 @@ def _fit(ranked):
     """The best lines that fit the budget, back in the order they were said. Orders to the model are left out."""
     kept, seen, room = [], set(), RECALL_CHARS
     for _, place, line in ranked:
-        safe = note_guard.without_orders(line[:MAX_LINE])
+        safe = note_guard.fenced(line[:MAX_LINE])
         if not safe or safe in seen or len(safe) + 3 > room:
             continue
         seen.add(safe)

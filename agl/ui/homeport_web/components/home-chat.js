@@ -6,6 +6,7 @@ import { el } from "../ui/dom.js";
 // These mirror agl/core/home_chat.py. A test keeps the two in step, so change them together.
 const MAX_FACTS = 30;
 const FACTS_BUDGET = 2000;  // characters of facts that go out with one request
+const MAX_FACT = 300;       // characters in one fact
 const FACT_OVERHEAD = 3;    // the "- " and the line break in front of each fact
 
 let refs = null;
@@ -13,6 +14,7 @@ let current = null;
 let people = [];
 let controller = null;
 let busy = false;
+const declined = new Set();  // facts answered No on this page, so they are not offered again
 
 function token() {
   const meta = document.querySelector('meta[name="homeport-token"]');
@@ -204,16 +206,52 @@ async function loadDetail() {
   } catch (err) { if (mine === current) note(err && err.message ? err.message : "Could not load that persona."); }
 }
 
+// "Remember this?" under a finished reply: the exact words that would be saved. Only Yes saves them.
+function offerFact(row, text) {
+  if (typeof text !== "string" || !text || declined.has(text)) return;
+  const who = current;
+  const box = el("div", "chat-offer");
+  box.setAttribute("role", "group");
+  box.setAttribute("aria-label", "Remember this?");
+  const head = el("div", "chat-offer-head");
+  head.append(el("strong", "", "Remember this?"), el("span", "chat-mono", text.length + " of " + MAX_FACT + " characters"));
+  const yes = el("button", "act yes", "Yes"); yes.setAttribute("type", "button");
+  const no = el("button", "act", "No"); no.setAttribute("type", "button");
+  const said = el("span", "chat-mono", "Saved only if you say Yes.");
+  said.setAttribute("role", "status");
+  const buttons = el("div", "chat-offer-btns");
+  buttons.append(yes, no, said);
+  box.append(head, el("p", "chat-offer-text", text), buttons);
+  no.addEventListener("click", () => { declined.add(text); box.remove(); refs.msg.focus(); });
+  yes.addEventListener("click", async () => {
+    yes.disabled = true;
+    try {
+      const facts = await saveFact(who, text);
+      if (who !== current) return;
+      renderFacts(facts);
+      const done = el("span", "chat-offer-done", "Saved. It is on the fridge now.");
+      done.setAttribute("role", "status");
+      box.replaceWith(done);
+      refs.msg.focus();
+    } catch (err) { yes.disabled = false; said.textContent = err && err.message ? err.message : "Could not save that fact."; }
+  });
+  row.append(box);
+}
+
+async function saveFact(who, text) {
+  const data = await call("POST", "/api/chat/personas/" + encodeURIComponent(who), { action: "remember", fact: text });
+  return data.facts || [];
+}
+
 async function rememberFact() {
   const text = refs.fact.value;
   if (!current) { note("Pick or create a persona first."); return; }
   const who = current;
   try {
-    const data = await call("POST", "/api/chat/personas/" + encodeURIComponent(who),
-      { action: "remember", fact: text });
+    const facts = await saveFact(who, text);
     if (who !== current) { note("Saved. Switch back to that persona to see its list."); return; }
     refs.fact.value = "";
-    renderFacts(data.facts || []);
+    renderFacts(facts);
     note("Saved. The persona will keep that in mind.");
   } catch (err) { note(err && err.message ? err.message : "Could not save that fact."); }
 }
@@ -312,6 +350,7 @@ async function send() {
       showStats(bubble(), [count(data.tokens, "tokens"), count(data.tok_s, "tok/s"),
         seconds(data.total_s, ""), seconds(data.first_word_s, "first word ")]);
       addThought(data.thinking || "");
+      offerFact(row, data.remember);
       showWindow(data.notice);
     } else if (data.type === "error") { finished = true; note(data.error); }
     refs.log.scrollTop = refs.log.scrollHeight;

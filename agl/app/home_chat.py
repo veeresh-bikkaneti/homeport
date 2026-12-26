@@ -67,10 +67,11 @@ def stream_frames(store, model_stream, persona_id, message, clock):
     def save(text):
         store.append_exchange(persona_id, message, text, generation)
 
-    return _frames(pieces, save, lambda: core.clean_history(store.history(persona_id)), started, clock)
+    offer = core.suggest_fact(message, store.facts(persona_id))
+    return _frames(pieces, save, lambda: core.clean_history(store.history(persona_id)), offer, started, clock)
 
 
-def _frames(pieces, save, rows, started, clock):
+def _frames(pieces, save, rows, offer, started, clock):
     """The frames for `pieces`. Closing this generator (Stop) closes `pieces` and keeps the partial reply."""
     text, thinking, tokens, first, first_word, saved = [], [], 0, None, None, False
     try:
@@ -90,7 +91,7 @@ def _frames(pieces, save, rows, started, clock):
             if piece.get("done"):
                 saved = True
                 save("".join(text))
-                yield _done(piece, "".join(thinking).strip(), rows, clock() - started,
+                yield _done(piece, "".join(thinking).strip(), rows, offer, clock() - started,
                             None if first_word is None else first_word - started)
                 return
         yield chat_stream.frame("error", error="the model stopped before it finished")
@@ -104,11 +105,11 @@ def _frames(pieces, save, rows, started, clock):
             save("".join(text))
 
 
-def _done(final, thinking, rows, total_s, first_word_s):
+def _done(final, thinking, rows, offer, total_s, first_word_s):
     try:
         notice = core.forget_notice(len(rows()), final.get("prompt_eval_count"), final.get("context"))
     except core.NoSuchPersona:
         notice = ""  # deleted while the model was answering
     return chat_stream.frame("done", **chat_stream.timings(final), total_s=round(total_s, 1),
                              first_word_s=None if first_word_s is None else round(first_word_s, 1),
-                             thinking=thinking, notice=notice)
+                             thinking=thinking, notice=notice, remember=offer)

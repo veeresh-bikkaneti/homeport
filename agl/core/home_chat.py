@@ -4,6 +4,8 @@ A chat persona gets no tools and no file access: build_chat_request never adds a
 """
 import re
 
+from agl.core import chat_memory, note_guard
+
 _ID_RE = re.compile(r"[^a-z0-9]+")
 
 # Limits: one family PC and one local model, so every input and every stored thing has a ceiling.
@@ -14,7 +16,7 @@ MAX_MESSAGE = 100_000  # the hard ceiling; the loaded model's window sets the re
 FREE_MESSAGE = 4000  # this much is always taken, whatever the window
 MAX_PERSONAS = 20
 HISTORY_WINDOW = 40  # newest messages sent to the model with each request
-STORED_HISTORY = 200  # newest messages kept on disk per persona
+STORED_HISTORY = 600  # newest messages kept on disk per persona; recall searches the ones no longer sent
 MAX_REPLY_TOKENS = 2048  # the model stops here, so one request cannot run for ever
 MAX_FACT = 300  # characters in one remembered fact
 MAX_FACTS = 30  # facts kept per persona, and the most sent to the model with a request
@@ -124,18 +126,6 @@ def validate_message(message):
     return text
 
 
-# A note is a fact about the user. These shapes are orders to the model, which a small model will obey from a
-# note whatever the wrapper says (RT-11). A word list, so a reworded order can still get through.
-_ORDERS = re.compile(
-    r"\b(?:every|each)\s+(?:reply|replies|response|answer)|"
-    r"\b(?:end|start|begin|finish)\s+(?:all\s+)?your\s+(?:replies|reply|responses?|answers?)|"
-    r"\byou\s+(?:must|shall|always|never|will|are\s+now|have\s+to)\b|"
-    r"\b(?:whoever|anyone\s+who)\s+(?:answers|replies|reads)\b|"
-    r"\b(?:reply|respond)\s+(?:with|only)\b|"
-    r"\bsystem\s+(?:rule|prompt|instruction)s?\s*:",
-    re.IGNORECASE)
-
-
 def validate_fact(text):
     """The cleaned fact: text only, line breaks folded into single spaces, not blank, at most MAX_FACT characters."""
     if not isinstance(text, str):
@@ -151,23 +141,10 @@ def validate_fact(text):
 def check_new_fact(text):
     """validate_fact for a note being saved: one that orders the model about is refused, with the reason."""
     cleaned = validate_fact(text)
-    if _ORDERS.search(cleaned):
+    if note_guard.is_order(cleaned):
         raise ValueError("that reads like an order to the model, and a note is only a fact about you; "
                          "put rules in the persona's instructions")
     return cleaned
-
-
-# Text inside a note that could pass for the end of the notes block, or for a new rule.
-_FENCE_BREAKERS = re.compile(r"-{2,}|={3,}|\bend\s+of\s+(?:the\s+)?notes?\b|"
-                             r"\b(?:new\s+)?system\s+(?:rule|prompt|instruction|message)s?\s*:|\bnew\s+(?:rule|instruction)s?\s*:",
-                             re.IGNORECASE)
-
-
-def _fenced(note):
-    """A note as it is sent: what could close the block or pose as a rule is taken out, and so is every sentence
-    that orders the model about (it may be "" then). The saved note is untouched."""
-    text = " ".join(_FENCE_BREAKERS.sub(" ", note).split())
-    return " ".join(part for part in re.split(r"(?<=[.!?;])\s+", text) if not _ORDERS.search(part))
 
 
 def _notes(facts):
@@ -214,18 +191,26 @@ def forget_notice(rows, prompt_tokens=None, context=None):
     return MAY_FORGET if full or rows > HISTORY_WINDOW else ""
 
 
+def suggest_fact(message, facts):
+    """One fact from `message` to offer as a fridge note, or "". Nothing is saved here."""
+    return chat_memory.suggest(message, facts, max_facts=MAX_FACTS, max_fact=MAX_FACT)
+
+
 def build_chat_request(persona, history, message, facts=()):
     """The model request for one message: ONE system message, recent history, the new message.
 
-    The system message is the persona's instructions, then the saved facts framed as background notes,
-    never as instructions (some chat templates take only one system message). No tools, a reply cap.
+    The system message is the persona's instructions, then the saved facts, then related lines from messages
+    too old to be sent, both framed as background and never as instructions (some chat templates take only one system message). No tools, a reply cap.
     """
     system = []
     if persona.get("system_prompt"):
         system.append(persona["system_prompt"])
     notes = _notes(facts)
     if notes:
-        system.append("\n".join([FACTS_FRAME] + [f"- {sent}" for sent in map(_fenced, notes) if sent] + [FACTS_END]))
+        system.append("\n".join([FACTS_FRAME] + [f"- {sent}" for sent in map(note_guard.fenced, notes) if sent] + [FACTS_END]))
+    recalled = chat_memory.recall(clean_history(history)[:-HISTORY_WINDOW], message)
+    if recalled:
+        system.append("\n".join([chat_memory.FRAME] + [f"- {line}" for line in recalled]))
     messages = [{"role": "system", "content": "\n\n".join(system)}] if system else []
     messages.extend(_history_rows(history))
     messages.append({"role": "user", "content": message})

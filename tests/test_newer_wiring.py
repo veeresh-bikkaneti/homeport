@@ -187,6 +187,14 @@ class Removal(unittest.TestCase):
         self.assertIn("  Could not remove gemma2:27b: boom", fake.said)
         self.assertEqual(lists, [[GEMMA.name]])
 
+    def test_a_removal_leaves_the_set_of_installed_names_too(self):
+        fake = Fake()
+        lists = [[OLD.name, GEMMA.name], {OLD.name, GEMMA.name}]  # the shapes pick.py passes
+        replies = iter(["a", "yes"])
+        newer_menu.offer_removal(fake.session(lists), [], lambda p: next(replies), fake.said.append)
+        self.assertEqual(fake.deleted, [OLD.name, GEMMA.name])
+        self.assertEqual(lists, [[], set()])
+
     def test_space_wording(self):
         fake = Fake([OLD, COPY, NEW])
         fake.remove("a", "", protected=[COPY.name])

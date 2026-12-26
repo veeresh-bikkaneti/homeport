@@ -105,7 +105,8 @@ class Session:
             return False
         self.out(f"  Removed {name}.")
         for names in self.lists:
-            names[:] = [n for n in names if menu._norm(n) != menu._norm(name)]
+            for gone in [n for n in names if menu._norm(n) == menu._norm(name)]:
+                names.remove(gone)  # one is a list, one a set: both can do this
         return True
 
 

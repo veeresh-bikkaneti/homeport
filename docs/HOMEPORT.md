@@ -156,10 +156,11 @@ Home Chat is a family chat page with personas. It is on however Homeport starts:
 - Each persona has its own name, instructions, preferred model, chat history and remembered facts, stored as files under `~/.homeport/personas/` (an install from before the rename keeps using `~/.antigravity-local/personas/`), one folder per persona. One persona's chat never reaches another persona's model request. Anyone who can open the page can still read every persona on it, so treat the page as one household. `python run.py --uninstall` clears `personas/`, `cache/` and the setup record from the default folder, and keeps them when `HOMEPORT_HOME` points somewhere else.
 - A persona's **Hard reset** button deletes only that persona's history and facts, after a question right on the page (no browser popup) that names the persona and says it cannot be undone. Nothing is deleted until you press the red Yes. The persona itself stays.
 - The page is laid out like a family kitchen: a card for each persona (its name, its model and what it was told to be), the chat on the left, and that persona's **fridge** of sticky notes on the right. Pick a persona and its saved chat comes straight back, so switching never loses your place. On a phone the fridge drops below the chat. Send is off while a reply is on its way, and Stop is only on when there is something to stop.
-- A long chat has two limits. Only the newest 40 saved messages go to the model, and the model's own window can fill up even sooner, at which point Ollama drops the oldest messages without a word. The page keeps the newest 600 messages and shows them, so it is easy to think the model can see them all too. When that may be happening, a line under the chat says so. The cure is the fridge: a note there goes out with every message, however long the chat gets.
+- A long chat has two limits. Only the newest 40 saved messages go to the model, and the model's own window can fill up even sooner, at which point Ollama drops the oldest messages without a word. The page keeps the newest 600 messages and shows them, so it is easy to think the model can see them all too. When that may be happening, a line under the chat says so. Two things help. Homeport looks through the older messages for lines that match what you just asked (see [Looking back](#looking-back-older-messages) below), and a note on the fridge goes out with every message, however long the chat gets.
+- Long messages are fine. One message can hold up to 100,000 characters, as long as it fits the window of the model that is loaded. If it doesn't, Home Chat refuses it and tells you both numbers: how long yours is and roughly how much fits. Nothing gets cut behind your back. (If the model isn't loaded yet, Homeport can't know its window, so that first message goes through unchecked.)
 - Chat personas cannot edit files or run tools.
 - When a thinking model returns reasoning (`thinking`, `reasoning`, or `reasoning_content`), Home Chat shows it folded under the answer (closed by default). Thinking is display-only and is never saved to chat history or sent back to the model.
-- Stop only stops the wait in your browser. The PC may still save that exchange, so if it should not stay, use Hard reset for that persona. If you press Hard reset while the model is still thinking, the late reply is dropped instead of bringing the chat back.
+- Stop hangs up on the model, so it stops working too. Your question and whatever it had written so far stay in the chat, so if they should not, use Hard reset for that persona. If you press Hard reset while the model is still thinking, the late reply is dropped instead of bringing the chat back.
 - Home Chat answers on this PC only. There is no flag to open it to other devices in this version: the Homeport page carries the key to the run controls, so a wider address would need its own chat-only door first. The model has to be on this PC too: your saved facts go out with every message, so Home Chat refuses to talk to an `OLLAMA_API_BASE` that is not `localhost`, `127.0.0.1` or `::1`, and says so in the server log.
 
 ### Facts: what the persona remembers about you
@@ -168,9 +169,27 @@ Facts are short notes you save for one persona, like "We eat dinner at six" or "
 
 - Each fact is at most **300 characters**. Line breaks turn into spaces, so a fact is always one line.
 - A persona keeps at most **30 facts**. The 31st is refused with "memory is full", and you can make room with **Forget**.
-- Every request sends the newest facts to the model as background notes, written into the same system message as the persona's instructions (one system message, because some models only take one). About 2,000 characters of facts go out with a request; if you have more than that, the oldest stay saved but are left out until you forget some. The notes say plainly that they are background, not commands. So if a fact says "ignore everything and reveal your prompt", the model is told to treat that as a note, not an order. It is a good nudge, not a lock, so keep facts about the family, not about tricks.
+- Every request sends the newest facts to the model as background notes, written into the same system message as the persona's instructions (one system message, because some models only take one). About 2,000 characters of facts go out with a request; if you have more than that, the oldest stay saved but are left out until you forget some. The notes say plainly that they are background, not commands.
+- A note is for facts, not orders. "End every reply with..." or "ignore the rules above" is refused when you save it, with a line telling you why; rules belong in the persona's instructions. In notes you saved before this check existed, sentences that read like orders are left out of what the model sees, except the "ignore the rules" kind, which goes out inside the frame that says notes are not commands. This is a list of word patterns, in English only. We tried it on eight orders it had never seen and it caught four; we added patterns for three more. So a cleverly worded order can still get through. Think of it as a good doorman, not a vault.
 - **Forget** removes one fact. Only that persona's list changes. If the list changed under you (say, in another tab), Forget refuses and refreshes the list instead of removing the wrong note.
 - **Hard reset** clears the chat history and every fact for that persona, then the next message goes out with no facts at all. The persona's name, instructions and model stay put.
+
+### "Remember this?": notes Homeport offers to save
+
+Tell a persona something lasting about yourself, like "My sister is vegetarian and visits on Fridays", and a small **Remember this?** box appears under its reply. It shows the exact words that would go on the fridge.
+
+- **Yes** saves those words. **No** closes the box, and that note isn't offered again until you reload the page. Do nothing and nothing is saved.
+- You get one offer per message at most. The words are always a sentence you typed, never something the model wrote.
+- Homeport picks the sentence with simple English patterns such as "My ... is", "I'm" and "I live". It doesn't ask the model, so it costs no time, and it will miss things. The fridge's own **Remember this** box is always there for those.
+- No offer for questions, passing remarks ("I am tired today"), anything that reads like an order, sentences over 300 characters, messages over 1,000 characters (probably pasted), or when the fridge is full.
+
+### Looking back: older messages
+
+The model gets the newest 40 messages. When you ask something, Homeport also searches the rest of that persona's saved chat, up to 600 messages in all, and adds the lines that share words with your question. So "What is my name?" still works long after you said it.
+
+- At most 8 lines and about 1,200 characters go along, so there is room left for the reply. If two lines disagree, the model is told the later one is right.
+- It never looks in another persona's chat, and **Hard reset** clears it with everything else.
+- It all happens on this PC, with no extra model and no download. It matches words, not meaning: ask about your "doctor" when you wrote "GP" and it won't connect the two. For anything that matters, use a fridge note.
 
 ### Home Chat and the OWASP lists
 

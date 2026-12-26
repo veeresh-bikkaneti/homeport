@@ -4,7 +4,11 @@ All the notable changes to Homeport live here, newest first. The format follows 
 
 ## [Unreleased]
 
-- A fridge note that gives the model orders ("end every reply with...") is refused when you save it, and such sentences in already saved notes are not sent. It is a word list, so a cleverly reworded order can still get through.
+- Home Chat looks back: when you ask about something said earlier than the newest 40 messages, matching lines from that persona's older chat go along with your question. It keeps 600 messages per persona, up from 200.
+- Home Chat offers to remember: tell a persona a lasting fact and a "Remember this?" box shows the exact note. Nothing is saved unless you press Yes.
+- Home Chat takes long messages, up to what the loaded model's window holds. One that is too long is refused with the numbers.
+- A fridge note that gives the model orders ("end every reply with...") is refused when you save it, and most such sentences in already saved notes are not sent. It is a list of English word patterns, so a cleverly reworded order can still get through.
+- On a PC with 8 GB of memory and no graphics card, the model menu says plainly that the model that fits can chat but can't do coding work (#337).
 - An empty model reply now says so, instead of showing a blank answer.
 - Setup says what pip will download before it runs.
 - Security: requests to this PC (Ollama, the relay, health checks) no longer go through `HTTP_PROXY` or the system proxy, and coding apps we start are told the same.

@@ -6,6 +6,7 @@ import http.client
 import ipaddress
 import json
 import os
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -15,6 +16,53 @@ from agl.core import flags
 # The most get_json and get_text will read. The biggest known reply, a Hugging Face search, is already capped
 # at 3,000,000 bytes by agl/platform/hub.py.
 MAX_BYTES = 16 * 1024 * 1024
+LOOPBACK_NO_PROXY = ("127.0.0.1", "localhost", "::1")
+_AUTHORITY_RE = re.compile(r"^(?:\[([^\]]+)\]|([^:@/\[\]]+))(?::(\d+))?$")
+
+
+def is_loopback_base(base):
+    """True when the base URL names this PC only: localhost, 127.0.0.0/8 or ::1. Anything else, or no host, is False."""
+    try:
+        parsed = urllib.parse.urlsplit(base)
+        host = (parsed.hostname or "").lower()
+    except ValueError:
+        return False
+    m = _AUTHORITY_RE.match(parsed.netloc or "")
+    if not m or (m.group(1) or m.group(2) or "").lower() != host:
+        return False
+    if host == "localhost":
+        return True
+    try:
+        addr = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped:
+        addr = addr.ipv4_mapped
+    return addr.is_loopback
+
+
+class _DirectOnThisPc(urllib.request.ProxyHandler):
+    """The usual proxy settings, except that a request for this PC never goes to a proxy: it would carry the
+    prompt off the machine."""
+
+    def proxy_open(self, req, proxy, type):  # noqa: A002 - urllib's own parameter name
+        if is_loopback_base(req.full_url):
+            return None
+        return super().proxy_open(req, proxy, type)
+
+
+def loopback_no_proxy(environ, system=urllib.request.getproxies):
+    """A copy of `environ` for a program we start: loopback hosts are appended to NO_PROXY, never replacing it.
+    A proxy set only in the system settings is copied in first, because naming NO_PROXY hides it from Python."""
+    env = dict(environ)
+    if not any(key.lower().endswith("_proxy") for key in env):
+        for scheme, address in system().items():
+            if scheme in ("http", "https"):
+                env[f"{scheme.upper()}_PROXY"] = address
+    for key in [k for k in env if k.lower() == "no_proxy"] or ["NO_PROXY"]:
+        hosts = [h.strip() for h in env.get(key, "").split(",") if h.strip()]
+        env[key] = ",".join(hosts + [h for h in LOOPBACK_NO_PROXY if h not in hosts])
+    return env
 
 
 class _SameHostOnly(urllib.request.HTTPRedirectHandler):
@@ -29,8 +77,8 @@ class _SameHostOnly(urllib.request.HTTPRedirectHandler):
 
 
 def same_host_opener():
-    """An opener that follows a redirect only while it stays on the host we asked."""
-    return urllib.request.build_opener(_SameHostOnly)
+    """An opener that follows a redirect only while it stays on the host we asked, and never proxies this PC."""
+    return urllib.request.build_opener(_SameHostOnly, _DirectOnThisPc)
 
 
 _ORIG_URLOPEN = urllib.request.urlopen

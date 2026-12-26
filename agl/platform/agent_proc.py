@@ -16,6 +16,7 @@ from pathlib import Path
 
 from agl.core import flags, handoff as core_handoff
 from agl.core.agent_config import AgentSetupError, agent_command
+from agl.platform import http
 from agl.platform.setup_record import record_setup  # noqa: F401  (setup writes go through this port)
 
 
@@ -117,9 +118,7 @@ def launch(name, model, workspace, call_fn=None, which_fn=None, env=None, prompt
     if not exe:  # a bare name would let the system go looking, maybe in the project folder
         raise AgentSetupError(f"{name} was not found on PATH, so nothing was started.")
     command = argv(exe) if argv else agent_command(name, model, exe, prompt=prompt)
-    if env is not None:
-        return call_fn(command, cwd=workspace, env=env)
-    return call_fn(command, cwd=workspace)
+    return call_fn(command, cwd=workspace, env=http.loopback_no_proxy(os.environ if env is None else env))
 
 
 def git(args, repo, run_fn=None):

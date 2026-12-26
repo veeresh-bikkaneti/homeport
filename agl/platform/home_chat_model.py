@@ -3,7 +3,6 @@
 Reuses agl.platform.ollama.chat_json and the existing base-URL config; no new config, no tools.
 """
 from http.client import HTTPException
-import ipaddress
 import json
 import logging
 import os
@@ -18,31 +17,13 @@ log = logging.getLogger(__name__)
 
 TIMEOUT_S = 180  # a cold, partly offloaded model can take minutes to load
 NO_ANSWER = "the model did not answer; check that it is running"
-_AUTHORITY_RE = re.compile(r"^(?:\[([^\]]+)\]|([^:@/\[\]]+))(?::(\d+))?$")
+EMPTY_REPLY = "The model returned nothing; try again."
 
 # The default opener honours HTTP_PROXY, which could carry saved facts off this PC. This one never uses a proxy.
 _NO_PROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
-def is_loopback_base(base):
-    """True when the base URL names this PC only: localhost, 127.0.0.0/8 or ::1. Anything else, or no host, is False."""
-    try:
-        parsed = urlsplit(base)
-        host = (parsed.hostname or "").lower()
-    except ValueError:
-        return False
-    m = _AUTHORITY_RE.match(parsed.netloc or "")
-    if not m or (m.group(1) or m.group(2) or "").lower() != host:
-        return False
-    if host == "localhost":
-        return True
-    try:
-        addr = ipaddress.ip_address(host)
-    except ValueError:
-        return False
-    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped:
-        addr = addr.ipv4_mapped
-    return addr.is_loopback
+is_loopback_base = http.is_loopback_base
 
 
 def through_relay(base, state, pid):
@@ -61,10 +42,20 @@ def relay_calls(resolved, read_state, pid):
     return (lambda req: ollama_model_call(req, base())), (lambda req: ollama_stream_call(req, base()))
 
 
+def _model_name(model, environ):
+    env = os.environ if environ is None else environ
+    return (model or env.get("LOCAL_LLM_MODEL") or "").strip()
+
+
+def loaded_window(model, environ=None):
+    """The window, in tokens, of the model a persona's chat will use, or None when it is not loaded."""
+    name = _model_name(model, environ)
+    return _loaded_context(name) if name else None
+
+
 def _local_target(request, base_url, environ):
     """(request with its model, base URL), or ModelError when there is no model or the server is not on this PC."""
-    env = os.environ if environ is None else environ
-    model = (request.get("model") or env.get("LOCAL_LLM_MODEL") or "").strip()
+    model = _model_name(request.get("model"), environ)
     if not model:
         raise core.ModelError("this persona has no model yet: type one in the Preferred model box, or set LOCAL_LLM_MODEL")
     request = {**request, "model": model}
@@ -94,10 +85,26 @@ def ollama_model_call(request, base_url=None, environ=None):
     except (OSError, ValueError, HTTPException):
         raise core.ModelError(NO_ANSWER) from None
     content, thinking = core.extract_reply(data)
+    if not content.strip():
+        raise core.ModelError(EMPTY_REPLY)
     used = _prompt_tokens(data)
     if not (thinking or used):
         return content
     return core.ModelReply(content, thinking, used, _loaded_context(request["model"]) if used else None)
+
+
+def _check_fits(request):
+    """Refuse a message the loaded window can't hold: Ollama would cut it without saying so.
+
+    An unloaded model has no known window, so the message goes through. build_chat_request already fits the whole
+    request when it knows the window; this is the last check before the message leaves."""
+    size = sum(len(row["content"]) for row in request["messages"][-1:])
+    if size <= core.FREE_MESSAGE:
+        return
+    window = _loaded_context(request["model"])
+    if window and size > core.message_limit(window):
+        raise ValueError(f"message is too long for this model's window: it has {size} characters and "
+                         f"about {core.message_limit(window)} fit")
 
 
 def ollama_stream_call(request, base_url=None, environ=None):
@@ -105,6 +112,7 @@ def ollama_stream_call(request, base_url=None, environ=None):
 
     The connection opens before this returns. Closing the iterator hangs up, which stops the model."""
     request, base = _local_target(request, base_url, environ)
+    _check_fits(request)
     body = {"model": request["model"], "messages": request["messages"], "stream": True,
             "options": {"num_predict": request.get("max_tokens")}}
     try:
@@ -116,13 +124,17 @@ def ollama_stream_call(request, base_url=None, environ=None):
 
 
 def _pieces(resp, model):
+    said = False
     with resp:
         try:
             for line in resp:
                 piece = json.loads(line)
                 if piece.get("error"):
                     raise core.ModelError(NO_ANSWER)
+                said = said or bool(str((piece.get("message") or {}).get("content") or "").strip())
                 if piece.get("done"):
+                    if not said:
+                        raise core.ModelError(EMPTY_REPLY)
                     piece["context"] = _loaded_context(model)
                 yield piece
         except (OSError, ValueError, HTTPException, AttributeError):

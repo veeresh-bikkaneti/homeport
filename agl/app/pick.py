@@ -500,6 +500,8 @@ def _print_vitals(hw, res, free_vram, free_ram, *, out):
             if res.get("held_vram_gb"):
                 gpu_txt += f" (+{res['held_vram_gb']:.1f} GB held by loaded models, freed when needed)"
     out(f"       Free right now: {gpu_txt} | {free_ram:.1f} GB RAM free | {res['free_disk_gb']:.0f} GB disk free")
+    if menu.too_small_to_code(vram_gb, ram_gb):
+        out("       " + menu.CANNOT_CODE)
 
 
 def _cli_pick(cli_requested_model, installed_models, pool, entries, from_menu, *, ports, out):

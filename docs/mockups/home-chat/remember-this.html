@@ -1,0 +1,165 @@
+<!doctype html><html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Home Chat: Remember this? mockup</title><style>/* tokens.css: the only place colors and type are defined. Instrument look:
+   flat paper or ink, hairline rules, amber reserved for live state and focus.
+   Fonts are system fonts only. The page loads nothing from outside. */
+:root{
+  --bg:#f4f1ea; --panel:#f4f1ea; --ink:#17201d; --muted:#5f6b66; --line:#cfc8b8; --grid:#e4dfd3; --rule:#17201d;
+  --teal:#2f7a66; --blue:#3f6a8f; --amber:#b5640c; --red:#b23b2c; --violet:#6b5f8f; --ghost:#a7a397;
+  --chip:#e9e4d8; --focus:#b5640c; --live:#b5640c; --live-text:#8a4b06;
+  --mono:ui-monospace,Consolas,monospace; --sans:ui-sans-serif,system-ui,sans-serif;
+  color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#111413; --panel:#111413; --ink:#e7e3d8; --muted:#8e958f; --line:#2c312f; --grid:#1b1f1d; --rule:#e7e3d8;
+  --teal:#6fb39d; --blue:#86a6c6; --amber:#e3a043; --red:#d86a56; --violet:#a397c4; --ghost:#5a5f5b;
+  --chip:#1c201e; --focus:#e3a043; --live:#e3a043; --live-text:#e3a043; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#111413; --panel:#111413; --ink:#e7e3d8; --muted:#8e958f; --line:#2c312f; --grid:#1b1f1d; --rule:#e7e3d8;
+  --teal:#6fb39d; --blue:#86a6c6; --amber:#e3a043; --red:#d86a56; --violet:#a397c4; --ghost:#5a5f5b;
+  --chip:#1c201e; --focus:#e3a043; --live:#e3a043; --live-text:#e3a043; color-scheme:dark}
+:root{--sky1:#d3e5de;--sky2:#e8e7d5;--sky3:#f3dcb4;--sea1:#78b6a8;--sea2:#46958a;--sea3:#2c736a;--sand:#e3cf9c;--g1:#5c9f74;--g2:#47875f;--g3:#7dbb8a;--g4:#376e4d;--m1:#7fae9b;--m2:#a1c7b6;--m3:#adc9bd;--m4:#c3dbd0;--moon:#fff1c9;--star:transparent;--halo:#f2b24a;--wall:#f3ead8;--roof:#c4553b;--hull:#7a4b2a;--sail:#ffffff;--tower:#ffffff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--sky1:#031210;--sky2:#082624;--sky3:#1c3d35;--sea1:#123f38;--sea2:#0a2c28;--sea3:#051b19;--sand:#7d6c4a;--g1:#215a47;--g2:#1a4a3a;--g3:#2d7259;--g4:#123528;--m1:#06191a;--m2:#0f2f2a;--m3:#0a2220;--m4:#12322d;--moon:#f1dfae;--star:#cfe9df;--halo:#e39a2d;--wall:#d9cfba;--roof:#9c3f2c;--hull:#5c381f;--sail:#dfe7ee;--tower:#e7edf0}}
+:root[data-theme="dark"]{--sky1:#031210;--sky2:#082624;--sky3:#1c3d35;--sea1:#123f38;--sea2:#0a2c28;--sea3:#051b19;--sand:#7d6c4a;--g1:#215a47;--g2:#1a4a3a;--g3:#2d7259;--g4:#123528;--m1:#06191a;--m2:#0f2f2a;--m3:#0a2220;--m4:#12322d;--moon:#f1dfae;--star:#cfe9df;--halo:#e39a2d;--wall:#d9cfba;--roof:#9c3f2c;--hull:#5c381f;--sail:#dfe7ee;--tower:#e7edf0}
+/* tone names used by components: data-tone="blue|amber|red|teal|violet|muted" */
+[data-tone="blue"]{--tone:var(--blue)}
+[data-tone="amber"]{--tone:var(--amber)}
+[data-tone="red"]{--tone:var(--red)}
+[data-tone="teal"]{--tone:var(--teal)}
+[data-tone="violet"]{--tone:var(--violet)}
+[data-tone="muted"]{--tone:var(--muted)}
+
+/* shell.css: page layout, focus rings, motion rules. Colors come from tokens.css. */
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans);overflow-wrap:break-word}
+.wrap{max-width:1280px;margin:0 auto;padding:20px 16px 48px;display:flex;flex-direction:column;gap:20px;min-width:0}
+.top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:flex-end;justify-content:space-between;border-bottom:2px solid var(--rule);padding-bottom:12px}
+h1{margin:0;font-size:1.7rem;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+h2{margin:0 0 8px;font:600 .78rem var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+.muted{color:var(--muted)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.notice{margin:0;min-height:1.5em;color:var(--live);font-weight:600}
+#deck{display:flex;flex-direction:column;gap:24px;min-width:0;transition:opacity .2s}
+#deck.dim{opacity:.5}
+[data-slot]:empty{display:none}
+[data-slot]{min-width:0}
+.cmdrow,.grid2{display:grid;gap:24px;min-width:0}
+.cmdrow{grid-template-columns:minmax(0,1fr)}
+.grid2{grid-template-columns:minmax(0,1fr)}
+@media (min-width:900px){.grid2{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}}
+.connecting{margin:0}
+button{font:inherit;color:inherit;cursor:pointer;min-height:36px}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.act{margin-top:6px;background:transparent;border:1px solid var(--ink);padding:6px 12px;font-family:var(--mono);font-size:.85rem;max-width:100%;overflow-wrap:anywhere;text-align:left}
+.act:hover:not(:disabled){background:var(--ink);color:var(--bg)}
+.act:disabled{opacity:.5;cursor:not-allowed;border-color:var(--line)}
+
+/* Motion: off stops everything, and reduced-motion users get the same unless they force on. */
+html[data-motion="off"] *,
+html[data-motion="off"] *::before,
+html[data-motion="off"] *::after{animation:none !important;transition:none !important}
+@media (prefers-reduced-motion: reduce){
+  html:not([data-motion="on"]) *,
+  html:not([data-motion="on"]) *::before,
+  html:not([data-motion="on"]) *::after{animation:none !important;transition:none !important}
+}
+
+/* Home Chat: persona cards, the chat, and the fridge of saved notes. Colors come from tokens.css only,
+   so light and dark follow the rest of the page. Hairline rules, square corners, amber only for live state. */
+.home-chat { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.home-chat h2 { margin: 0; }
+.home-chat button, .home-chat input { font: inherit; color: inherit; }
+.home-chat button:focus-visible, .home-chat input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.home-chat [hidden] { display: none !important; }
+.home-chat .act { margin-top: 0; min-height: 44px; }
+.chat-mono { font-family: var(--mono); font-size: .75rem; color: var(--muted); }
+
+/* Persona cards */
+.chat-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.chat-card { display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 10px 12px; text-align: left;
+  background: var(--bg); border: 1px solid var(--line); cursor: pointer; min-width: 0; }
+.chat-card[aria-pressed="true"] { border: 3px solid var(--ink); padding: 8px 10px; }
+.chat-initial { flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
+  background: var(--ink); color: var(--bg); font-size: 1.4rem; font-weight: 600; }
+.chat-card-text { display: flex; flex-direction: column; min-width: 0; }
+.chat-card-head { font-weight: 600; }
+.chat-card-sub { color: var(--muted); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-new { justify-content: center; border: 1px dashed var(--ink); font-family: var(--mono); font-size: .85rem; }
+.chat-create { display: flex; flex-wrap: wrap; gap: 8px; }
+.chat-create input { flex: 1 1 200px; }
+.home-chat input { min-height: 44px; padding: 0 12px; border: 1px solid var(--ink); background: var(--bg); min-width: 0; }
+.home-chat input::placeholder { color: var(--muted); }
+
+/* Chat and fridge side by side, one column on a narrow screen */
+.chat-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); border: 1px solid var(--line); min-width: 0; }
+@media (max-width: 760px) { .chat-grid { grid-template-columns: minmax(0, 1fr); } .chat-fridge { border-left: 0; border-top: 1px solid var(--line); } }
+.chat-main { display: flex; flex-direction: column; min-width: 0; }
+.chat-log { height: 22rem; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.chat-row { display: flex; flex-direction: column; gap: 4px; }
+.chat-row.me { align-items: flex-end; }
+.chat-row.them { align-items: flex-start; }
+.chat-who { font-family: var(--mono); font-size: .7rem; letter-spacing: .1em; color: var(--muted); }
+.chat-line { margin: 0; max-width: 80%; padding: 8px 12px; border: 1px solid var(--ink); background: var(--bg); overflow-wrap: anywhere; white-space: pre-wrap; }
+.chat-row.me .chat-line { background: var(--ink); color: var(--bg); }
+.chat-stats { font-family: var(--mono); font-size: 11px; letter-spacing: .04em; color: var(--muted); }
+.chat-stats strong { font-weight: 600; color: var(--ink); }
+.chat-stats.writing { color: var(--live-text); }
+.chat-row.writing .chat-line::after { content: ""; display: inline-block; width: 7px; height: 15px; background: var(--live);
+  vertical-align: -2px; margin-left: 2px; }
+@media (prefers-reduced-motion: no-preference) { .chat-row.writing .chat-line::after { animation: chat-blink 1s steps(2) infinite; }
+  @keyframes chat-blink { 50% { opacity: 0; } } }
+.chat-thought { max-width: 80%; border: 1px solid var(--line); background: var(--chip); font-size: .85rem; }
+.chat-thought summary { cursor: pointer; padding: 6px 10px; font-family: var(--mono); font-size: .75rem; color: var(--muted); }
+.chat-thought-text { margin: 0; padding: 8px 10px; border-top: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere;
+  font-family: var(--mono); font-size: .78rem; color: var(--muted); max-height: 14rem; overflow-y: auto; }
+.chat-thinking { margin: 0; padding: 0 16px 8px; display: flex; align-items: center; gap: 10px; color: var(--live);
+  font-family: var(--mono); font-size: .75rem; letter-spacing: .08em; }
+.chat-thinking::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--live); }
+.chat-forgets { margin: 0; padding: 0 16px 8px; }
+.chat-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px; border-top: 2px solid var(--red); background: var(--chip); }
+.chat-confirm-text { flex: 1 1 260px; }
+.chat-confirm-text strong { color: var(--red); }
+.home-chat .chat-danger { background: var(--red); border-color: var(--red); color: var(--bg); }
+.home-chat .chat-danger:hover:not(:disabled) { background: var(--red); color: var(--bg); filter: brightness(1.1); }
+.home-chat .chat-danger-ghost { border-color: var(--red); color: var(--red); }
+.chat-compose { border-top: 2px solid var(--ink); padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+.chat-send { display: flex; gap: 8px; }
+.chat-send .chat-msg { flex: 1; }
+.chat-more { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* The fridge */
+.chat-fridge { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; background: var(--chip); border-left: 1px solid var(--line); min-width: 0; }
+.chat-fridge-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.chat-notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-height: 17rem; overflow-y: auto; padding: 4px; }
+.chat-notes > p { grid-column: 1 / -1; margin: 0; }
+.chat-sticky { display: flex; flex-direction: column; justify-content: space-between; min-height: 6.5rem; padding: 10px 10px 2px;
+  border: 1px solid var(--ink); background: color-mix(in srgb, var(--amber) 30%, var(--bg)); color: var(--ink); transform: rotate(-1deg); }
+.chat-sticky:nth-child(even) { transform: rotate(1deg); }
+.chat-sticky:nth-child(3n+2) { background: color-mix(in srgb, var(--teal) 30%, var(--bg)); }
+.chat-sticky:nth-child(3n) { background: color-mix(in srgb, var(--violet) 30%, var(--bg)); }
+.chat-fact { font-size: .9rem; overflow-wrap: anywhere; }
+.chat-forget { align-self: flex-end; min-height: 44px; padding: 0 4px; border: 0; background: none; text-decoration: underline; cursor: pointer; }
+.chat-fact-row { display: flex; gap: 8px; }
+.chat-fact-row input { flex: 1; }
+.chat-meter { height: 12px; border: 1px solid var(--line); background: var(--grid); }
+.chat-meter-fill { height: 100%; width: 0; background: var(--teal); }
+.chat-budget, .chat-status { margin: 0; font-size: .85rem; }
+.chat-status { min-height: 1.4rem; }
+
+/* THE ONE NEW THING: the offer under a finished reply */
+.chat-offer{align-self:flex-start;width:80%;box-sizing:border-box;margin-top:8px;border:1px solid var(--ink);border-left:4px solid var(--teal);background:var(--chip);padding:10px 14px;display:flex;flex-direction:column;gap:8px}
+.chat-offer-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;align-items:baseline}
+.chat-offer-head strong{font-weight:600}
+.chat-offer-text{margin:0;padding:10px 12px;border:1px solid var(--ink);background:color-mix(in srgb,var(--amber) 30%,var(--bg));overflow-wrap:anywhere}
+.chat-offer-btns{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.chat-offer-btns .act{min-width:72px}
+.chat-offer-btns .yes{background:var(--ink);color:var(--bg)}
+.chat-offer-done{margin-top:6px;font-size:.85rem;color:var(--muted)}
+.chat-log{height:auto!important;min-height:22rem}
+.states{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}
+.states .chat-row{border:1px solid var(--line);padding:14px 16px;background:var(--bg);color:var(--ink)}
+.cap{color:var(--muted);font-size:.85rem;margin:0 0 6px}
+@media(max-width:760px){.chat-offer{width:100%}.states{grid-template-columns:minmax(0,1fr)}}
+</style></head><body><div class="wrap"><section class="home-chat"><h2>Home Chat</h2>
+<div class="chat-cards"><button class="chat-card" aria-pressed="true" type="button"><span class="chat-initial">S</span><span class="chat-card-text"><span class="chat-card-head">Sam</span><span class="chat-card-sub">Be short and friendly.</span></span></button><button class="chat-card chat-new" type="button">New persona</button></div>
+<div class="chat-grid"><section class="chat-main"><div class="chat-log"><div class="chat-row me"><span class="chat-who">YOU</span><p class="chat-line">My sister is vegetarian and visits on Fridays. What should I cook?</p></div><div class="chat-row them"><span class="chat-who">SAM</span><p class="chat-line">Good to know. For Friday, try mushroom tacos with beans and lime.</p><span class="chat-stats"><strong>17</strong> tokens · <strong>21.3</strong> tok/s · 0.8 s · first word 0.3 s</span><div class="chat-offer" role="group" aria-label="Remember this?"><div class="chat-offer-head"><strong>Remember this?</strong><span class="chat-mono">46 of 300 characters</span></div><p class="chat-offer-text">My sister is vegetarian and visits on Fridays.</p><div class="chat-offer-btns"><button class="act yes" type="button">Yes</button><button class="act" type="button">No</button><span class="chat-mono">Saved only if you say Yes.</span></div></div></div></div>
+<div class="chat-compose"><div class="chat-send"><input class="chat-msg" placeholder="Type a message" aria-label="Message"><button class="act" type="button">Send</button><button class="act" type="button" disabled>Stop</button></div><div class="chat-more"><button class="act" type="button">New chat</button><button class="act chat-danger-ghost" type="button">Hard reset</button></div></div></section>
+<aside class="chat-fridge"><div class="chat-fridge-head"><span class="chat-mono">THE FRIDGE</span><span class="muted">2 of 30 notes</span></div><div class="chat-notes"><div class="chat-sticky"><span class="chat-fact">We eat dinner at six.</span><button class="chat-forget" type="button">Forget</button></div><div class="chat-sticky"><span class="chat-fact">Dad is allergic to peanuts.</span><button class="chat-forget" type="button">Forget</button></div></div><div class="chat-fact-row"><input placeholder="Something they should know" aria-label="New fact"><button class="act" type="button">Remember this</button></div></aside></div></section>
+<div class="states"><div><p class="cap">After Yes: the offer closes and the note goes on the fridge</p><div class="chat-row them"><span class="chat-who">SAM</span><p class="chat-line">Good to know. For Friday, try mushroom tacos with beans and lime.</p><span class="chat-stats"><strong>17</strong> tokens · <strong>21.3</strong> tok/s · 0.8 s · first word 0.3 s</span><span class="chat-offer-done">Saved. It is on the fridge now.</span></div></div><div data-theme-dark><p class="cap">After No: the offer goes away and nothing is saved</p><div class="chat-row them"><span class="chat-who">SAM</span><p class="chat-line">Good to know. For Friday, try mushroom tacos with beans and lime.</p><span class="chat-stats"><strong>17</strong> tokens · <strong>21.3</strong> tok/s · 0.8 s · first word 0.3 s</span></div></div></div></div></body></html>

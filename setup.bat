@@ -31,6 +31,7 @@ call venv\Scripts\activate.bat
 
 REM Upgrade pip and install requirements
 echo [2/3] Installing dependencies from requirements.txt...
+echo       pip will download: pip itself, google-antigravity, python-dotenv and what they need.
 python -m pip install --upgrade pip >nul 2>&1
 pip install -r requirements.txt
 

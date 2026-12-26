@@ -5,8 +5,11 @@ each session's trajectory to a new antigravity_* folder in the temp folder (conn
 _default_app_data_dir, connections/local/local_connection_config.py _get_or_create_save_dir). Nothing of that is
 in the setup record, so uninstall left it behind. Homeport now names both folders.
 """
+import importlib
 import os
 import tempfile
+
+from agl.app import agent_policy
 
 FOLDER = "agent-state"  # agl/app/uninstall.py AGENT_STATE_NAMES must match
 SDK_MODULE = "google." + "antigravity"
@@ -22,8 +25,13 @@ def state_kwargs(data_dir):
     return {"app_data_dir": app_data, "save_dir": tempfile.mkdtemp(prefix="session-", dir=sessions)}
 
 
+def _sdk_policy():
+    return importlib.import_module(SDK_MODULE + ".hooks.policy")
+
+
 def with_state(config_cls, data_dir_fn):
-    """config_cls, wrapped so every config gets the two folders unless the caller named them.
+    """config_cls, wrapped so every config gets the two folders unless the caller named them, and so file tools
+    stay in the config's workspaces, in asking and autonomous mode alike.
 
     Only the SDK's own class is wrapped: a test's stand-in class is returned as it is, so tests never write to the
     real data folder. A folder that cannot be made leaves the SDK's own defaults in place.
@@ -38,6 +46,9 @@ def with_state(config_cls, data_dir_fn):
             extra = {}
         for key, value in extra.items():
             kwargs.setdefault(key, value)
+        if kwargs.get("workspaces") and kwargs.get("policies"):
+            rules = agent_policy.confinement(_sdk_policy(), kwargs["workspaces"])
+            kwargs["policies"] = [*kwargs["policies"], *rules]
         return config_cls(**kwargs)
 
     return make

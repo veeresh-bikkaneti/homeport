@@ -30,7 +30,9 @@ export function playIsland(canvas) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xd3e5de);
+  // The sky is the page's --sky1 token, so it goes dark when the page does.
+  const sky = () => new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue("--sky1").trim() || "#d3e5de");
+  scene.background = sky();
   const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 200);
   const hemi = new THREE.HemisphereLight(0xfff6e4, 0x46958a, 1.1);
   const sun = new THREE.DirectionalLight(0xfff1d0, 2.2);
@@ -84,10 +86,19 @@ export function playIsland(canvas) {
   function resume() {
     if (!running && !motionOff()) draw();
   }
+  function repaint() {
+    scene.background = sky();
+    if (!running) renderer.render(scene, camera);
+  }
   new MutationObserver(resume).observe(document.documentElement, {
     attributes: true,
     attributeFilter: ["data-motion"],
   });
+  new MutationObserver(repaint).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-theme"],
+  });
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", repaint);
   window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", resume);
 
   new ResizeObserver(fit).observe(canvas);

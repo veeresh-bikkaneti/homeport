@@ -61,6 +61,18 @@
 .chat-send .chat-msg { flex: 1; }
 .chat-more { display: flex; flex-wrap: wrap; gap: 8px; }
 
+/* "Remember this?" under a finished reply (docs/mockups/home-chat/remember-this.html) */
+.chat-offer { align-self: flex-start; width: 80%; box-sizing: border-box; margin-top: 8px; border: 1px solid var(--ink);
+  border-left: 4px solid var(--teal); background: var(--chip); padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; }
+.chat-offer-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; align-items: baseline; }
+.chat-offer-head strong { font-weight: 600; }
+.chat-offer-text { margin: 0; padding: 10px 12px; border: 1px solid var(--ink); background: color-mix(in srgb, var(--amber) 30%, var(--bg)); overflow-wrap: anywhere; }
+.chat-offer-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.chat-offer-btns .act { min-width: 72px; }
+.home-chat .chat-offer-btns .yes { background: var(--ink); color: var(--bg); }
+.chat-offer-done { margin-top: 6px; font-size: .85rem; color: var(--muted); }
+@media (max-width: 760px) { .chat-offer { width: 100%; } }
+
 /* The fridge */
 .chat-fridge { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; background: var(--chip); border-left: 1px solid var(--line); min-width: 0; }
 .chat-fridge-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }

@@ -176,6 +176,11 @@ def write_config(name, model, base_url, *, files, home=None, window=None, source
     return Result(command=core_config.agent_command(name, model), files=[p for p, *_ in plans], changed=changed)
 
 
+def _within(path, root):
+    """True when `path` is `root` or anything under it."""
+    return any(core_config.same_folder(folder, root) for folder in (path, *path.parents))
+
+
 def resolve_workspace(arg, cwd, project_dir, *, mkdir, out=print):
     """The folder the agent works in, and one printed line that says which.
 
@@ -194,8 +199,9 @@ def resolve_workspace(arg, cwd, project_dir, *, mkdir, out=print):
         out(f"       Folder   : {path} (from --workspace)")
         return str(path)
     here = Path(cwd).resolve()
-    if core_config.same_folder(here, project_dir):
-        path = Path(project_dir).resolve() / "workspace"
+    repo = Path(project_dir).resolve()
+    if _within(here, repo) and not _within(here, repo / "workspace"):
+        path = repo / "workspace"
         mkdir(path)
         out(f"       Folder   : {path} (you ran this inside homeport, so the agent works in its "
             "workspace/ folder and not on this repo's own files. To use your own project, add "

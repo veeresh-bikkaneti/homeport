@@ -7,14 +7,15 @@ from agl.core import chat_stream
 from agl.core import home_chat as core
 
 
-def _run(store, model_call, persona_id, message):
-    """(clean message, model result, generation). Only this persona's own folder is read; nothing else reaches the model."""
+def _run(store, model_call, persona_id, message, window_of=None):
+    """(clean message, model result, generation, whether older rows were left out). Only this persona's own folder is read; nothing else reaches the model."""
     message = core.validate_message(message)
     persona = store.get(persona_id)
     generation = store.generation(persona_id)
-    request = core.build_chat_request(persona, store.history(persona_id), message,
-                                      facts=store.facts(persona_id))
-    return message, model_call(request), generation
+    history = store.history(persona_id)
+    request = core.build_chat_request(persona, history, message, facts=store.facts(persona_id),
+                                      window=window_of(persona.get("model")) if window_of else None)
+    return message, model_call(request), generation, core.left_out(history, request)
 
 
 def remember(store, persona_id, fact):
@@ -32,45 +33,53 @@ def _extract_thinking(result):
     return value if isinstance(value, str) else ""
 
 
-def chat(store, model_call, persona_id, message):
+def chat(store, model_call, persona_id, message, window_of=None):
     """Send one message, record both sides in this persona's history (never thinking), return the reply text."""
-    message, result, generation = _run(store, model_call, persona_id, message)
+    message, result, generation, _ = _run(store, model_call, persona_id, message, window_of)
     thinking = _extract_thinking(result)
     reply = str(result) if isinstance(result, str) else "".join(result)
     store.append_exchange(persona_id, message, reply, generation)
     return core.ModelReply(reply, thinking) if thinking else reply
 
 
-def stream_chat(store, model_call, persona_id, message):
+def stream_chat(store, model_call, persona_id, message, window_of=None):
     """Yield reply chunks as they come; history is recorded once the stream finishes (never thinking)."""
-    message, result, generation = _run(store, model_call, persona_id, message)
+    message, result, generation, trimmed = _run(store, model_call, persona_id, message, window_of)
     thinking = _extract_thinking(result)
     used, context = getattr(result, "prompt_tokens", None), getattr(result, "context", None)
     parts = []
     for chunk in (result if not isinstance(result, str) else [result]):
         text = str(chunk)
         parts.append(text)
-        first = len(parts) == 1 and (thinking or used)
-        yield core.ModelReply(text, thinking, used, context) if first else text
+        first = len(parts) == 1 and (thinking or used or trimmed)
+        yield core.ModelReply(text, thinking, used, context, trimmed) if first else text
     store.append_exchange(persona_id, message, "".join(parts), generation)
 
 
-def stream_frames(store, model_stream, persona_id, message, clock):
+def stream_frames(store, model_stream, persona_id, message, clock, window_of=None):
     """Stream one reply as frames (agl.core.chat_stream).
 
     `model_stream(request)` yields Ollama's native chat messages. It is called here, before the first
     frame, so a bad message or a model that does not answer still raises to the caller.
     """
     started = clock()
-    message, pieces, generation = _run(store, model_stream, persona_id, message)
+    message, pieces, generation, trimmed = _run(store, model_stream, persona_id, message, window_of)
 
     def save(text):
         store.append_exchange(persona_id, message, text, generation)
 
-    return _frames(pieces, save, lambda: core.clean_history(store.history(persona_id)), started, clock)
+    def notice(final):
+        try:
+            rows = len(core.clean_history(store.history(persona_id)))
+        except core.NoSuchPersona:
+            return ""  # deleted while the model was answering
+        return core.forget_notice(rows, final.get("prompt_eval_count"), final.get("context"), trimmed)
+
+    offer = core.suggest_fact(message, store.facts(persona_id))
+    return _frames(pieces, save, notice, offer, started, clock)
 
 
-def _frames(pieces, save, rows, started, clock):
+def _frames(pieces, save, notice, offer, started, clock):
     """The frames for `pieces`. Closing this generator (Stop) closes `pieces` and keeps the partial reply."""
     text, thinking, tokens, first, first_word, saved = [], [], 0, None, None, False
     try:
@@ -90,7 +99,7 @@ def _frames(pieces, save, rows, started, clock):
             if piece.get("done"):
                 saved = True
                 save("".join(text))
-                yield _done(piece, "".join(thinking).strip(), rows, clock() - started,
+                yield _done(piece, "".join(thinking).strip(), notice(piece), offer, clock() - started,
                             None if first_word is None else first_word - started)
                 return
         yield chat_stream.frame("error", error="the model stopped before it finished")
@@ -104,11 +113,7 @@ def _frames(pieces, save, rows, started, clock):
             save("".join(text))
 
 
-def _done(final, thinking, rows, total_s, first_word_s):
-    try:
-        notice = core.forget_notice(len(rows()), final.get("prompt_eval_count"), final.get("context"))
-    except core.NoSuchPersona:
-        notice = ""  # deleted while the model was answering
+def _done(final, thinking, notice, offer, total_s, first_word_s):
     return chat_stream.frame("done", **chat_stream.timings(final), total_s=round(total_s, 1),
                              first_word_s=None if first_word_s is None else round(first_word_s, 1),
-                             thinking=thinking, notice=notice)
+                             thinking=thinking, notice=notice, remember=offer)

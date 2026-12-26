@@ -21,7 +21,7 @@ def validate_model_tag(model, pattern):
     """An error message for a tag we refuse, or None when the tag is safe. The shim raises AgentSetupError."""
     if not isinstance(model, str) or not model.strip():
         return "No model name to configure."
-    if not pattern.match(model):
+    if not pattern.fullmatch(model):
         return (f"'{model}' is not a model tag. Use letters, digits and . _ / - with an optional "
                 ":tag, and no leading '-'. Example: qwen3.6:27b")
     return None

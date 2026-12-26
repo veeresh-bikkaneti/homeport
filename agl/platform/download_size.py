@@ -80,6 +80,10 @@ def estimate_gb(tag):
     return float(m.group(1)) * DEFAULT_BPW / 8
 
 
+# Real pull sizes where the parameter-count guess is more than 10% out (llama3.2:3b is really 3.2B).
+PULL_GB = {"llama3.2:3b": 2.0}
+
+
 def resolve(tag, list_gb=None):
     """{"gb": float, "source": "registry" | "list" | "estimate"} for an Ollama tag, or None when nothing is known."""
     if menu.is_hf_tag(tag):
@@ -87,6 +91,7 @@ def resolve(tag, list_gb=None):
     total = ollama_registry_size(tag)
     if total:
         return {"gb": total / 1e9, "source": "registry"}
+    list_gb = list_gb or PULL_GB.get(tag)
     if list_gb:
         return {"gb": list_gb, "source": "list"}
     est = estimate_gb(tag)

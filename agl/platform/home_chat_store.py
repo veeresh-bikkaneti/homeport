@@ -160,7 +160,7 @@ class PersonaStore:
 
     def add_fact(self, persona_id, fact):
         """Save one cleaned fact for this persona. Returns the persona's facts after the save."""
-        text = core.validate_fact(fact)
+        text = core.check_new_fact(fact)
         with self._lock:
             rows = self.facts(persona_id)
             if len(rows) >= core.MAX_FACTS:

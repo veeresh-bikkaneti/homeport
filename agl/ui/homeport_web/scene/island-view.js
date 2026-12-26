@@ -14093,37 +14093,43 @@ function yu(e) {
 		return console.warn("Island view needs WebGL, which this browser or machine will not provide."), null;
 	}
 	t.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)), t.outputColorSpace = N;
-	let n = new zt();
-	n.background = new X(13886942);
-	let r = new Ca(32, 1, .05, 200), i = new da(16774884, 4625802, 1.1), a = new Aa(16773584, 2.2);
-	a.position.set(4, 8, 6), n.add(i, a);
-	let o = new eo(), s = null, c = !1;
-	function l() {
-		let i = e.clientWidth || 720, a = e.clientHeight || 360;
-		t.setSize(i, a, !1), r.aspect = i / Math.max(1, a), r.updateProjectionMatrix(), c || t.render(n, r);
+	let n = new zt(), r = () => new X(getComputedStyle(document.documentElement).getPropertyValue("--sky1").trim() || "#d3e5de");
+	n.background = r();
+	let i = new Ca(32, 1, .05, 200), a = new da(16774884, 4625802, 1.1), o = new Aa(16773584, 2.2);
+	o.position.set(4, 8, 6), n.add(a, o);
+	let s = new eo(), c = null, l = !1;
+	function u() {
+		let r = e.clientWidth || 720, a = e.clientHeight || 360;
+		t.setSize(r, a, !1), i.aspect = r / Math.max(1, a), i.updateProjectionMatrix(), l || t.render(n, i);
 	}
-	function u(e) {
-		let t = new en().setFromObject(e), n = t.getSize(new W()), i = t.getCenter(new W()), a = Math.max(n.x, n.y, n.z, .1) * .7;
-		r.position.set(i.x + a * .2, i.y + a * .45, i.z + a * 2.2), r.lookAt(i), r.near = Math.max(.01, a / 80), r.far = a * 30, r.updateProjectionMatrix();
-	}
-	function d() {
-		c = !0;
-		let e = vu();
-		s && !e && s.update(o.getDelta()), t.render(n, r), e ? c = !1 : requestAnimationFrame(() => {
-			c = !1, d();
-		});
+	function d(e) {
+		let t = new en().setFromObject(e), n = t.getSize(new W()), r = t.getCenter(new W()), a = Math.max(n.x, n.y, n.z, .1) * .7;
+		i.position.set(r.x + a * .2, r.y + a * .45, r.z + a * 2.2), i.lookAt(r), i.near = Math.max(.01, a / 80), i.far = a * 30, i.updateProjectionMatrix();
 	}
 	function f() {
-		!c && !vu() && d();
+		l = !0;
+		let e = vu();
+		c && !e && c.update(s.getDelta()), t.render(n, i), e ? l = !1 : requestAnimationFrame(() => {
+			l = !1, f();
+		});
 	}
-	new MutationObserver(f).observe(document.documentElement, {
+	function p() {
+		!l && !vu() && f();
+	}
+	function m() {
+		n.background = r(), l || t.render(n, i);
+	}
+	new MutationObserver(p).observe(document.documentElement, {
 		attributes: !0,
 		attributeFilter: ["data-motion"]
-	}), window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", f), new ResizeObserver(l).observe(e), l(), new _l().load(_u, (e) => {
+	}), new MutationObserver(m).observe(document.documentElement, {
+		attributes: !0,
+		attributeFilter: ["data-theme"]
+	}), window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", m), window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", p), new ResizeObserver(u).observe(e), u(), new _l().load(_u, (e) => {
 		let t = e.scene;
-		n.add(t), u(t);
+		n.add(t), d(t);
 		let r = e.animations && e.animations[0];
-		r && (s = new $a(t), s.clipAction(r).play(), vu() && s.setTime(0)), d();
+		r && (c = new $a(t), c.clipAction(r).play(), vu() && c.setTime(0)), f();
 	}, void 0, () => console.warn("Island view could not load models/island.glb, so the shore stays dark."));
 }
 export { yu as playIsland };

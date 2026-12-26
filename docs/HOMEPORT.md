@@ -181,13 +181,14 @@ Tell a persona something lasting about yourself, like "My sister is vegetarian a
 - **Yes** saves those words. **No** closes the box, and that note isn't offered again until you reload the page. Do nothing and nothing is saved.
 - You get one offer per message at most. The words are always a sentence you typed, never something the model wrote.
 - Homeport picks the sentence with simple English patterns such as "My ... is", "I'm" and "I live". It doesn't ask the model, so it costs no time, and it will miss things. The fridge's own **Remember this** box is always there for those.
-- No offer for questions, passing remarks ("I am tired today"), anything that reads like an order, sentences over 300 characters, messages over 1,000 characters (probably pasted), or when the fridge is full.
+- No offer for questions, passing remarks ("I am tired today"), sentences that mention a password or PIN, anything that reads like an order, sentences over 300 characters, messages over 1,000 characters (probably pasted), or when the fridge is full.
 
 ### Looking back: older messages
 
 The model gets the newest 40 messages. When you ask something, Homeport also searches the rest of that persona's saved chat, up to 600 messages in all, and adds the lines that share words with your question. So "What is my name?" still works long after you said it.
 
 - At most 8 lines and about 1,200 characters go along, so there is room left for the reply. If two lines disagree, the model is told the later one is right.
+- It reads the first 2,000 characters of each older message, so a pasted book doesn't slow your reply down.
 - It never looks in another persona's chat, and **Hard reset** clears it with everything else.
 - It all happens on this PC, with no extra model and no download. It matches words, not meaning: ask about your "doctor" when you wrote "GP" and it won't connect the two. For anything that matters, use a fridge note.
 

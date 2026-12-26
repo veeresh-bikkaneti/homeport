@@ -11,6 +11,7 @@ from agl.core import note_guard
 RECALL_CHARS = 1200  # about 400 tokens, so recall never crowds out the reply
 RECALL_LINES = 8
 MAX_LINE = 300  # characters of one recalled sentence
+MAX_SEARCHED = 2000  # characters read from each older message, so a pasted book does not hold up a reply
 MAX_OFFER_SOURCE = 1000  # a longer message is probably pasted text, not the user talking about themselves
 
 FRAME = ("Lines from earlier in this chat that may help, oldest first. If two disagree, the later one is right. "
@@ -21,16 +22,19 @@ this that these those what when where who which how why can could would will sho
 so if as from by about tell please know remember say said just not no yes hi hello hey there thanks thank im ve ll re
 """.split())
 _ABOUT_ME = re.compile(r"\b(?:i|me|my|mine)\b", re.IGNORECASE)
-_INTRODUCES = re.compile(r"\b(?:i['\u2019]?m|i\s+am|call\s+me|my\s+name)\b", re.IGNORECASE)
+_INTRODUCES = re.compile(r"\b(?:i['\u2019]?m|i\s+am)\b", re.IGNORECASE)
+# A name given outright: "my name is", "call me", or "I'm" and a capital letter.
+_NAMES = re.compile(r"\b(?:[Mm]y\s+name|[Cc]all\s+me|(?:[Ii]['\u2019]?m|[Ii]\s+am)\s+(?=[^\W\d_a-z]))")
 
 _STATES = re.compile(
     r"^(?:(?:hi|hello|hey|well|so|also|and|by\s+the\s+way|actually)\b[\s,]*)*"
     r"(?:my\s+(?:\w+\s+){1,4}(?:is|are|has|have|likes?|loves?|hates?|lives?|works?)\b|"
-    r"i['\u2019]?m\s|i\s+am\s|i\s+(?:(?:live|work|prefer)\b|(?:like|love|hate)\s+(?!it\b|this\b|that\b)|"
-    r"(?:never|always)\s+(?:eat|drink|wear|take|go|work|walk|sleep|wake)\b)|call\s+me\s|"
+    r"i['\u2019]?m\s|i\s+am\s|i\s+(?:(?:live|work|prefer)\b|(?:like|love|hate)\s+(?!(?:it|this|that|how|you|your)\b)|"
+    r"(?:never|always)\s+(?:eat|drink|wear|take|go|work|walk|sleep|wake)\b)|call\s+me\s+(?!(?:an?|when|if|back|later)\b)|"
     r"we\s+(?:live|have|always|never|eat)\b)", re.IGNORECASE)
 _PASSING = re.compile(
     r"\b(?:today|tonight|tomorrow|yesterday|now|currently|just|still|broken|error|problem|question|idea|trouble|"
+    r"password|passcode|passphrase|pin|cvv|card\s+number|"
     r"sorry|sure|tired|back|ready|here|done|confused|stuck|have\s+to|i\s*(?:['\u2019]?m|\s+am)\s+(?:not\s+)?\w+ing)\b",
     re.IGNORECASE)
 
@@ -51,15 +55,15 @@ def recall(older, message):
 
     Rare shared words count most and the user's own words count more than a reply. A question about the user's name
     also finds "I'm Priya", which shares no word with it. Between equals the newer line wins."""
-    lines = [(row["role"] == "user", line) for row in older for line in _sentences(row["content"])]
-    asked, words = _words(message), [_words(line) for _, line in lines]
+    lines = [(row["role"] == "user", line) for row in older for line in _sentences(row["content"][:MAX_SEARCHED])]
+    asked, words = _words(message[:MAX_SEARCHED] + " " + message[-MAX_SEARCHED:]), [_words(line) for _, line in lines]
     who = bool(_ABOUT_ME.search(message)) and (not asked or "name" in asked)
     seen_in = {word: sum(word in found for found in words) for word in asked}
     scored = []
     for place, (mine, line) in enumerate(lines):
         score = sum(math.log(1 + len(lines) / seen_in[word]) for word in asked & words[place]) * (1.5 if mine else 1)
-        if who and mine and _INTRODUCES.search(line):
-            score += 1.5
+        if who and mine:
+            score += 10 if _NAMES.search(line) else 1.5 if _INTRODUCES.search(line) else 0
         if score:
             scored.append((score, place, line))
     return _fit(sorted(scored, reverse=True))
@@ -69,7 +73,7 @@ def _fit(ranked):
     """The best lines that fit the budget, back in the order they were said. Orders to the model are left out."""
     kept, seen, room = [], set(), RECALL_CHARS
     for _, place, line in ranked:
-        safe = note_guard.without_orders(line)[:MAX_LINE]
+        safe = note_guard.without_orders(line[:MAX_LINE])
         if not safe or safe in seen or len(safe) + 3 > room:
             continue
         seen.add(safe)

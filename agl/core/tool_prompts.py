@@ -16,6 +16,12 @@ FILE_TOOL_SCHEMAS = {
         ("AbsolutePath", "toolSummary", "toolAction"),
         ("ContentOffset", "EndLine", "StartLine"),
     ),
+    # Added 2026-12-26 from tests/data/tool_schemas_0_1_23.json (SDK 0.1.23); the wire name is replace_file_content.
+    "replace_file_content": (
+        ("TargetFile", "Instruction", "Description", "AllowMultiple", "TargetContent", "ReplacementContent",
+         "StartLine", "EndLine", "toolSummary", "toolAction"),
+        ("TargetLintErrorIds",),
+    ),
 }
 
 _ARG_HINTS = {

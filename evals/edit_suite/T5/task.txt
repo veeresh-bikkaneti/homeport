@@ -1,0 +1,7 @@
+notes.txt holds messy "name: value" lines. Write parse_notes.py in the workspace root. Running "python parse_notes.py" from that folder reads notes.txt and prints one JSON object to stdout, and nothing else.
+
+Cleaning rules:
+- Ignore blank lines, lines whose first non-space character is #, and lines with no colon.
+- Split each remaining line at its first colon.
+- Trim spaces around the name and the value. Lowercase the name. Keep the value exactly as trimmed, as a string (it may be empty).
+- When a name appears more than once, the last one wins.

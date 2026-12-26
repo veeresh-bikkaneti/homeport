@@ -1,0 +1,3 @@
+Bug report: "Totals are wrong when the cart has a duplicate item." receipt.total_for(entries) takes a list of [name, unit_price, quantity] entries and returns the total.
+
+Find the cause and fix it. Totals stay rounded to 2 decimals.

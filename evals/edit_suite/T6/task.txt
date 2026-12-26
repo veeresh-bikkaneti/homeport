@@ -1,0 +1,3 @@
+utils.py has five functions with no docstrings and no type hints. Give every one of them a docstring, a type annotation on each parameter and a return annotation.
+
+Do not change what any function does, and keep the names and parameters.

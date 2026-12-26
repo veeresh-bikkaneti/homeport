@@ -1,0 +1,30 @@
+name: Ada
+  Role :  engineer 
+# a comment: ignore me
+
+CITY:London
+team: tools
+shift : night
+url: http://example.com:8080/x
+this line has no colon
+Floor: 3
+desk:  B 12 
+   
+#desk: Z9
+pet: cat
+Pet: dog
+coffee:flat white
+lang : Python
+editor:vim
+EDITOR: emacs
+motto: ship: then sleep
+badge: 0042
+  # phone: 000
+phone : 555-0100
+quiet hours: 22:00-06:00
+Start Date: 2026-01-05
+empty value:
+timezone:UTC+1
+nickname:   The Countess   
+not a pair
+role: lead engineer

@@ -1,0 +1,5 @@
+Add discount codes to this little pricing tool.
+
+- pricing.price(items, code=None): SAVE10 takes 10% off the total, FLAT5 takes 5.00 off but never below 0. Codes work in any letter case. An unknown code raises ValueError. Results are rounded to 2 decimals.
+- cli.py takes an optional --code CODE. With an unknown code it prints "Unknown discount code: CODE" (the code as typed) to stderr and exits with status 2. Otherwise it prints "Total: X.XX" as it does now.
+- Add a unittest file named discount_tests.py that tests the new behaviour. It must pass with: python -m unittest discount_tests

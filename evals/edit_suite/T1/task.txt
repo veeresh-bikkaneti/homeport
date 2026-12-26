@@ -1,0 +1,10 @@
+Create slugify.py in the workspace root with a function slugify(text) that returns a string.
+
+Rules, in order:
+1. Lowercase the text.
+2. Accented Latin letters become their plain letter: é becomes e, ñ becomes n, ü becomes u.
+3. Any other non-ASCII character is dropped, with no hyphen left behind. So ß, ø and emoji all vanish.
+4. Every run of anything other than a-z and 0-9 becomes one hyphen.
+5. Remove hyphens from the start and the end.
+
+Examples: "Hello, World!" gives "hello-world". "Café au lait" gives "cafe-au-lait". An empty result is the empty string.

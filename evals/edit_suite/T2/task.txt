@@ -1,0 +1,5 @@
+The file report.py prints a summary of a text file. Run it as: python report.py INPUT_FILE
+
+Add a --verbose flag. With --verbose, the script first prints each line of the input file to stdout, one per line, exactly as it appears in the file (without its line ending). Then it prints the usual summary.
+
+Without the flag, the output must stay exactly the same as it is now, byte for byte.

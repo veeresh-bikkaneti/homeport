@@ -132,6 +132,14 @@ class ClassifyTests(unittest.TestCase):
         calls = [write_call(), {"name": "nope", "arguments": {}, "error": None}]
         self.assertEqual(classify({"tool_calls": calls, "oracle_failed": False}), "unknown")
 
+    def test_call_saved_without_ui_labels_is_not_a_wrong_argument(self):
+        calls = [write_call(Description=None, toolSummary=None, toolAction=None)]
+        self.assertEqual(classify({"tool_calls": calls, "oracle_failed": True}), "wrong_content")
+
+    def test_missing_overwrite_argument_is_not_a_refused_overwrite(self):
+        calls = [write_call(error="invalid tool call error (invalid_args) argument Overwrite not found")]
+        self.assertEqual(classify({"tool_calls": calls}), "wrong_tool_or_argument")
+
     def test_refused_overwrite(self):
         calls = [write_call(error="File already exists; set Overwrite to true")]
         self.assertEqual(classify({"tool_calls": calls}), "refused_overwrite")

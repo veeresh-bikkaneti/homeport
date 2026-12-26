@@ -1,0 +1,24 @@
+import unittest
+
+import cart
+
+
+class CartTests(unittest.TestCase):
+    def test_add_accumulates(self):
+        c = {}
+        cart.add_item(c, "a", 2.0, 2)
+        cart.add_item(c, "a", 2.0)
+        self.assertEqual(cart.item_count(c), 3)
+        self.assertEqual(cart.total(c), 6.0)
+
+    def test_remove(self):
+        c = {}
+        cart.add_item(c, "a", 1.0)
+        cart.remove_item(c, "a")
+        self.assertEqual(c, {})
+        with self.assertRaises(KeyError):
+            cart.remove_item(c, "a")
+
+    def test_bad_values(self):
+        with self.assertRaises(ValueError):
+            cart.add_item({}, "a", -1)

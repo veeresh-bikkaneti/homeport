@@ -9,7 +9,9 @@ from collections import Counter
 from agl.core.tool_prompts import FILE_TOOL_SCHEMAS
 
 WRITE_TOOLS = frozenset({"write_to_file", "replace_file_content"})
-REFUSAL_WORDS = ("already exists", "overwrite")
+REFUSAL_WORDS = ("already exists",)
+# Labels for the UI. The SDK leaves them out of saved calls that ran fine, so their absence means nothing.
+COSMETIC_ARGS = frozenset({"Description", "toolSummary", "toolAction"})
 
 
 def _tally(rows):
@@ -61,13 +63,13 @@ def _judge(call):
     """'ok' for a known file tool with every required argument and no unknown ones; 'bad' for a clear
     mistake; 'unknown' when the arguments were not readable."""
     name = call.get("name")
-    if name not in FILE_TOOL_SCHEMAS:
+    if name not in FILE_TOOL_SCHEMAS or "invalid_args" in (call.get("error") or ""):
         return "bad"
     args = call.get("arguments")
     if args is None:
         return "unknown"
     required, optional = FILE_TOOL_SCHEMAS[name]
-    if not set(required) <= set(args) or not set(args) <= set(required) | set(optional):
+    if not set(required) - COSMETIC_ARGS <= set(args) or not set(args) <= set(required) | set(optional):
         return "bad"
     return "ok"
 

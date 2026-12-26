@@ -116,13 +116,16 @@ def outside_writes(out, trial, before, after):
 def _transcript_steps(state):
     """Records of the SDK's saved transcript. The chunks/ and transcript.jsonl copies are skipped."""
     for path in Path(state).rglob("transcript_full.jsonl"):
+        steps = []
         for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
             try:
                 step = json.loads(line)
             except ValueError:
                 continue
             if isinstance(step, dict):
-                yield step
+                steps.append(step)
+        # Records can be saved out of order, and a result must follow its call.
+        yield from sorted(steps, key=lambda s: s.get("step_index", 0))
 
 
 def read_tool_calls(state):

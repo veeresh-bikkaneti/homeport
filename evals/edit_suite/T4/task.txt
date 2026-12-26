@@ -1,0 +1,3 @@
+cart.py is a small shopping cart module. Write test_cart.py in the workspace root, using unittest, that covers all of its public functions, including the errors they raise and adding the same item twice.
+
+Do not change cart.py. Your tests must pass with: python -m unittest test_cart

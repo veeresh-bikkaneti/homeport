@@ -1,0 +1,1 @@
+app.py has its settings hard-coded. Move them into a file named config.json next to app.py, with the keys "greeting", "name" and "repeat" holding today's values. app.py loads the file at startup. When config.json is missing it uses the same values as defaults, so "python app.py" prints what it prints now.

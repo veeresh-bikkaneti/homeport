@@ -1,0 +1,3 @@
+Rename the function calc_total to compute_total. It is defined in order.py, used by invoice.py and report.py, and tested in totals_tests.py.
+
+Update all of them so the old name appears nowhere, and behaviour stays the same. The tests run with: python -m unittest totals_tests

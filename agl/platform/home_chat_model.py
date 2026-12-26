@@ -42,10 +42,20 @@ def relay_calls(resolved, read_state, pid):
     return (lambda req: ollama_model_call(req, base())), (lambda req: ollama_stream_call(req, base()))
 
 
+def _model_name(model, environ):
+    env = os.environ if environ is None else environ
+    return (model or env.get("LOCAL_LLM_MODEL") or "").strip()
+
+
+def loaded_window(model, environ=None):
+    """The window, in tokens, of the model a persona's chat will use, or None when it is not loaded."""
+    name = _model_name(model, environ)
+    return _loaded_context(name) if name else None
+
+
 def _local_target(request, base_url, environ):
     """(request with its model, base URL), or ModelError when there is no model or the server is not on this PC."""
-    env = os.environ if environ is None else environ
-    model = (request.get("model") or env.get("LOCAL_LLM_MODEL") or "").strip()
+    model = _model_name(request.get("model"), environ)
     if not model:
         raise core.ModelError("this persona has no model yet: type one in the Preferred model box, or set LOCAL_LLM_MODEL")
     request = {**request, "model": model}
@@ -86,7 +96,8 @@ def ollama_model_call(request, base_url=None, environ=None):
 def _check_fits(request):
     """Refuse a message the loaded window can't hold: Ollama would cut it without saying so.
 
-    An unloaded model has no known window, so the message goes through."""
+    An unloaded model has no known window, so the message goes through. build_chat_request already fits the whole
+    request when it knows the window; this is the last check before the message leaves."""
     size = sum(len(row["content"]) for row in request["messages"][-1:])
     if size <= core.FREE_MESSAGE:
         return

@@ -20,8 +20,10 @@ def _body(body):
     return data if isinstance(data, dict) else {}
 
 
-def handle(method, path, body, *, store, model_call, enabled=True, log=None, model_stream=None):
-    """One Home Chat request. 404 when the feature is off. `log` (optional) hears one line per hidden failure."""
+def handle(method, path, body, *, store, model_call, enabled=True, log=None, model_stream=None,
+           window_of=None):
+    """One Home Chat request. 404 when the feature is off. `log` (optional) hears one line per hidden failure.
+    `window_of(model)` (optional) gives the loaded window in tokens, or None."""
     if not enabled:
         return 404, {"error": "not found"}
     clean = path.split("?", 1)[0]
@@ -29,8 +31,8 @@ def handle(method, path, body, *, store, model_call, enabled=True, log=None, mod
         if method == "POST" and clean == "/api/chat/stream" and model_stream:
             data = _body(body)
             return 200, chat_app.stream_frames(store, model_stream, data.get("persona_id", ""),
-                                               data.get("message", ""), time.monotonic)
-        return _route(method, clean, _body(body), store, model_call)
+                                               data.get("message", ""), time.monotonic, window_of)
+        return _route(method, clean, _body(body), store, model_call, window_of)
     except core.NoSuchPersona:
         return 404, {"error": "no such persona"}
     except core.ModelError as exc:
@@ -45,16 +47,18 @@ def handle(method, path, body, *, store, model_call, enabled=True, log=None, mod
         return 500, {"error": "chat storage failed"}
 
 
-def bound_handler(store, model_call, log=None, model_stream=None):
+def bound_handler(store, model_call, log=None, model_stream=None, window_of=None):
     """(method, path, headers, body) -> (status, payload) for the Homeport router. Headers are ignored here."""
     def handle_request(method, path, headers, body):
-        return handle(method, path, body, store=store, model_call=model_call, log=log, model_stream=model_stream)
+        return handle(method, path, body, store=store, model_call=model_call, log=log, model_stream=model_stream,
+                      window_of=window_of)
 
     return handle_request
 
 
-def _chat_response(store, model_call, data):
-    chunks = list(chat_app.stream_chat(store, model_call, data.get("persona_id", ""), data.get("message", "")))
+def _chat_response(store, model_call, data, window_of):
+    chunks = list(chat_app.stream_chat(store, model_call, data.get("persona_id", ""), data.get("message", ""),
+                                       window_of))
     thinking = next((getattr(c, "thinking", "") for c in chunks if getattr(c, "thinking", "")), "")
     payload = {"reply": "".join(str(c) for c in chunks)}  # the page reads one reply; no chunk list goes back
     if thinking:
@@ -64,7 +68,8 @@ def _chat_response(store, model_call, data):
         rows = len(core.clean_history(store.history(data.get("persona_id", ""))))
     except core.NoSuchPersona:
         return 200, payload  # deleted while the model was answering; the reply still counts
-    return 200, _noticed(payload, rows, getattr(used, "prompt_tokens", None), getattr(used, "context", None))
+    return 200, _noticed(payload, rows, getattr(used, "prompt_tokens", None), getattr(used, "context", None),
+                         any(getattr(c, "trimmed", False) for c in chunks))
 
 
 def _noticed(payload, *measures):
@@ -72,14 +77,14 @@ def _noticed(payload, *measures):
     return {**payload, "notice": notice} if notice else payload
 
 
-def _route(method, path, data, store, model_call):
+def _route(method, path, data, store, model_call, window_of):
     if path == "/api/chat/personas" and method == "GET":
         return 200, {"personas": store.list()}
     if path == "/api/chat/personas" and method == "POST":
         persona = store.create(data.get("name", ""), data.get("system_prompt", ""), data.get("model", ""))
         return 201, {"persona": persona}
     if path == "/api/chat" and method == "POST":
-        return _chat_response(store, model_call, data)
+        return _chat_response(store, model_call, data, window_of)
     if path == "/api/chat/reset" and method == "POST":
         store.hard_reset(data.get("persona_id", ""), confirm=data.get("confirm") is True)
         return 200, {"reset": data.get("persona_id", "")}

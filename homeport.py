@@ -55,7 +55,8 @@ def _host(base=None):
         history=lambda ports: _history(ports), start_relay=lambda ports, tracker, out: _start_relay(ports, tracker, out),
         agent_texts=lambda: _agent_texts(), state=lambda: _state(), exit_later=homeport_exit.exit_later, stop_trace=homeport_exit.trace,
         make_chat=lambda out: home_chat_http.bound_handler(
-            PersonaStore(home_chat_store.default_dir()), call, out, model_stream=stream))
+            PersonaStore(home_chat_store.default_dir()), call, out, model_stream=stream,
+            window_of=home_chat_model.loaded_window))
 
 
 def _stdin_lines():

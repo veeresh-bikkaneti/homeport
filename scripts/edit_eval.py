@@ -1,6 +1,7 @@
 """Driver for the Homeport edit eval: the oracle selftest and the summary of a finished run.
 
   python scripts/edit_eval.py --selftest [--suite DIR]   check every task's oracle, with no model
+  python scripts/edit_eval.py --arms A,B --out DIR       run the missing trials, one at a time
   python scripts/edit_eval.py --summary --out DIR        print the aggregates of DIR/results.jsonl as JSON
 
 Each oracle is run twice: on a copy of `start/` (must fail, exit 1) and on `start/` plus `oracle/reference/`
@@ -8,7 +9,7 @@ Each oracle is run twice: on a copy of `start/` (must fail, exit 1) and on `star
 """
 import argparse
 import json
-import os
+import random
 import shutil
 import sys
 import time
@@ -18,12 +19,13 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 from agl.core import eval_score  # noqa: E402
-from agl.platform import process  # noqa: E402
+from edit_eval_trial import oracle, run_trial  # noqa: E402
 
 DEFAULT_SUITE = REPO / "evals" / "edit_suite"
-SCRATCH = REPO / ".claude-tmp" / "edit-eval"
-ORACLE_TIMEOUT = 20  # seconds; the oracle itself promises to finish in 20 s
+SCRATCH = REPO / "workspace" / "edit-eval"  # gitignored, and ruff skips it
 WORKERS = 4
 RESULTS = "results.jsonl"
 
@@ -37,7 +39,7 @@ def _task_dirs(suite):
 def _materialize(task_dir, trial_dir, with_reference):
     """Copy start/ into trial_dir/ws, and lay the reference over it when asked. Returns the ws path."""
     ws = trial_dir / "ws"
-    shutil.copytree(task_dir / "start", ws)
+    shutil.copytree(task_dir / "start", ws, ignore=shutil.ignore_patterns(".gitkeep"))
     if with_reference:
         reference = task_dir / "oracle" / "reference"
         for src in (p for p in reference.rglob("*") if p.is_file()):
@@ -49,19 +51,6 @@ def _materialize(task_dir, trial_dir, with_reference):
     return ws
 
 
-def _run_oracle(task_dir, trial_dir):
-    """(exit code, output) of the task's oracle on trial_dir. A hang counts as exit None."""
-    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
-    try:
-        proc = process.run([sys.executable, str(task_dir / "oracle" / "check.py"), str(trial_dir)],
-                           cwd=str(trial_dir), stdin=process.DEVNULL, capture_output=True,
-                           encoding="utf-8", errors="replace", timeout=ORACLE_TIMEOUT, env=env,
-                           creationflags=process.CREATE_NO_WINDOW)
-    except process.TimeoutExpired:
-        return None, "oracle timed out"
-    return proc.returncode, (proc.stdout or "") + (proc.stderr or "")
-
-
 def _first_line(text):
     lines = [line for line in text.splitlines() if line.strip()]
     return lines[0][:100] if lines else ""
@@ -71,11 +60,9 @@ def _selftest_task(task_dir, run_root):
     """(ok, one-line report) for one task: the start must fail and the reference must pass."""
     tid = task_dir.name
     start_trial = run_root / f"{tid}-start"
-    _materialize(task_dir, start_trial, with_reference=False)
-    start_code, start_out = _run_oracle(task_dir, start_trial)
+    start_code, start_out = oracle(task_dir, _materialize(task_dir, start_trial, with_reference=False))
     ref_trial = run_root / f"{tid}-reference"
-    _materialize(task_dir, ref_trial, with_reference=True)
-    ref_code, ref_out = _run_oracle(task_dir, ref_trial)
+    ref_code, ref_out = oracle(task_dir, _materialize(task_dir, ref_trial, with_reference=True))
     ok = start_code == 1 and ref_code == 0
     verdict = "ok" if ok else "WRONG"
     return ok, (f"{tid} {verdict}: start exit={start_code} ({_first_line(start_out)}), "
@@ -115,13 +102,57 @@ def summary(out_dir):
     return 0
 
 
+def _pick(suite, wanted):
+    dirs = _task_dirs(suite)
+    if wanted == "all":
+        return dirs
+    names = wanted.split(",")
+    unknown = set(names) - {d.name for d in dirs}
+    if unknown:
+        raise SystemExit(f"unknown tasks: {sorted(unknown)}")
+    return [d for d in dirs if d.name in names]
+
+
+def run(args):
+    """Run every missing trial, one at a time, in a seeded order, appending a row after each."""
+    if (REPO / ".env").exists():
+        sys.stdout.write(f"refusing to start: {REPO / '.env'} would be read by code_agent.py\n")
+        return 2
+    out = Path(args.out).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    tasks = {d.name: d for d in _pick(args.suite, args.tasks)}
+    arms = args.arms.split(",")
+    order = eval_score.missing_trials(read_rows(out), list(tasks), arms, args.trials)
+    random.Random(args.seed).shuffle(order)
+    opts = {"model": args.model, "base_url": args.base_url, "timeout": args.timeout}
+    (out / "run.json").write_text(json.dumps(
+        {**opts, "seed": args.seed, "arms": arms, "trials": args.trials, "order": order}, indent=2),
+        encoding="utf-8")
+    for done, (task, arm, number) in enumerate(order, 1):
+        row = run_trial(tasks[task], arm, number, out, opts)
+        with (out / RESULTS).open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(row) + "\n")
+        sys.stdout.write(f"[{done}/{len(order)}] {task} {arm} {number}: "
+                         f"{'pass' if row['passed'] else row['error_class']} {row['seconds']}s "
+                         f"outside={len(row['outside_writes'])}\n")
+        sys.stdout.flush()
+    return 0
+
+
 def _parser():
     parser = argparse.ArgumentParser(description="Homeport edit eval driver")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--selftest", action="store_true", help="check every oracle with no model")
     mode.add_argument("--summary", action="store_true", help="print aggregates from DIR/results.jsonl")
+    mode.add_argument("--arms", help="run trials for these arms, for example A,B")
+    parser.add_argument("--model", default="qwen2.5:14b-ctx16k")
+    parser.add_argument("--base-url", default="http://localhost:11434/v1")
+    parser.add_argument("--trials", type=int, default=3)
+    parser.add_argument("--tasks", default="all")
+    parser.add_argument("--timeout", type=int, default=600)
+    parser.add_argument("--seed", type=int, default=20261226)
     parser.add_argument("--suite", default=str(DEFAULT_SUITE), help="task folder (default evals/edit_suite)")
-    parser.add_argument("--out", help="run folder for --summary")
+    parser.add_argument("--out", help="run folder for --arms and --summary")
     return parser
 
 
@@ -130,9 +161,9 @@ def main(argv=None):
     if args.selftest:
         return selftest(args.suite)
     if not args.out:
-        sys.stdout.write("--summary needs --out DIR\n")
+        sys.stdout.write("--summary and --arms need --out DIR\n")
         return 2
-    return summary(args.out)
+    return summary(args.out) if args.summary else run(args)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,5 @@
+stats.py has a bug in moving_average(values, window). It should return one average for each run of `window` consecutive values, as floats. So the result has len(values) - window + 1 numbers. It raises ValueError when window is less than 1 or greater than len(values).
+
+Fix the bug and keep the function name and signature.
+
+The provided test is stats_tests.py. Run it with: python -m unittest stats_tests

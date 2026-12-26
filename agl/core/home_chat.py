@@ -243,7 +243,7 @@ def build_chat_request(persona, history, message, facts=(), window=None):
         system.append("\n".join([FACTS_FRAME] + [f"- {note}" for note in notes] + [FACTS_END]))
     rows, room = clean_history(history), _room("\n\n".join(system), message, window)
     older, sent = _split(rows, room)
-    if older and room is not None:
+    if older and room is not None and room >= RECALL_ROOM:
         older, sent = _split(rows, room - RECALL_ROOM)
     recalled = chat_memory.recall(older, message) if room is None or room >= RECALL_ROOM else []
     if recalled:

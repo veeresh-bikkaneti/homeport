@@ -82,6 +82,20 @@ class WholeRequest(unittest.TestCase):
         self.assertIn(str(len(message)), answer["error"])
         self.assertEqual(self.sent, [])
 
+    def test_a_small_window_still_sends_the_newest_rows_that_fit(self):
+        self.sam = self.store.create("Long", "Be kind. " * 220)["id"]
+        for i in range(20):
+            self.store.add_fact(self.sam, f"note {i} " + "n" * 80)
+        self.fill(5, 100)
+        message = "m" * 1000
+        self.assertEqual(self.post(message, 4096)[0], 200)
+        system, *rows, asked = self.sent[-1]
+        room = core.message_limit(4096) - sum(len(row["content"]) for row in (system, asked)) - 2 * core.ROW_COST
+        self.assertTrue(0 < room < core.RECALL_ROOM, room)  # the case: rows fit, a recall block does not
+        self.assertTrue(rows, "no history was sent although some fits")
+        self.assertTrue(rows[-1]["content"].startswith("a4 "))
+        self.assertLessEqual(sum(len(row["content"]) + core.ROW_COST for row in rows), room)
+
     def test_with_no_known_window_the_newest_forty_rows_go(self):
         self.fill(25)
         self.post("hi", window=None)

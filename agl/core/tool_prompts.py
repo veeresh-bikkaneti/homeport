@@ -32,6 +32,12 @@ _ARG_HINTS = {
     "AbsolutePath": "absolute path",
     "toolSummary": "2-5 word noun phrase",
     "toolAction": "2-5 word -ing phrase",
+    "Instruction": "what this change does",
+    "AllowMultiple": "`false` unless every occurrence must change",
+    "TargetContent": "the exact old text, whitespace included, never empty",
+    "ReplacementContent": "the new text",
+    "StartLine": "first line number of the range holding TargetContent, counting from 1",
+    "EndLine": "last line number of that range",
 }
 
 
@@ -63,13 +69,24 @@ def view_file_instruction():
     return f"To read an existing file first, call `view_file` with ALL required parameters: {_format_required('view_file')}."
 
 
+PLAIN_PATHS = "Give tool paths as plain absolute paths, not file:// URIs."
+
+
+def edit_file_instruction():
+    """One concise instruction naming every required argument of replace_file_content."""
+    return ("To change an existing file, call `replace_file_content` once per contiguous change, with ALL required "
+            f"parameters: {_format_required('replace_file_content')}.")
+
+
 def code_instructions():
     """Numbered file-tool instructions for code_agent.py prompts."""
     return (
         "Important Instructions:\n"
         f"1. To create or modify files, {write_to_file_instruction()}\n"
-        f"2. {view_file_instruction()} Then write the whole updated file back with `write_to_file`.\n"
-        "3. Keep explanations concise and always execute the file tool directly."
+        f"2. {view_file_instruction()} Do this before changing it, for the exact text and line numbers.\n"
+        f"3. {edit_file_instruction()} Use `write_to_file` only for a new file or a full rewrite the task asks for.\n"
+        f"4. {PLAIN_PATHS}\n"
+        "5. Keep explanations concise and always execute the file tool directly."
     )
 
 
@@ -84,4 +101,5 @@ def demo_instructions(target_demo):
 
 def step_instructions():
     """Short file-tool reminder appended to each /steps prompt."""
-    return f"When creating or updating files, {write_to_file_instruction()}"
+    return (f"When creating files, {write_to_file_instruction()} "
+            f"Change an existing file with `replace_file_content` after `view_file`. {PLAIN_PATHS}")

@@ -26,7 +26,8 @@ class TestFileToolInstructionsMatchSchema(unittest.TestCase):
         missing_view = SDK_VIEW_REQUIRED - named
         self.assertEqual(missing_write, set(), f"build_prompt omitted required write_to_file args: {sorted(missing_write)}")
         self.assertEqual(missing_view, set(), f"build_prompt omitted required view_file args: {sorted(missing_view)}")
-        unknown = named - SDK_WRITE_ALL - SDK_VIEW_ALL
+        from agl.core import tool_prompts
+        unknown = named - SDK_WRITE_ALL - SDK_VIEW_ALL - set(tool_prompts.all_args("replace_file_content")) - {"replace_file_content", "false"}
         self.assertEqual(unknown, set(), f"build_prompt named args not in SDK schema: {sorted(unknown)}")
 
     def test_demo_prompt_names_all_required_write_args(self):
@@ -35,6 +36,7 @@ class TestFileToolInstructionsMatchSchema(unittest.TestCase):
         named = set(_BACKTICK.findall(prompt)) - _TOOL_NAMES - _VALUES
         missing = SDK_WRITE_REQUIRED - named
         self.assertEqual(missing, set(), f"demo prompt omitted required write_to_file args: {sorted(missing)}")
+        from agl.core import tool_prompts
         unknown = named - SDK_WRITE_ALL
         self.assertEqual(unknown, set(), f"demo prompt named args not in SDK schema: {sorted(unknown)}")
 

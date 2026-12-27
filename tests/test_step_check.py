@@ -108,6 +108,32 @@ class CheckPromptTests(unittest.TestCase):
         self.assertLessEqual(100 + checkpoint.tokens(prompt) + 1024, 1200)
 
 
+class CheckContextTests(unittest.TestCase):
+    """The check is told the whole task and where the step sits in the plan."""
+
+    def _prompt(self, window):
+        return step_check.build_check_prompt(
+            "Add a --code option", ["cli.py"], [], {"cli.py": "x = 1"}, window=window, system_tokens=100,
+            task="Add discount codes to the shop", number=2, total=5,
+        )
+
+    def test_prompt_names_the_task_and_the_step_place(self):
+        prompt, trimmed = self._prompt(8192)
+        self.assertIn("Add discount codes to the shop", prompt)
+        self.assertIn("This is step 2 of 5", prompt)
+        self.assertIn("x = 1", prompt)
+        self.assertFalse(trimmed)
+
+    def test_a_tight_window_drops_the_task_before_the_files(self):
+        short = len(step_check.build_check_prompt(
+            "Add a --code option", ["cli.py"], [], {"cli.py": "x = 1"}, window=8192, system_tokens=100)[0])
+        window = 100 + step_check.REPLY_RESERVE + checkpoint.tokens("y" * short) + 2
+        prompt, trimmed = self._prompt(window)
+        self.assertNotIn("Add discount codes", prompt)
+        self.assertIn("x = 1", prompt)
+        self.assertFalse(trimmed)
+
+
 class _ScriptedAgent:
     def __init__(self, prompts, reply="yes"):
         self.prompts = prompts

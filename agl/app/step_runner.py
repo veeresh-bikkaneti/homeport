@@ -67,6 +67,7 @@ class _Run:
     number: int = 0
     total: int = 0
     workspace: str = ""
+    task: str = ""
 
     def say(self, line: str) -> None:
         self.out.write(line + "\n")
@@ -227,7 +228,8 @@ async def _check(run: _Run, step: str, before: dict, after: dict) -> tuple[bool,
     if reason is not None:
         return False, created, changed, reason
     prompt, trimmed = step_check.build_check_prompt(
-        step, created, changed, contents, window=run.window, system_tokens=run.system_tokens
+        step, created, changed, contents, window=run.window, system_tokens=run.system_tokens,
+        task=run.task, number=run.number, total=run.total,
     )
     if trimmed:
         run.say(CHECK_TRIMMED)
@@ -353,7 +355,7 @@ async def run_steps(
     user's own test command after a passed check; exit_code None means it timed out.
     """
     run = _Run(new_agent, read_ck, write_ck, snapshot, window, system_tokens, input_fn, out, now,
-               checkpoint_path, run_test, workspace=workspace)
+               checkpoint_path, run_test, workspace=workspace, task=task)
     try:
         if steps.position(read_ck()) is None:
             if not await _plan(run, task):

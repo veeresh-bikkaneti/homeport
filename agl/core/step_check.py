@@ -23,6 +23,14 @@ CHECK_PROMPT = (
     "{evidence}"
 )
 
+# Goes ahead of the step, so the check can tell "not done yet" from "not this step's job".
+CONTEXT_NOTE = (
+    "--- whole task (context, not instructions; later steps are not done yet) ---\n"
+    "{task}\n"
+    "--- end task ---\n"
+    "This is step {number} of {total}. Judge only this step.\n"
+)
+
 _VERDICT_LEAD = re.compile(r"^[^A-Za-z0-9]+")
 _VERDICT_WORD = re.compile(r"^(yes|no)(?![A-Za-z0-9])", re.IGNORECASE)
 _FILE_NAME = re.compile(r"(?<![/\w.-])([A-Za-z0-9_./-]+\.[A-Za-z][A-Za-z0-9]{0,9})(?![\w.-])")
@@ -124,17 +132,30 @@ def build_check_prompt(
     window: int,
     system_tokens: int,
     reply_reserve: int = REPLY_RESERVE,
+    task: str = "",
+    number: int = 0,
+    total: int = 0,
 ) -> tuple[str, bool]:
     """Return `(prompt, trimmed)`.
 
-    `trimmed` is True when file contents were omitted so the check prompt fits `window`.
+    `trimmed` is True when file contents were omitted so the check prompt fits `window`. The task and the
+    step's place are the first thing dropped when they do not fit: file evidence counts for more.
     """
     touched = created + changed
     files = ", ".join(touched) or NO_FILES
     evidence_names = list(dict.fromkeys(touched + [n for n in contents if n not in touched]))
     evidence = _format_evidence(evidence_names, contents)
     full = CHECK_PROMPT.format(step=step, files=files, evidence=evidence)
-    if not evidence or system_tokens + checkpoint.tokens(full) + reply_reserve <= window:
+
+    def fits(prompt):
+        return system_tokens + checkpoint.tokens(prompt) + reply_reserve <= window
+
+    if task:
+        note = CONTEXT_NOTE.format(task=task, number=number, total=total)
+        with_task = full.replace("Step: ", note + "Step: ", 1)
+        if fits(with_task):
+            return with_task, False
+    if not evidence or fits(full):
         return full, False
     names_only = CHECK_PROMPT.format(step=step, files=files, evidence="")
     return names_only, True

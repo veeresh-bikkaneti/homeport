@@ -80,7 +80,7 @@ chmod +x run.sh && ./run.sh
 ```
 *(Or: `python3 run.py`)*
 
-**What to expect:** setup takes a few minutes plus the model download, which is roughly 9 GB for the 14B model if you have no model yet. The run goes quiet in the middle while packages install. That is normal, so grab a coffee. Setup ends at a `You >` chat prompt. Type `exit` to leave, or carry on with [the guide](ZERO_TO_CODING.md#4-start-coding-interactive-pair-programmer-shell).
+**What to expect:** setup takes a few minutes plus the model download, which is roughly 14 GB for `gpt-oss:20b` (15.5 GB of VRAM or more), or 9 GB or less for the smaller picks, if you have no model yet. The run goes quiet in the middle while packages install. That is normal, so grab a coffee. Setup ends at a `You >` chat prompt. Type `exit` to leave, or carry on with [the guide](ZERO_TO_CODING.md#4-start-coding-interactive-pair-programmer-shell).
 
 **Pick your model (takes one keypress):**
 
@@ -460,7 +460,7 @@ Four ways, easiest first. All of them use the same Ollama on `http://127.0.0.1:1
 
 Good to know:
 - Agent modes need a model that supports tools. `qwen2.5:14b` does. `gemma2` does not (see [troubleshooting](#common-gotchas--troubleshooting)).
-- **Know the limits of a small local model.** Measured 2026-12-26 on a 16 GB card. `qwen2.5:14b-ctx16k` passed 10 of 30 one-shot trials. `gpt-oss:20b-ctx16k` did better one-shot: 12 of 21 on existing files, but only 3 of 12 on multi-file tasks. With `/steps` it passed 4 of those 12, still under half, mostly because a failed step check stops the run. `qwen2.5-coder:14b` made no tool call in 30 of 30. So `git diff` before you trust it. On 16 GB or more, Homeport now suggests `gpt-oss:20b`. Details: [docs/EVALS.md](docs/EVALS.md).
+- **Know the limits of a small local model.** Measured 2026-12-26 on a 16 GB card, one try per task: `qwen2.5:14b-ctx16k` passed 10 of 30 trials (7 of 21 on existing files) and `gpt-oss:20b-ctx16k` passed 20 of 30 (12 of 21). On multi-file tasks `gpt-oss:20b-ctx16k` passed only 3 of 12, or 4 of 12 with `/steps`, still under half, mostly because a failed step check stops the run. `qwen2.5-coder:14b` made no tool call in 30 of 30. So `git diff` before you trust it. With 15.5 GB of VRAM or more, Homeport now suggests `gpt-oss:20b`. Details: [docs/EVALS.md](docs/EVALS.md).
 - When you run `code_agent.py --workspace .`, the agent can change any file in that folder. Commit first. Then `git status` and `git diff` show what it did, and `git restore .` reverts its edits to existing files. New files stay until you delete them. Check `git diff` before you trust a "Task completed" line, because that line only means a file changed.
 - We tested the terminal route and the endpoints above on Windows. The extension routes come from their official guides, and we have not run them in VS Code ourselves.
 
@@ -492,7 +492,7 @@ It asks before it installs anything. The details for each route are in [Pick a c
 **Option 2: Ollama's launcher.** Ollama can set up coding apps too. This time the model comes from `--model`, not from `.env`:
 
 ```bash
-ollama launch claude --model qwen2.5-coder:14b
+ollama launch claude --model gpt-oss:20b
 ```
 
 Add `--config` to set an app up without starting it, for example `ollama launch opencode --config`. Ollama's docs list OpenCode, Claude Code, Codex and Droid as apps it can launch, and they ask for Ollama 0.15 or newer. Run `ollama launch` with no app name to see the full picker.
@@ -651,7 +651,8 @@ If you prefer to configure each component step-by-step rather than using the 1-c
 
 | PC Build Tier | Hardware Specs | Recommended models | Pull Command |
 | :--- | :--- | :--- | :--- |
-| **High-End Workstation** | 15 GB or more VRAM, or 8 GB VRAM with 32 GB RAM | **`qwen2.5-coder:14b`** *(Fits 100% in 16GB VRAM)*<br/>**`deepseek-coder-v2:16b`** *(Deep code synthesis)*<br/>**`command-r:35b`** *(Layer offload to RAM)* | `ollama pull qwen2.5-coder:14b` |
+| **16 GB card or bigger** | 15.5 GB or more VRAM | **`gpt-oss:20b`** *(about 14 GB; measured, see [docs/EVALS.md](docs/EVALS.md))* | `ollama pull gpt-oss:20b` |
+| **High-End Workstation** | 15 GB VRAM (under 15.5), or 8 GB VRAM with 32 GB RAM | **`qwen2.5-coder:14b`** *(about 9 GB)*<br/>**`deepseek-coder-v2:16b`** *(Deep code synthesis)*<br/>**`command-r:35b`** *(Layer offload to RAM)* | `ollama pull qwen2.5-coder:14b` |
 | **Mid-Tier PC** | 8 GB or more VRAM, or 16 GB or more RAM | **`qwen2.5-coder:7b`**<br/>**`hf.co/mradermacher/nanbeige4.1-3b-gguf:q4_k_m`** *(2.4 GB, from Hugging Face)*<br/>**`deepseek-coder:6.7b`**<br/>**`glm4:9b`** | `ollama pull qwen2.5-coder:7b` |
 | **Entry / CPU Only** | Anything smaller | **`llama3.2:3b`**<br/>**`qwen2.5:3b`** | `ollama pull llama3.2:3b` |
 
@@ -903,15 +904,17 @@ flowchart LR
     
     ScanInventory --> AnyInstalled{"Models exist on machine?"}
     
-    AnyInstalled -- Yes --> ScoreInstalled["Score local models:<br/>family base (Nanbeige 92 ... LLaMA 3.x 74)<br/>+ 0.3 per billion parameters<br/>+ coder and tool keywords<br/>ranked uncapped"]
+    AnyInstalled -- Yes --> ScoreInstalled["Score local models:<br/>family base (Nanbeige 92 ... LLaMA 3.x 74)<br/>+ 0.3 per billion parameters<br/>+ coder and tool keywords<br/>ranked uncapped<br/>(VRAM 15.5 GB+: an installed gpt-oss:20b goes first)"]
     
     ScoreInstalled --> ZeroDownload["🏆 Zero-Download Fast Path<br/>Adopt highest-capability local model<br/>(0s delay, 0 GB downloaded)"]
     
     AnyInstalled -- No --> CheckTier{"Evaluate PC Build"}
+    CheckTier -- VRAM 15.5 GB+ --> PullLarge["Pull gpt-oss:20b"]
     CheckTier -- Workstation (VRAM 15 GB+ or 8 GB+ with 32 GB RAM) --> PullWorkstation["Pull qwen2.5-coder:14b"]
     CheckTier -- Mid-tier (VRAM 8 GB+ or RAM 16 GB+) --> PullMid["Pull qwen2.5-coder:7b"]
     CheckTier -- Otherwise --> PullEntry["Pull llama3.2:3b (may not manage coding tasks)"]
     
+    PullLarge --> Bind["Bind to LocalOpenAIConnectionStrategy"]
     PullWorkstation --> Bind["Bind to LocalOpenAIConnectionStrategy"]
     PullMid --> Bind
     PullEntry --> Bind

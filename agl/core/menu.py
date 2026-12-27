@@ -7,7 +7,7 @@ Phase 4 injects them through agl.core.ports.
 import math
 import re
 
-from agl.core import capabilities, usage
+from agl.core import capabilities, ranking, usage
 
 CANNOT_CODE = "With 8 GB of memory and no graphics card, the small model that fits here can chat but can't do coding work."
 
@@ -279,7 +279,8 @@ def _recommended_row(recommended, vram_gb, ram_gb, size_of):
         "tag": recommended, "installed": False, "size_gb": gb, "size_source": src,
         "fit": fit_label(gb, vram_gb, ram_gb, headroom=FIT_HEADROOM) if gb else None,
         "speed": speed_label(gb, vram_gb, ram_gb, headroom=FIT_HEADROOM) if gb else None,
-        "badges": _badges(recommended), "note": "recommended for this PC"}
+        "badges": _badges(recommended),
+        "note": "; ".join(filter(None, ("recommended for this PC", ranking.tier_note(recommended))))}
 
 
 def _catalog_rows(menu, have, catalog, vram_gb, ram_gb, size_of):

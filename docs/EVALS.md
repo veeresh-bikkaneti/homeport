@@ -91,10 +91,12 @@ The bar, set before any trial: at most 3 of 12 trials ending on the error, and a
 | `AGL_SDK_RETRY=1` | 3 of 12 | 8 | 8 |
 | `AGL_TOOLCALL_RECOVER=1` | 7 of 12 | 0 | 5 |
 
-**Nothing is switched on.** Recovery stopped every run-ending error (5 retries, none ran out), but it finished one pass short of the bar. Both switches stay off unless you set them.
+`AGL_SDK_RETRY` has since been removed: it was measured to do nothing for this error.
+
+**Nothing is switched on.** Recovery stopped every run-ending error (5 retries, none ran out), but it finished one pass short of the bar. Both switches were left off.
 
 - The SDK's own retry settings never fire for this error: against a stub server they send one request.
-- After the error the agent is dead and later messages come back empty, so recovery opens a fresh one. With the switch off, that is still true in an interactive chat: type `/clear` to get a new one.
+- After the error the agent is dead and later messages come back empty, so recovery opens a fresh one. Homeport now does that even with the switch off, so your next message works.
 - Of the 3 trials that needed a retry, 2 passed and 1 failed.
 - 12 trials is a small sample. The baseline alone went from 3 of 12 and 2 of 12 on earlier days to 6 of 12 here.
 
@@ -107,3 +109,14 @@ The bar, set before any trial: at most 3 of 12 trials ending on the error, and a
 The SDK retry column adds to 9, not 8: one of its parse errors has no 500 line in the server log.
 
 A retry starts a fresh agent, so in an interactive chat it forgets the earlier turns.
+
+## Recovery on: the single-file and /steps check (2026-12-27, gpt-oss:20b-ctx16k)
+
+Before turning recovery on for everyone, we checked it does no harm where things already work. Code `c5a38af`, `AGL_TOOLCALL_RECOVER=1`, Ollama 0.40.25. Both bars were set before any trial.
+
+| Set | Passed | Bar | Retries | Trials with a retry that passed |
+|---|---|---|---|---|
+| One file, T1 to T6, 3 trials each | 18 of 18 | 16 of 18 | 2 | 2 of 2 |
+| `/steps`, T7 to T10, 3 trials each | 3 of 12 | 4 of 12 | 9 | 2 of 5 |
+
+No trial ran out of retries. **Recovery stays off:** `/steps` finished one pass short. The earlier `/steps` score was 4 of 12, and 12 trials is too few to say recovery caused the difference.

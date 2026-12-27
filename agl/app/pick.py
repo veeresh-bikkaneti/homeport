@@ -9,7 +9,7 @@ import re
 
 from agl.core import flags, window_fit
 from agl.core import ledger as core_ledger
-from agl.core import menu
+from agl.core import menu, ranking
 from agl.app import newer
 
 OFFLINE_NOTE = "Offline: model sizes, upgrades and search are skipped. Nothing leaves this PC."
@@ -180,6 +180,7 @@ def _installed_candidates(names, details, hw, entries, *, ports=None):
         name_score = capability_rank_key(name) if capability_rank_key else 0.0
         pool.append({
             "tag": name,
+            "measured": ranking.is_measured_pick(name, 0.0 if flags.cpu_only(os.environ) else vram, status),
             "kind": capabilities.kind_from_ollama(caps),
             "fit": model_wizard.fit_label(size, vram, ram, headroom=fit_headroom) if size and (vram or ram) else None,
             "badges": badges,
@@ -557,7 +558,10 @@ def _tier_pick(display_names, vram_gb, ram_gb, *, ports, out):
         out("       Zero models found on machine. Evaluating hardware build for optimal cutting-edge model...")
     eff_vram = 0.0 if flags.cpu_only(os.environ) else vram_gb
     target_to_pull = ports.hardware_tier_model(eff_vram, ram_gb)
-    if target_to_pull == "qwen2.5-coder:14b":  # Workstation / Enthusiast PC
+    if target_to_pull == ranking.MEASURED_PICK:  # 16 GB or more
+        out(f"       PC Build: High-performance workstation ({vram_gb:.1f}GB VRAM, {ram_gb:.1f}GB RAM)")
+        out(f"       Selected agent model: '{target_to_pull}' (measured on a 16 GB card, see docs/EVALS.md)")
+    elif target_to_pull == "qwen2.5-coder:14b":
         out(f"       PC Build: High-performance workstation ({vram_gb:.1f}GB VRAM, {ram_gb:.1f}GB RAM)")
         out(f"       Selected cutting-edge agent model: '{target_to_pull}' (100% VRAM tool fit, flagship coding)")
         out("       (Note: You can also try 'deepseek-coder-v2:16b', 'command-r:35b', or 'codestral:22b')")

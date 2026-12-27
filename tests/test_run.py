@@ -317,7 +317,7 @@ class ModelWizardInRun(unittest.TestCase):
     # R13: this replaces test_empty_machine_enter_pulls_a_model_that_fits_the_gpu (16 GB / 128 GB, expected
     # gpt-oss:20b). That test locked in a menu default that differs from the automatic path and, on smaller
     # PCs, picked a model that does not fit. Enter on an empty machine must equal the automatic hardware pick.
-    TIERS = [(16.0, 128.0, "qwen2.5-coder:14b"), (8.0, 32.0, "qwen2.5-coder:14b"),
+    TIERS = [(16.0, 128.0, "gpt-oss:20b"), (8.0, 32.0, "qwen2.5-coder:14b"),
              (0.0, 32.0, "qwen2.5-coder:7b"), (0.0, 8.0, "llama3.2:3b")]
 
     def test_empty_machine_enter_pulls_the_hardware_tier_pick_same_as_automatic(self):

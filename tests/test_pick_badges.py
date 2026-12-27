@@ -56,7 +56,7 @@ class EmbeddingOnly(PickBase):
         got, pulls, _ = self.sel({"nomic-embed-text:latest"}, interactive=False, details=det)
         self.assertEqual((got, pulls), (None, []))
         self.assertIn("None of the installed models can drive a coding agent", self.printed)
-        self.assertIn("ollama pull qwen2.5-coder:14b", self.printed)
+        self.assertIn("ollama pull gpt-oss:20b", self.printed)
 
     def test_capabilities_beat_the_name_when_the_name_looks_like_a_chat_model(self):
         det = details(d("mystery:1b", ["embedding"]), d("qwen2.5:14b", ["completion", "tools"]))

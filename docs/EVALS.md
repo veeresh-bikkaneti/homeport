@@ -78,3 +78,28 @@ Of the 34 failed `/steps` trials across the four arms, 19 had an Ollama HTTP 500
 | `nanbeige4.1-3b` q4_k_m, 64K window | 2 of 5 (stopped early) | 2 of 4 | 1 of 3 | 1 of 2 | yes |
 
 Both ran on the GPU alone (100%). A model counts as usable for a tier at 9 of 18 one-file passes. The `nanbeige` run was stopped after 5 of 30 trials, because 3 of them ran into the 10-minute limit, so it is only partly measured. The `qwen2.5:14b` row replaces the 10 of 30 from older code. Neither was shown to get there, so the picks did not change; they now say what was and was not measured.
+
+## Unreadable tool calls (2026-12-27, gpt-oss:20b-ctx16k, one-shot)
+
+Sometimes the model sends a tool call that Ollama can't parse, Ollama answers with a 500, and your task stops mid-flight. Could Homeport shrug it off? We ran tasks T7 to T10, 3 trials each, with Ollama 0.40.25 and SDK 0.1.23.
+
+The bar, set before any trial: at most 3 of 12 trials ending on the error, and at least 2 more passes than the baseline.
+
+| Arm | Passed | Trials ended by the error | 500s from the server |
+|---|---|---|---|
+| Nothing changed | 6 of 12 | 6 | 6 |
+| `AGL_SDK_RETRY=1` | 3 of 12 | 8 | 8 |
+| `AGL_TOOLCALL_RECOVER=1` | 7 of 12 | 0 | 5 |
+
+**Nothing is switched on.** Recovery stopped every run-ending error (5 retries, none ran out), but it finished one pass short of the bar. Both switches stay off unless you set them.
+
+- The SDK's own retry settings never fire for this error: against a stub server they send one request.
+- After the error the agent is dead and later messages come back empty, so recovery opens a fresh one. With the switch off, that is still true in an interactive chat: type `/clear` to get a new one.
+- Of the 3 trials that needed a retry, 2 passed and 1 failed.
+- 12 trials is a small sample. The baseline alone went from 3 of 12 and 2 of 12 on earlier days to 6 of 12 here.
+
+| Raw text of the bad call | Nothing changed | SDK retry | Recovery |
+|---|---|---|---|
+| Broken JSON | 4 | 7 | 5 |
+| Prose where JSON was expected | 1 | 2 | 0 |
+| Garbled message header | 1 | 0 | 0 |

@@ -40,7 +40,7 @@ const PAGES = [
   { name: "guide-homeport", path: "/docs/homeport.html", scope: "body" },
   { name: "product", path: "/product.html", scope: "body" },
   { name: "iteration", path: "/iteration.html", scope: "body" },
-  ...["board", "backlog", "tasks", "dash", "rules"].map((v) => ({ name: `board-${v}`, path: `/board.html#${v}`, scope: "body" })),
+  ...["board", "backlog", "tasks", "dash", "progress", "rules"].map((v) => ({ name: `board-${v}`, path: `/board.html#${v}`, scope: "body" })),
 ];
 // A small stand-in for GitHub, so the board shows real cards here with or without a network.
 const API = "https://api.github.com/repos/veeresh-bikkaneti/homeport/issues/";

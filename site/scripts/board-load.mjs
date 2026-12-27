@@ -11,7 +11,7 @@ export const TEN_MINUTES = 10 * 60 * 1000;
 export async function readBoard({ fetch, repo, token = "", storage = null, now = () => Date.now(), maxAge = TEN_MINUTES, snapshot = null }) {
   let cached = null;
   try { cached = JSON.parse(storage?.getItem(CACHE_KEY) || "null"); } catch { cached = null; } // blocked storage means no cache
-  if (cached && cached.v === 2 && now() - cached.startedAt < maxAge) return { ...cached.data, from: "cache" };
+  if (cached && cached.v === 2 && cached.data.all && now() - cached.startedAt < maxAge) return { ...cached.data, from: "cache" };
   const startedAt = now();
   const snapshotEvents = mergeEvents(snapshot?.events || [], cached?.data?.events || []);
   const data = await client({ repo, fetch, token }).load({ eventPages: 1, since: snapshot?.at || null, snapshotEvents });

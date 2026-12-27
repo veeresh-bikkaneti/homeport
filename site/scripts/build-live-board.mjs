@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { SITE_DIR, REPO, shell } from "./board-data.mjs";
 import { client } from "./board-github.mjs";
 import { boardHtml, backlogHtml, taskboardHtml, dashboardHtml, summaryHtml, leftOutHtml, esc } from "./board-view.mjs";
+import { progressHtml } from "./board-progress.mjs";
 import { LANES } from "./board-rules.mjs";
 
 export const REPO_SLUG = REPO.replace("https://github.com/", "");
@@ -17,8 +18,8 @@ const embed = (data) => JSON.stringify(data).replace(/</g, "\\u003c");
 
 export function render({ snapshot, now = new Date() }) {
   const views = snapshot
-    ? { summary: summaryHtml(snapshot, now), left: leftOutHtml(snapshot), board: boardHtml(snapshot), backlog: backlogHtml(snapshot, now), tasks: taskboardHtml(snapshot), dash: dashboardHtml(snapshot, now) }
-    : { summary: "", left: "", board: "", backlog: "", tasks: "", dash: "" };
+    ? { summary: summaryHtml(snapshot, now), left: leftOutHtml(snapshot), board: boardHtml(snapshot), backlog: backlogHtml(snapshot, now), tasks: taskboardHtml(snapshot), dash: dashboardHtml(snapshot, now), progress: progressHtml(snapshot) }
+    : { summary: "", left: "", board: "", backlog: "", tasks: "", dash: "", progress: "" };
   const atText = snapshot ? `Snapshot ${esc(new Date(snapshot.at).toUTCString())}` : "Loading";
   const tab = (view, label, on = false) => `<button role="tab" type="button" id="tab-${view}" aria-controls="view-${view}" aria-selected="${on}" tabindex="${on ? 0 : -1}" data-view="${view}">${label}</button>`;
   const pick = (id, label, options) => `<label>${label}<select id="f-${id}" data-filter="${id}"><option value="">All</option>${options.map((o) => `<option>${o}</option>`).join("")}</select></label>`;
@@ -35,6 +36,7 @@ export function render({ snapshot, now = new Date() }) {
       ${tab("backlog", "Backlog")}
       ${tab("tasks", "Taskboard")}
       ${tab("dash", "Story dashboard")}
+      ${tab("progress", "Progress")}
       ${tab("rules", "Rules")}
     </div>
     <button id="board-refresh" class="btn" type="button">Refresh</button>
@@ -53,6 +55,7 @@ export function render({ snapshot, now = new Date() }) {
     <section id="view-backlog" role="tabpanel" aria-labelledby="tab-backlog" class="view" tabindex="0" hidden>${views.backlog}</section>
     <section id="view-tasks" role="tabpanel" aria-labelledby="tab-tasks" class="view" tabindex="0" hidden>${views.tasks}</section>
     <section id="view-dash" role="tabpanel" aria-labelledby="tab-dash" class="view" tabindex="0" hidden>${views.dash}</section>
+    <section id="view-progress" role="tabpanel" aria-labelledby="tab-progress" class="view" tabindex="0" hidden>${views.progress}</section>
     <section id="view-rules" role="tabpanel" aria-labelledby="tab-rules" class="view" tabindex="0" hidden>
       <h2>How the board behaves</h2>
       <div class="rules">

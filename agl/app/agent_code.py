@@ -89,7 +89,7 @@ async def execute_task(agent, prompt, workspace_dir, *, with_memory, memory_sear
     section = _memory_section(prompt, memory_search) if with_memory else ""
     combined = f"{wiki_section}{section}"
     return await recover.send(agent, build_prompt(prompt, workspace_dir, combined),
-                              lambda live, message: _stream_answer(live, message, view), environ=os.environ,
+                              lambda live, message: _stream_answer(live, message, view), environ=os.environ, default_on=True,
                               say=lambda n, limit: view.step_out(f"\n\033[2m  {recover.notice(n, limit)}\033[0m"))
 
 

@@ -117,6 +117,63 @@ class Recover(unittest.TestCase):
         self.assertIn("Trying again", out.write.call_args[0][0])
 
 
+class Defaults(unittest.TestCase):
+    """Normal chat re-sends unless =0; /steps only with =1."""
+
+    def sends(self, env, **kw):
+        sent = []
+
+        class Agent:
+            async def renew(self):
+                pass
+
+        async def turn(agent, message):
+            sent.append(message)
+            raise RuntimeError(PARSE)
+
+        with self.assertRaises(RuntimeError):
+            asyncio.run(recover.send(Agent(), "task", turn, environ=env, say=lambda n, k: None, **kw))
+        return len(sent)
+
+    def default_of(self, call):
+        seen = {}
+
+        async def spy(*args, **kw):
+            seen["on"] = kw.get("default_on", False)
+
+        with mock.patch.object(recover, "send", spy):
+            asyncio.run(call())
+        return seen["on"]
+
+    def test_default_on_retries_when_unset(self):
+        self.assertEqual(self.sends({}, default_on=True), 3)
+
+    def test_zero_turns_a_default_off(self):
+        self.assertEqual(self.sends({"AGL_TOOLCALL_RECOVER": "0"}, default_on=True), 1)
+
+    def test_normal_chat_is_on_by_default(self):
+        self.assertTrue(self.default_of(
+            lambda: agent_code.execute_task(object(), "t", ".", with_memory=False, memory_search=None,
+                                            view=mock.MagicMock())))
+
+    def test_steps_is_off_by_default(self):
+        self.assertFalse(self.default_of(lambda: step_runner._ask(Fleet(0), "t")))
+        self.assertEqual(self.sends({}), 1)
+        self.assertEqual(self.sends(ON), 3)
+
+    def test_a_failing_renew_still_shows_the_parse_error(self):
+        class Agent:
+            async def renew(self):
+                raise OSError("renew broke")
+
+        async def turn(agent, message):
+            raise RuntimeError(PARSE)
+
+        with self.assertRaisesRegex(RuntimeError, "parsing tool call") as caught:
+            asyncio.run(recover.send(Agent(), "task", turn, environ={}, say=None))
+        self.assertIsInstance(caught.exception.__cause__, OSError)
+
+
 class Switches(unittest.TestCase):
     def test_the_eval_child_gets_the_switch_and_nothing_else_of_ours(self):
         env = {"AGL_TOOLCALL_RECOVER": "0", "AGL_OTHER": "1"}

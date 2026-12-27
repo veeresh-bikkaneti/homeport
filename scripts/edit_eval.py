@@ -135,6 +135,12 @@ def run(args):
     order = eval_score.missing_trials(read_rows(out), list(tasks), arms, args.trials)
     random.Random(args.seed).shuffle(order)
     opts = {"model": args.model, "base_url": args.base_url, "timeout": args.timeout}
+    if "L" in arms:
+        if not args.litert_model:
+            sys.stdout.write("arm L needs --litert-model PATH\n")
+            return 2
+        opts.update(litert_model=str(Path(args.litert_model).resolve()), litert_backend=args.litert_backend,
+                    litert_cache=str(out.parent / "cache"))
     head = process.run(["git", "-C", str(REPO), "rev-parse", "HEAD"], capture_output=True, encoding="utf-8")
     setup = {**opts, "commit": head.stdout.strip()}
     if not _same_setup(out, setup):
@@ -171,6 +177,8 @@ def _parser():
     parser.add_argument("--timeout", type=int, default=600)
     parser.add_argument("--seed", type=int, default=20261226)
     parser.add_argument("--suite", default=str(DEFAULT_SUITE), help="task folder (default evals/edit_suite)")
+    parser.add_argument("--litert-model", help="arm L: path to the .litertlm file")
+    parser.add_argument("--litert-backend", default="npu", choices=("npu", "gpu", "cpu"))
     parser.add_argument("--out", help="run folder for --arms and --summary")
     return parser
 

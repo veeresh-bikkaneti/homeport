@@ -13,7 +13,7 @@ from agl.core import eval_score, steps  # noqa: E402
 from agl.platform import process  # noqa: E402
 
 DROP_PREFIXES = ("AGL_", "HOMEPORT_", "LOCAL_LLM_", "ANTIGRAVITY_")
-SWITCHES = ("AGL_SDK_RETRY", "AGL_TOOLCALL_RECOVER")  # the two arms under test
+SWITCHES = ("AGL_TOOLCALL_RECOVER",)  # the switch under test
 ORACLE_TIMEOUT = 20
 STEP_ARMS = ("S", "R1", "SKIP")
 

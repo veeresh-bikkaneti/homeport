@@ -87,10 +87,11 @@ class Recover(unittest.TestCase):
         self.assertEqual(replies[1], "done")
         self.assertEqual(len(said), 2)
 
-    def test_switch_off_changes_nothing(self):
+    def test_switch_off_shows_the_error_and_the_next_message_gets_a_fresh_agent(self):
         fleet = Fleet(1)
-        replies, said = talk(fleet, {})
-        self.assertEqual((str(replies[0]), fleet.opened, said), (PARSE, 1, []))
+        replies, said = talk(fleet, {}, turns=2)
+        self.assertEqual((str(replies[0]), replies[1], said), (PARSE, "done", []))
+        self.assertEqual((fleet.opened, fleet.prompts), (2, ["task", "task"]))
 
     def test_other_errors_are_not_retried(self):
         fleet = Fleet(1, error="500 out of memory")
@@ -117,25 +118,11 @@ class Recover(unittest.TestCase):
 
 
 class Switches(unittest.TestCase):
-    def config(self, env):
-        sdk = mock.MagicMock()
-        with mock.patch.dict("os.environ", env, clear=True):
-            agent_code.agent_config(sdk, "http://x/v1", "m", ".")
-        return sdk.LocalOpenAIAgentConfig.call_args[1]
-
-    def test_sdk_retry_is_off_by_default(self):
-        self.assertNotIn("retry_config", self.config({}))
-
-    def test_sdk_retry_on(self):
-        retry = self.config({"AGL_SDK_RETRY": "1"})["retry_config"]
-        self.assertEqual(retry["api_retry"], {"max_retries": 2, "initial_sleep_duration_ms": 500})
-        self.assertEqual(retry["model_output_retry"], {"max_retries": 2})
-
-    def test_the_eval_child_gets_both_switches_and_nothing_else_of_ours(self):
-        env = {"AGL_SDK_RETRY": "1", "AGL_TOOLCALL_RECOVER": "1", "AGL_OTHER": "1"}
+    def test_the_eval_child_gets_the_switch_and_nothing_else_of_ours(self):
+        env = {"AGL_TOOLCALL_RECOVER": "0", "AGL_OTHER": "1"}
         with mock.patch.dict("os.environ", env):
             child = edit_eval_trial._child_env(Path("trial"))
-        self.assertEqual((child.get("AGL_SDK_RETRY"), child.get("AGL_TOOLCALL_RECOVER")), ("1", "1"))
+        self.assertEqual(child.get("AGL_TOOLCALL_RECOVER"), "0")
         self.assertNotIn("AGL_OTHER", child)
 
 

@@ -136,9 +136,6 @@ def agent_config(sdk, base_url, model, workspace_dir, system=None):
               "policies": agent_policy.policies_for(sdk.policy, os.environ, warn=agent_policy.announce), "capabilities": capabilities}
     if system:
         kwargs["system_instructions"] = system
-    if os.environ.get("AGL_SDK_RETRY") == "1":
-        kwargs["retry_config"] = {"api_retry": {"max_retries": 2, "initial_sleep_duration_ms": 500},
-                                  "model_output_retry": {"max_retries": 2}}
     return sdk.LocalOpenAIAgentConfig(**kwargs)
 
 

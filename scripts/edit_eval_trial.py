@@ -48,6 +48,10 @@ def command(arm, trial, task_text, opts):
         task_file = trial / "tmp" / "task.txt"
         task_file.write_text(task_text, encoding="utf-8")
         return [sys.executable, str(REPO / "scripts" / "edit_eval_steps.py"), arm, str(task_file), *shell]
+    if arm == "L":
+        extra = [part for key in ("litert_model", "litert_backend", "litert_cache")
+                 for part in ("--" + key.replace("_", "-"), opts[key])]
+        return [sys.executable, str(REPO / "scripts" / "edit_eval_litert.py"), *shell, *extra, "--task", task_text]
     return [sys.executable, str(REPO / "code_agent.py"), *shell, "--task", task_text]
 
 

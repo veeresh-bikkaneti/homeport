@@ -120,3 +120,5 @@ Before turning recovery on for everyone, we checked it does no harm where things
 | `/steps`, T7 to T10, 3 trials each | 3 of 12 | 4 of 12 | 9 | 2 of 5 |
 
 No trial ran out of retries. **Recovery stays off:** `/steps` finished one pass short. The earlier `/steps` score was 4 of 12, and 12 trials is too few to say recovery caused the difference.
+
+**Decision (2026-12-27):** Recovery is on by default in normal chat (single-file 18/18, multi-file 7/12 with no run ended by the error, against 6/12 without); `/steps` stays off (3/12, bar 4). One smoke trial (T7, switch unset) retried twice, hit the error a third time and failed, which is the limit working as built.

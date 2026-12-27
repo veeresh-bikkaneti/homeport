@@ -1,6 +1,6 @@
 """The /steps arms of the edit eval: drive Homeport's coding shell through /steps, answering by question text.
 
-S and S2/CK2 stop at the first question about a failed step, R1 retries each failed step once, SKIP skips it.
+S stops at the first question about a failed step, R1 retries each failed step once, SKIP skips it.
 Every check's verdict goes to checks.jsonl, next to the task file.
 
 Answering by text, not from a queue: a dropped plan never turns a leftover "y" into a chat message.

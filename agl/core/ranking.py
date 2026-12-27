@@ -58,7 +58,7 @@ def is_measured_pick(tag, vram_gb, ledger=None):
 # Tier picks we could not show working, said wherever the pick is offered (docs/EVALS.md, 2026-12-26).
 _TIER_NOTES = {
     "qwen2.5-coder:14b": "no tool call in 30 of 30 trials here",
-    "qwen2.5-coder:7b": "not measured here; the 14B made no tool calls",
+    "qwen2.5-coder:7b": "not measured here; qwen2.5-coder:14b made no tool calls",
 }
 
 

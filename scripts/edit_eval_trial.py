@@ -14,7 +14,7 @@ from agl.platform import process  # noqa: E402
 
 DROP_PREFIXES = ("AGL_", "HOMEPORT_", "LOCAL_LLM_", "ANTIGRAVITY_")
 ORACLE_TIMEOUT = 20
-STEP_ARMS = ("S", "R1", "SKIP", "S2", "CK2")
+STEP_ARMS = ("S", "R1", "SKIP")
 
 
 class InfraError(Exception):

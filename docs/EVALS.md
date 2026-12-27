@@ -75,6 +75,6 @@ Of the 34 failed `/steps` trials across the four arms, 19 had an Ollama HTTP 500
 | Model | All | Existing files | One-file (L1) | Multi-file (L2) | Calls tools |
 |---|---|---|---|---|---|
 | `qwen2.5:14b-ctx16k` | 8 of 30 | 5 of 21 | 4 of 18 | 4 of 12 | yes |
-| `nanbeige4.1-3b` q4_k_m, 64K window | NANBEIGE |
+| `nanbeige4.1-3b` q4_k_m, 64K window | 2 of 5 (stopped early) | 2 of 4 | 1 of 3 | 1 of 2 | yes |
 
-Both ran on the GPU alone (100%). A model counts as usable for a tier at 9 of 18 one-file passes. Neither was shown to get there, so the picks did not change; they now say what was and was not measured.
+Both ran on the GPU alone (100%). A model counts as usable for a tier at 9 of 18 one-file passes. The `nanbeige` run was stopped after 5 of 30 trials, because 3 of them ran into the 10-minute limit, so it is only partly measured. The `qwen2.5:14b` row replaces the 10 of 30 from older code. Neither was shown to get there, so the picks did not change; they now say what was and was not measured.

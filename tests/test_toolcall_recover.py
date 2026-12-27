@@ -111,7 +111,9 @@ class Recover(unittest.TestCase):
 
     def test_step_mode_recovers(self):
         with mock.patch.dict("os.environ", ON):
-            self.assertEqual(asyncio.run(step_runner._ask(Fleet(1), "step")), "done")
+            out = mock.MagicMock()
+            self.assertEqual(asyncio.run(step_runner._ask(Fleet(1), "step", notes=out)), "done")
+        self.assertIn("Trying again", out.write.call_args[0][0])
 
 
 class Switches(unittest.TestCase):

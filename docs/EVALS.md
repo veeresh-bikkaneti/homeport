@@ -103,3 +103,7 @@ The bar, set before any trial: at most 3 of 12 trials ending on the error, and a
 | Broken JSON | 4 | 7 | 5 |
 | Prose where JSON was expected | 1 | 2 | 0 |
 | Garbled message header | 1 | 0 | 0 |
+
+The SDK retry column adds to 9, not 8: one of its parse errors has no 500 line in the server log.
+
+A retry starts a fresh agent, so in an interactive chat it forgets the earlier turns.

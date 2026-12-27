@@ -78,7 +78,7 @@ class _Run:
         return head if pos is None else f"{head} Next is step {pos[0]}."
 
 
-async def _ask(new_agent: Any, prompt: str, out: Any = None) -> str:
+async def _ask(new_agent: Any, prompt: str, out: Any = None, notes: Any = None) -> str:
     """Send one prompt in a fresh chat and return the reply. Stream it to `out` when given."""
     async def turn(agent: Any, message: str) -> str:
         parts = []
@@ -91,8 +91,9 @@ async def _ask(new_agent: Any, prompt: str, out: Any = None) -> str:
         return "".join(parts)
 
     def say(attempt: int, limit: int) -> None:
-        if out is not None:
-            out.write(f"\n\033[2m  {recover.notice(attempt, limit)}\033[0m\n")
+        where = out or notes
+        if where is not None:
+            where.write(f"\n\033[2m  {recover.notice(attempt, limit)}\033[0m\n")
 
     async with recover.LiveAgent(new_agent) as agent:
         reply = await recover.send(agent, prompt, turn, environ=os.environ, say=say)
@@ -172,7 +173,7 @@ async def _plan_prompt_for(run: _Run, task: str) -> tuple[str, str]:
     for index, chunk in enumerate(chunks, 1):
         run.say(f"  Summarizing chunk {index} of {len(chunks)}...")
         prompt = CHUNK_SUMMARY_PROMPT.format(index=index, total=len(chunks), chunk=chunk)
-        summaries.append(await _ask(run.new_agent, prompt))
+        summaries.append(await _ask(run.new_agent, prompt, notes=run.out))
     plan_budget = _plan_budget_chars(run.window, run.system_tokens, PLAN_PROMPT.format(task=""))
     summary = _fit_summary(summaries, plan_budget, saved_path)
     goal_note = f"Full task saved at {TASK_REL_PATH} ({task_tokens:,} tokens)." if saved_path else ""
@@ -183,7 +184,7 @@ async def _plan(run: _Run, task: str) -> bool:
     """Ask for a plan, show it, and save it only on a yes. False means declined, nothing written."""
     try:
         prompt, goal_note = await _plan_prompt_for(run, task)
-        plan = parse_plan(await _ask(run.new_agent, prompt))
+        plan = parse_plan(await _ask(run.new_agent, prompt, notes=run.out))
     except KeyboardInterrupt:
         plan = []
         goal_note = ""
@@ -240,7 +241,7 @@ async def _check(run: _Run, step: str, before: dict, after: dict) -> tuple[bool,
     )
     if trimmed:
         run.say(CHECK_TRIMMED)
-    reply = await _ask(run.new_agent, prompt)
+    reply = await _ask(run.new_agent, prompt, notes=run.out)
     return step_check.parse_verdict(reply), created, changed, ""
 
 

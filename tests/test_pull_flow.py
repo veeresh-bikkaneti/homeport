@@ -73,12 +73,12 @@ class NeverDownloads(unittest.TestCase):
     def test_yes_with_no_installed_model_exits_1_prints_the_command_and_never_pulls(self):
         code, text, pulls, _ = self.main_with(["--yes"], _Tty())
         self.assertEqual((code, pulls), (1, []))
-        self.assertIn("ollama pull qwen2.5-coder:14b", text)
+        self.assertIn("ollama pull gpt-oss:20b", text)
 
     def test_piped_input_with_no_installed_model_exits_1_and_never_pulls(self):
         code, text, pulls, _ = self.main_with([], io.StringIO(""))
         self.assertEqual((code, pulls), (1, []))
-        self.assertIn("ollama pull qwen2.5-coder:14b", text)
+        self.assertIn("ollama pull gpt-oss:20b", text)
 
     def test_yes_with_a_named_model_that_is_not_installed_exits_1_and_never_pulls(self):
         code, text, pulls, _ = self.main_with(["--yes", "devstral-small-2:24b"], _Tty())

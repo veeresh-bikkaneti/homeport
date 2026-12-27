@@ -44,10 +44,23 @@ def size_class(c):
     return 0 if 0 < size < SMALL_GB else 1
 
 
+# Measured in the edit eval on 2026-12-26 (docs/EVALS.md). Ollama ran it 100% on a 16376 MiB card at 16K,
+# though the file-size estimate calls that a split.
+MEASURED_PICK, MEASURED_VRAM_GB = "gpt-oss:20b", 15.5
+
+
+def is_measured_pick(tag, vram_gb, ledger=None):
+    """True for the measured model (or its context copy) on a 16 GB or larger card, unless it failed here."""
+    ours = tag == MEASURED_PICK or tag.startswith(MEASURED_PICK + "-")
+    return ours and vram_gb >= MEASURED_VRAM_GB and ledger != "fail"
+
+
 def rank_key(c):
     """Tuple where HIGHER is better, in the spec order. Missing keys count as unknown or zero."""
     fit_name = c.get("fit")
     fit = _FIT.get(fit_name, 1) if isinstance(fit_name, str) else 1
+    if c.get("measured"):
+        fit = max(_FIT.values()) + 1
     not_failed = 0 if c.get("ledger") == "fail" else 1
     tools = capabilities.tools_level(c.get("badges"))
     installed = 1 if c.get("installed") else 0
@@ -90,4 +103,4 @@ def _raw_capability_score(model_name: str) -> float:
 
 def get_model_capability_score(name: str) -> float: return min(_raw_capability_score(name), 100.0)
 def capability_rank_key(name: str) -> float: return _raw_capability_score(name)
-def hardware_tier_model(vram: float, ram: float) -> str: return "qwen2.5-coder:14b" if (vram >= 15.0 or (vram >= 8.0 and ram >= 32.0)) else ("qwen2.5-coder:7b" if (vram >= 8.0 or ram >= 16.0) else "llama3.2:3b")
+def hardware_tier_model(vram: float, ram: float) -> str: return MEASURED_PICK if vram >= MEASURED_VRAM_GB else "qwen2.5-coder:14b" if (vram >= 15.0 or (vram >= 8.0 and ram >= 32.0)) else ("qwen2.5-coder:7b" if (vram >= 8.0 or ram >= 16.0) else "llama3.2:3b")

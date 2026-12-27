@@ -29,7 +29,7 @@ Unlike web-based chat interfaces or API-metered plugins, this agent runs on your
 - Private by default: no telemetry. Your chats, code and files stay on this PC. The model menu looks up model sizes, upgrades and search results online unless you use `--offline` (or `HOMEPORT_OFFLINE=1`), and a model downloads only when you say yes. If you set up the optional fact check, it sends the claim it checks, unless offline is on. Ollama is a separate program and may contact its own servers; Homeport does not make or control those connections. Setup downloads packages, Ollama, and the model.
 - Zero fees: No monthly subscription ($0/mo) and no token billing.
 - Real disk access: The agent inspects folders, reads your source code, writes new files, and applies changes directly in your project workspace.
-- Model freedom: swap models whenever you like. Use `qwen2.5-coder:14b` for coding on a big GPU; the quickstart's tier table picks it for that hardware. Use `qwen2.5:14b` for code reasoning, `llama3.1:8b` for lightweight laptops, or `gemma2:27b` for creative design. The examples in this guide and the `.env` default use `qwen2.5:14b`, which also runs the agent. Heads up: gemma2:27b holds only about 8K tokens at once, which is too small for coding apps, so use it for chat and ideas, not for editing files.
+- Model freedom: swap models whenever you like. With 15.5 GB of VRAM or more the quickstart's tier table picks `gpt-oss:20b`; smaller machines get `qwen2.5-coder` or `llama3.2`. Use `qwen2.5:14b` for code reasoning, `llama3.1:8b` for lightweight laptops, or `gemma2:27b` for creative design. The examples in this guide and the `.env` default use `qwen2.5:14b`, which also runs the agent. Heads up: gemma2:27b holds only about 8K tokens at once, which is too small for coding apps, so use it for chat and ideas, not for editing files.
 
 ---
 
@@ -79,11 +79,11 @@ Unlike web-based chat interfaces or API-metered plugins, this agent runs on your
 
 ## 3. Zero setup (3-minute quickstart, plus the model download the first time)
 
-Goal: go from nothing to your first AI-written file. The setup itself takes a few minutes. Add the model download if you have no model yet. The download is roughly 9 GB for the 14B model.
+Goal: go from nothing to your first AI-written file. The setup itself takes a few minutes. Add the model download if you have no model yet. The download is roughly 14 GB for `gpt-oss:20b` (15.5 GB of VRAM or more), or 9 GB or less for the smaller picks.
 
 > Pre-flight checklist
 > - Windows 11 is the only system we tested natively. macOS and Linux should work, and we have not checked.
-> - Free disk: about 10 GB for the 14B model.
+> - Free disk: about 15 GB for `gpt-oss:20b`, or 10 GB for a 14B model.
 > - RAM: 16 GB or more is comfortable. With 8 GB, use a 3B or 7B model, and let `run.py` pick.
 > - Python 3.11, 3.12 or 3.13, and git.
 > - Ollama: install it from [ollama.com/download](https://ollama.com/download) (Windows, macOS, and Linux installers are all there).
@@ -167,7 +167,8 @@ The browser opens once. A second run reuses the Homeport that is already up. To 
 Want to choose the model yourself? Pull the one `run.py` would pick for your machine, or any tool-capable model. The download time depends on your connection.
 ```bash
 # What run.py picks when no model is installed:
-#   15 GB+ VRAM (or 8 GB VRAM and 32 GB RAM):  ollama pull qwen2.5-coder:14b   (about 9 GB)
+#   15.5 GB+ VRAM:                             ollama pull gpt-oss:20b         (about 14 GB)
+#   15 GB VRAM (or 8 GB VRAM and 32 GB RAM):   ollama pull qwen2.5-coder:14b   (about 9 GB)
 #   8 GB+ VRAM or 16 GB+ RAM:                  ollama pull qwen2.5-coder:7b
 #   anything smaller:                          ollama pull llama3.2:3b   (may give poor chat answers and fail coding tasks)
 ```
@@ -252,7 +253,7 @@ CodeAgent [Local LLM] > Created `test_database.py` with in-memory SQLite fixture
 
 Your model's wording will differ a little. `/files` also lists `index.html`, which the setup demo wrote.
 
-One limit before you try this on real code. Creating a new file from a plain prompt, as above, mostly works. Editing an existing file does not work reliably. With `qwen2.5:14b`, none of 14 attempts to edit a file, or to read one and write a new one, gave a correct result. Commit first and check `git diff`.
+One limit before you try this on real code. Creating a new file from a plain prompt, as above, mostly works. Editing an existing file is less reliable. Measured 2026-12-26 on a 16 GB card, one try per task: `qwen2.5:14b-ctx16k` passed 10 of 30 trials (7 of 21 on existing files) and `gpt-oss:20b-ctx16k` passed 20 of 30 (12 of 21). On multi-file tasks `gpt-oss:20b-ctx16k` passed only 3 of 12, or 4 of 12 with `/steps`, still under half, mostly because a failed step check stops the run. `qwen2.5-coder:14b` made no tool call in 30 of 30. Commit first and check `git diff`.
 
 ### Built-in shell commands:
 - `/memory <query>` : Searches your project notes and docs and shows the best matches.
@@ -288,7 +289,7 @@ See a warning that no files were created instead? The model answered without wri
 
 If the workspace folder doesn't exist yet, it is created for you. You may also see a line such as "The workflow is running in the background ... task logs are available at file:///...". That is the SDK's own task log, not an error. Look in your workspace folder for the new file.
 
-**What works best.** Small local models do one-step jobs best, such as creating a new file from a clear prompt. In our tests, jobs that start from an existing file often failed: none of 14 attempts at editing a file, or at reading one and writing a new one, gave a correct result. Commit before you start, and run `git diff` after every task.
+**What works best.** Small local models do one-step jobs best, such as creating a new file from a clear prompt. Measured 2026-12-26 on a 16 GB card, one try per task: `qwen2.5:14b-ctx16k` passed 10 of 30 trials (7 of 21 on existing files) and `gpt-oss:20b-ctx16k` passed 20 of 30 (12 of 21). On multi-file tasks `gpt-oss:20b-ctx16k` passed only 3 of 12, or 4 of 12 with `/steps`, still under half, mostly because a failed step check stops the run. `qwen2.5-coder:14b` made no tool call in 30 of 30. Commit before you start, and run `git diff` after every task.
 
 ---
 
@@ -351,7 +352,7 @@ pytest ./my_codebase/tests/test_calculator.py
 
 Ask the agent to refactor synchronous or blocking Python code into `asyncio`.
 
-> Heads-up: editing an existing file is the weakest spot of `qwen2.5:14b`. In our tests it emptied or rewrote the file wrongly, or did nothing. Commit first and check `git diff`. A larger model may do better; we have not tested one.
+> Heads-up: editing an existing file is the weakest spot of `qwen2.5:14b`. In our tests it emptied or rewrote the file wrongly, or did nothing. Commit first and check `git diff`. `gpt-oss:20b` did better in our 2026-12-26 run (12 of 21 on existing files, against 7 of 21), and still missed plenty.
 
 ```powershell
 python code_agent.py --workspace "./my_codebase" --task "Refactor fetcher.py to use httpx and asyncio instead of the blocking requests library. Ensure proper exception handling and timeout configurations."

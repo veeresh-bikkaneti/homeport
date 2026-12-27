@@ -34,7 +34,8 @@ Homeport pulls the official `google-antigravity` SDK off Google Cloud Gemini and
 ### Module 2: hardware-aware model selection
 - Hardware profiler: reads dedicated GPU VRAM (`nvidia-smi`, or unified memory on Apple Silicon) and system RAM. If RAM is unknown, it reports 0 and the smallest model wins.
 - Tiers, as coded in `run.py` for a machine with no models installed:
-  - Workstation: VRAM of 15 GB or more, or VRAM of 8 GB or more with 32 GB RAM or more. Pulls `qwen2.5-coder:14b`.
+  - Large card: VRAM of 15.5 GB or more. Pulls `gpt-oss:20b`, and an installed copy that has not failed here ranks first.
+  - Workstation: VRAM of 15 GB (under 15.5), or VRAM of 8 GB or more with 32 GB RAM or more. Pulls `qwen2.5-coder:14b`.
   - Mid-tier: VRAM of 8 GB or more, or RAM of 16 GB or more. Pulls `qwen2.5-coder:7b`.
   - Compact: anything smaller. Pulls `llama3.2:3b`. Coding-agent tasks are not promised here: see [Low-spec PCs](FIRST_RUN_WINDOWS.md#low-spec-pcs-what-to-expect).
 - Interactive path: when stdin and stdout are both terminals and `--yes` is not set, `run.py` shows a short menu of the installed models plus the candidates in `model_wizard.CATALOG`, each with its size and GPU fit. Enter keeps the current pick. On a machine with no models, Enter takes the hardware pick above, listed first as "recommended for this PC" with its size marked unknown. A typed tag is checked against the Ollama registry before anything downloads (the same tag can also come as a positional: `python run.py <tag>` or `--model <tag>` are one thing, and both given with different tags is refused). Ctrl+C cancels (exit 130, nothing is pulled). A newly downloaded pick, from the menu or from `--model <new tag>`, is saved to `LOCAL_LLM_MODEL` in `.env`.

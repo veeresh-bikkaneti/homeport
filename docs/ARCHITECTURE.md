@@ -147,6 +147,7 @@ Homeport checks open-source models at runtime instead of defaulting to a narrow 
 |---|---|---|---|---|
 | **Nanbeige** | `hf.co/mradermacher/nanbeige4.1-3b-gguf:q4_k_m` (a GGUF Ollama pulls from Hugging Face, 2.4 GB; the Nanbeige tags are not on Ollama's own library) | Native (Top Agentic Rank) | ask first | Runs sequential multi-step tool calls. Small enough for almost any GPU or a CPU-only box. |
 | **DeepSeek Coder / R1** | `deepseek-coder-v2:16b`, `deepseek-r1:14b`, `deepseek-r1:32b` | Native (Top Code Synthesis) | ask first | Strong coding accuracy, fill-in-the-middle support, and good competitive programming benchmark results. |
+| **gpt-oss** | `gpt-oss:20b` | Native | ask first | The suggestion with 15.5 GB of VRAM or more (measured 2026-12-26, see EVALS.md). |
 | **Qwen 2.5 Coder** | `qwen2.5-coder:14b`, `qwen2.5-coder:32b`, `qwen2.5:14b` | Native (Flagship Tool Fit) | ask first | The 14B model fits in 16 GB of VRAM; native OpenAI tool-calling schema. |
 | **Command R / R+** | `command-r:35b` | Native (Enterprise Tool Calling) | ask first | Cohere's model built for multi-step tool use and citations. Offloads layers to system RAM. |
 | **Codestral** | `codestral:22b` | Native | ask first | Mistral's coding model with a 32k context window. |

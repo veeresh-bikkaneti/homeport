@@ -9,7 +9,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
-from agl.core import eval_score  # noqa: E402
+from agl.core import eval_score, steps  # noqa: E402
 from agl.platform import process  # noqa: E402
 
 DROP_PREFIXES = ("AGL_", "HOMEPORT_", "LOCAL_LLM_", "ANTIGRAVITY_")
@@ -41,8 +41,26 @@ def command(arm, trial, task_text, opts):
         return [sys.executable, str(REPO / "scripts" / "edit_eval_raw.py"), "--model", opts["model"],
                 "--base-url", opts["base_url"], "--workspace", str(trial / "ws"),
                 "--state", str(trial / "home"), "--task-file", str(task_file)]
-    return [sys.executable, str(REPO / "code_agent.py"), "--workspace", str(trial / "ws"),
-            "--model", opts["model"], "--base-url", opts["base_url"], "--task", task_text]
+    shell = ["--workspace", str(trial / "ws"), "--model", opts["model"], "--base-url", opts["base_url"]]
+    if arm == "S":
+        task_file = trial / "tmp" / "task.txt"
+        task_file.write_text(task_text, encoding="utf-8")
+        return [sys.executable, str(REPO / "scripts" / "edit_eval_steps.py"), str(task_file), *shell]
+    return [sys.executable, str(REPO / "code_agent.py"), *shell, "--task", task_text]
+
+
+def take_step_notes(trial):
+    """Count arm S's steps, then move .agl out of the workspace: it quotes the task, and T7's oracle
+    reads every file for the old name."""
+    notes = trial / "ws" / ".agl"
+    checkpoint = notes / "checkpoint.md"
+    text = checkpoint.read_text(encoding="utf-8") if checkpoint.is_file() else ""
+    done = steps.done_steps(text) if text else []
+    total = len(done) + len(steps.open_steps(text)) if text else 0
+    if notes.is_dir():
+        notes.rename(trial / "agl")
+    return {"plan_accepted": bool(total), "total": total,
+            "passed_by_check": sum(not step.startswith(steps.SKIPPED) for step in done)}
 
 
 def _quiet(argv):
@@ -210,6 +228,7 @@ def run_trial(task_dir, arm, number, out, opts):
     code, timed_out, seconds = run_child(argv, trial, opts["timeout"])
     strays = outside_writes(out, trial, out_before, files(out))
     strays += sorted("worktree: " + line for line in _git_status() - status_before)
+    step_notes = {"steps": take_step_notes(trial)} if arm == "S" else {}
     after = _contents(trial / "ws")
     verdict, output = oracle(task_dir, trial / "ws")
     passed = verdict == 0
@@ -228,4 +247,5 @@ def run_trial(task_dir, arm, number, out, opts):
         "error_class": None if passed else eval_score.classify(
             _evidence(trial, before, after, timed_out, code, passed, tool_calls)),
         "tool_calls": None if tool_calls is None else [c["name"] for c in tool_calls],
+        **step_notes,
     }

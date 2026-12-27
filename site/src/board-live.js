@@ -2,12 +2,13 @@
 // on open, on Refresh and every ten minutes.
 import { readBoard, TEN_MINUTES } from "../scripts/board-load.mjs";
 import { boardHtml, backlogHtml, taskboardHtml, dashboardHtml, summaryHtml, leftOutHtml } from "../scripts/board-view.mjs";
+import { progressHtml } from "../scripts/board-progress.mjs";
 import { FILTERS, readFilters, writeFilters, isFiltering, applyFilters } from "../scripts/board-filter.mjs";
 
 const REPO = "veeresh-bikkaneti/homeport";
 const EVERY = 10 * 60 * 1000; // one read is about 6 anonymous requests; the cache and this timer keep an hour under GitHub's 60
 const $ = (id) => document.getElementById(id);
-const VIEWS = ["board", "backlog", "tasks", "dash", "rules"];
+const VIEWS = ["board", "backlog", "tasks", "dash", "progress", "rules"];
 const FILTERED = ["board", "backlog"]; // the views the filter row works on
 
 let current = "board";
@@ -36,6 +37,7 @@ function paint(data) {
   $("view-backlog").innerHTML = backlogHtml(data, now);
   $("view-tasks").innerHTML = taskboardHtml(data);
   $("view-dash").innerHTML = dashboardHtml(data, now);
+  $("view-progress").innerHTML = progressHtml(data);
   filter();
 }
 

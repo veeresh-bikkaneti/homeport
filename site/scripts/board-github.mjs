@@ -68,7 +68,9 @@ export function client({ repo, fetch, token = "" }) {
         const oldest = page.length ? page[page.length - 1].created_at : "";
         if (page.length < PAGE || (since && oldest < since)) break;
       }
-      return { repo, at: new Date().toISOString(), stories: [...stories, ...bugs], tasks, tests, leftOut, events: mergeEvents(snapshotEvents, fresh) };
+      // Every issue, open or closed, in the few fields the Progress tab counts. Same pages, so no extra request.
+      const all = raw.map(({ number, title, state, state_reason, labels, html_url }) => ({ number, title, state, state_reason, labels, html_url }));
+      return { repo, at: new Date().toISOString(), stories: [...stories, ...bugs], tasks, tests, leftOut, all, events: mergeEvents(snapshotEvents, fresh) };
     },
     async issue(n) { return slim(await call(`/issues/${n}`)); },
     async subIssues(n) { return (await call(`/issues/${n}/sub_issues?per_page=100`)).map(slim); },

@@ -129,3 +129,26 @@
   .row { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; } .row > .bar { grid-column: 1 / -1; order: 3; }
   .filters label { flex: 1 1 40%; } .filters input { width: 100%; }
 }
+
+/* Progress tab */
+.progress .pg-lead { font-size: 18px; margin: 12px 0; }
+.progress .pg-big { display: flex; flex-wrap: wrap; gap: 8px 40px; } .progress .pg-big p { margin: 0; color: var(--muted); }
+.progress .pg-big b { display: block; font: 800 56px/1 var(--display); color: var(--text); }
+.progress .pg-wide { height: 18px; margin: 10px 0 20px; border: 1px solid var(--edge); border-radius: 9px; overflow: hidden; }
+.progress .pg-wide i { display: block; height: 100%; background: var(--c-closed); }
+.progress .pg-donuts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.progress figure { margin: 0; } .progress figure svg { display: block; width: 150px; margin: 10px auto; fill: none; stroke-width: 7; }
+.progress figure circle { stroke: var(--pg); } .progress figure ul { list-style: none; margin: 0; padding: 0; }
+.progress figure li i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; background: var(--pg); }
+.progress .pg-done, .progress .pg-story { --pg: var(--c-closed); } .progress .pg-open, .progress .pg-bug { --pg: var(--ember); }
+.progress .pg-task { --pg: var(--holo); } .progress .pg-enhancement { --pg: var(--c-active); }
+.progress { --pg: var(--muted); }
+.progress .pg-grid, .progress .pg-row { display: grid; grid-template-columns: 110px 1fr; gap: 8px; align-items: start; margin-bottom: 8px; }
+.progress .pg-row { grid-template-columns: 110px 1fr 130px; align-items: center; font-size: 14px; }
+.progress .pg-grid div { display: flex; flex-wrap: wrap; gap: 3px; }
+.progress .pg-grid a { width: 14px; height: 14px; border: 2px solid var(--pg); border-radius: 2px; }
+.progress .pg-grid a.done { background: var(--pg); }
+.progress .pg-stack { display: flex; height: 14px; } .progress .pg-stack i { box-sizing: border-box; }
+.progress .pg-stack .done { background: var(--pg); }
+.progress .pg-stack .left { border: 2px solid var(--pg); background: repeating-linear-gradient(45deg, transparent 0 3px, var(--pg) 3px 4px); }
+@media (max-width: 600px) { .progress .pg-row { grid-template-columns: 90px 1fr; } .progress .pg-row > span:last-child { grid-column: 2; } }

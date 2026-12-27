@@ -1,7 +1,8 @@
 """Recover when the model sends a tool call Ollama can't parse (HTTP 500 "error parsing tool call").
 
 The SDK never retries that 500, and the agent that got it is dead: later messages come back empty. So recovery
-always opens a fresh agent. Sending the prompt again is off unless AGL_TOOLCALL_RECOVER=1.
+always opens a fresh agent. Whether the prompt is sent again is the caller's default
+(on in normal chat, off in /steps); AGL_TOOLCALL_RECOVER=1 turns it on and =0 turns it off.
 """
 PARSE_ERROR = "error parsing tool call"
 LIMIT = 2
@@ -39,7 +40,7 @@ class LiveAgent:
         return await self._agent.chat(prompt)
 
 
-async def send(agent, prompt, turn, *, environ, say):
+async def send(agent, prompt, turn, *, environ, say, default_on=False):
     """Run `turn(agent, message)`, one full send and read. After the parse error the agent is renewed;
     with the switch on, the prompt is also sent again, at most LIMIT times."""
     message = prompt
@@ -49,8 +50,11 @@ async def send(agent, prompt, turn, *, environ, say):
         except Exception as exc:
             if not (hasattr(agent, "renew") and PARSE_ERROR in str(exc).lower()):
                 raise
-            await agent.renew()
-            if environ.get("AGL_TOOLCALL_RECOVER") != "1" or attempt > LIMIT:
+            try:
+                await agent.renew()
+            except Exception as renew_error:
+                raise exc from renew_error  # the parse error is the real cause
+            if not {"1": True, "0": False}.get(environ.get("AGL_TOOLCALL_RECOVER"), default_on) or attempt > LIMIT:
                 raise
             say(attempt, LIMIT)
             message = f"{prompt}\n\n{NOTE}"

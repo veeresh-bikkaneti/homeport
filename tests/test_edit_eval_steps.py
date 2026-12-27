@@ -19,6 +19,16 @@ class AnswerTests(unittest.TestCase):
         self.assertEqual(answer("CodeAgent [You] > "), "exit")
 
 
+    def test_retry_once_per_step_or_skip_by_arm(self):
+        current = {"step": "one"}
+        retry = edit_eval_steps.answerer("t", out=lambda _line: None, arm="R1", current=current)
+        self.assertEqual([retry(step_runner.RETRY_QUESTION), retry(step_runner.RETRY_QUESTION)], ["r", "q"])
+        current["step"] = "two"
+        self.assertEqual(retry(step_runner.RETRY_QUESTION), "r")
+        skip = edit_eval_steps.answerer("t", out=lambda _line: None, arm="SKIP")
+        self.assertEqual(skip(step_runner.RETRY_QUESTION), "s")
+
+
 class StepNotesTests(unittest.TestCase):
     def test_notes_are_counted_and_moved_out_of_the_workspace(self):
         with tempfile.TemporaryDirectory() as folder:

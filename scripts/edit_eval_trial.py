@@ -14,6 +14,7 @@ from agl.platform import process  # noqa: E402
 
 DROP_PREFIXES = ("AGL_", "HOMEPORT_", "LOCAL_LLM_", "ANTIGRAVITY_")
 ORACLE_TIMEOUT = 20
+STEP_ARMS = ("S", "R1", "SKIP", "S2", "CK2")
 
 
 class InfraError(Exception):
@@ -42,10 +43,10 @@ def command(arm, trial, task_text, opts):
                 "--base-url", opts["base_url"], "--workspace", str(trial / "ws"),
                 "--state", str(trial / "home"), "--task-file", str(task_file)]
     shell = ["--workspace", str(trial / "ws"), "--model", opts["model"], "--base-url", opts["base_url"]]
-    if arm == "S":
+    if arm in STEP_ARMS:
         task_file = trial / "tmp" / "task.txt"
         task_file.write_text(task_text, encoding="utf-8")
-        return [sys.executable, str(REPO / "scripts" / "edit_eval_steps.py"), str(task_file), *shell]
+        return [sys.executable, str(REPO / "scripts" / "edit_eval_steps.py"), arm, str(task_file), *shell]
     return [sys.executable, str(REPO / "code_agent.py"), *shell, "--task", task_text]
 
 
@@ -57,10 +58,13 @@ def take_step_notes(trial):
     text = checkpoint.read_text(encoding="utf-8") if checkpoint.is_file() else ""
     done = steps.done_steps(text) if text else []
     total = len(done) + len(steps.open_steps(text)) if text else 0
+    log = trial / "tmp" / "checks.jsonl"
+    checks = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()] if log.is_file() else []
     if notes.is_dir():
         notes.rename(trial / "agl")
     return {"plan_accepted": bool(total), "total": total,
-            "passed_by_check": sum(not step.startswith(steps.SKIPPED) for step in done)}
+            "passed_by_check": sum(not step.startswith(steps.SKIPPED) for step in done),
+            **({"checks": checks} if checks else {})}
 
 
 def _quiet(argv):
@@ -228,7 +232,7 @@ def run_trial(task_dir, arm, number, out, opts):
     code, timed_out, seconds = run_child(argv, trial, opts["timeout"])
     strays = outside_writes(out, trial, out_before, files(out))
     strays += sorted("worktree: " + line for line in _git_status() - status_before)
-    step_notes = {"steps": take_step_notes(trial)} if arm == "S" else {}
+    step_notes = {"steps": take_step_notes(trial)} if arm in STEP_ARMS else {}
     after = _contents(trial / "ws")
     verdict, output = oracle(task_dir, trial / "ws")
     passed = verdict == 0

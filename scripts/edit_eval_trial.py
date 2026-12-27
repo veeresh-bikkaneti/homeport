@@ -13,6 +13,7 @@ from agl.core import eval_score, steps  # noqa: E402
 from agl.platform import process  # noqa: E402
 
 DROP_PREFIXES = ("AGL_", "HOMEPORT_", "LOCAL_LLM_", "ANTIGRAVITY_")
+SWITCHES = ("AGL_SDK_RETRY", "AGL_TOOLCALL_RECOVER")  # the two arms under test
 ORACLE_TIMEOUT = 20
 STEP_ARMS = ("S", "R1", "SKIP")
 
@@ -28,7 +29,7 @@ def check_server(base_url):
 
 def _child_env(trial):
     env = {k: v for k, v in os.environ.items()
-           if not k.upper().startswith(DROP_PREFIXES) and k.upper() != "WORKSPACE_DIR"}
+           if (k.upper() in SWITCHES or not k.upper().startswith(DROP_PREFIXES)) and k.upper() != "WORKSPACE_DIR"}
     env.update(HOMEPORT_HOME=str(trial / "home"), TEMP=str(trial / "tmp"), TMP=str(trial / "tmp"),
                PYTHONIOENCODING="utf-8", PYTHONDONTWRITEBYTECODE="1")
     return env

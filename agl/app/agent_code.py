@@ -9,7 +9,7 @@ import os
 import re
 from collections import namedtuple
 
-from agl.app import agent_policy, big_prompt, memory, step_shell
+from agl.app import agent_policy, big_prompt, memory, recover, step_shell
 from agl.core import checkpoint, flags, prompt_fit, tool_prompts
 from agl.core.verification_prompts import MAIN_SYSTEM_PROMPT
 
@@ -88,10 +88,16 @@ async def execute_task(agent, prompt, workspace_dir, *, with_memory, memory_sear
     Thinking is shown as a dim short block when enabled (AGL_SHOW_THINKING!=0) and never returned in history."""
     section = _memory_section(prompt, memory_search) if with_memory else ""
     combined = f"{wiki_section}{section}"
+    return await recover.send(agent, build_prompt(prompt, workspace_dir, combined),
+                              lambda live, message: _stream_answer(live, message, view), environ=os.environ,
+                              say=lambda n, limit: view.step_out(f"\n\033[2m  {recover.notice(n, limit)}\033[0m"))
+
+
+async def _stream_answer(agent, message, view):
     show_think = step_shell.show_thinking_enabled()
     splitter = step_shell.ThinkStreamSplitter()
     think_parts, reply_parts = [], []
-    response = await agent.chat(build_prompt(prompt, workspace_dir, combined))
+    response = await agent.chat(message)
     async for chunk in response:
         th, tx = step_shell.extract_chunk_thinking(chunk)
         if th:
@@ -130,6 +136,9 @@ def agent_config(sdk, base_url, model, workspace_dir, system=None):
               "policies": agent_policy.policies_for(sdk.policy, os.environ, warn=agent_policy.announce), "capabilities": capabilities}
     if system:
         kwargs["system_instructions"] = system
+    if os.environ.get("AGL_SDK_RETRY") == "1":
+        kwargs["retry_config"] = {"api_retry": {"max_retries": 2, "initial_sleep_duration_ms": 500},
+                                  "model_output_retry": {"max_retries": 2}}
     return sdk.LocalOpenAIAgentConfig(**kwargs)
 
 
@@ -320,7 +329,7 @@ async def run_interactive_session(base_url, model, workspace_dir, with_memory, *
                         autonomous=agent_policy.is_autonomous(os.environ))
     await _offer_resume(kw)
     while True:
-        async with sdk.Agent(config) as agent:
+        async with recover.LiveAgent(lambda: sdk.Agent(config)) as agent:
             if await chat_loop(agent, workspace_dir, with_memory, input_fn=input_fn, memory_search=memory_search,
                                wiki_dir=wiki_dir, view=view, steps=kw):
                 view.cleared()
@@ -346,7 +355,7 @@ async def run_one_shot(base_url, model, workspace_dir, task, with_memory, *, sdk
     config = agent_config(sdk, base_url, model, workspace_dir)
     view.task_header(base_url, model, os.path.abspath(workspace_dir), task, with_memory)
     before = task_report.snapshot(workspace_dir)
-    async with sdk.Agent(config) as agent:
+    async with recover.LiveAgent(lambda: sdk.Agent(config)) as agent:
         await execute_task(agent, task, workspace_dir, with_memory=with_memory, memory_search=memory_search,
                            view=view)
     created, changed = task_report.summarize(before, task_report.snapshot(workspace_dir))

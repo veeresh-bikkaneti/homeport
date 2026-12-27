@@ -10,6 +10,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
+from agl.app import recover
 from agl.core import checkpoint, step_check, steps, task_report
 
 PLAN_PROMPT = ("Split this task into 2 to 8 short steps, one per line, numbered 1. 2. 3.\n"
@@ -79,17 +80,25 @@ class _Run:
 
 async def _ask(new_agent: Any, prompt: str, out: Any = None) -> str:
     """Send one prompt in a fresh chat and return the reply. Stream it to `out` when given."""
-    parts = []
-    if out is not None:
-        out.write("Agent > ")
-    async with new_agent() as agent:
-        async for chunk in await agent.chat(prompt):
+    async def turn(agent: Any, message: str) -> str:
+        parts = []
+        if out is not None:
+            out.write("Agent > ")
+        async for chunk in await agent.chat(message):
             parts.append(chunk)
             if out is not None:
                 out.write(chunk)
+        return "".join(parts)
+
+    def say(attempt: int, limit: int) -> None:
+        if out is not None:
+            out.write(f"\n\033[2m  {recover.notice(attempt, limit)}\033[0m\n")
+
+    async with recover.LiveAgent(new_agent) as agent:
+        reply = await recover.send(agent, prompt, turn, environ=os.environ, say=say)
     if out is not None:
         out.write("\n")
-    return "".join(parts)
+    return reply
 
 
 def _accepted(run: _Run) -> bool:

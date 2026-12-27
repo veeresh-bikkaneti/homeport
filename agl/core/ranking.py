@@ -55,6 +55,18 @@ def is_measured_pick(tag, vram_gb, ledger=None):
     return ours and vram_gb >= MEASURED_VRAM_GB and ledger != "fail"
 
 
+# Tier picks we could not show working, said wherever the pick is offered (docs/EVALS.md, 2026-12-26).
+_TIER_NOTES = {
+    "qwen2.5-coder:14b": "no tool call in 30 of 30 trials here",
+    "qwen2.5-coder:7b": "not measured here; qwen2.5-coder:14b made no tool calls",
+}
+
+
+def tier_note(tag):
+    """The warning that goes with a tier pick, or "" when there is none."""
+    return _TIER_NOTES.get(tag, "")
+
+
 def rank_key(c):
     """Tuple where HIGHER is better, in the spec order. Missing keys count as unknown or zero."""
     fit_name = c.get("fit")

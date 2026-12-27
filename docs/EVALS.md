@@ -55,3 +55,26 @@ Tasks T7 to T10, 3 trials each, main 6c1b3cc. Plan accepted, no test command, no
 | T7 to T10 total | 3 of 12 | 4 of 12 (T8 1, T9 3, T7 0, T10 0) |
 
 All 8 failures stopped at a failed step check. 2 of the 4 passes were also stopped by the check, although the hidden oracle then passed them. The arm moves `.agl/` out of the workspace before the oracle, since its notes quote the task.
+
+## The step check, four ways (2026-12-27, gpt-oss:20b-ctx16k)
+
+Tasks T7 to T10, 3 trials each. We wanted 7 of 12 before changing how `/steps` behaves. Nothing got there, so nothing changed.
+
+| Arm | What it does at a failed check | Passes | Check said no |
+|---|---|---|---|
+| S (2026-12-26) | stops | 4 of 12 | 7 of 24 |
+| R1 | retries that step once | 3 of 12 | 8 of 20 |
+| SKIP | skips it, only the oracle judges | 6 of 12 | 19 of 41 |
+| CK2 | stops; the check also saw the whole task (not shipped) | 1 of 12 | - |
+
+In SKIP, 14 of the check's "no" answers were in trials whose final files passed. That hints at a jumpy check, though a later step can also repair an earlier one.
+Of the 34 failed `/steps` trials across the four arms, 19 had an Ollama HTTP 500 "error parsing tool call", 6 edited no file, 5 did part of the job, and 4 were the check reading the function name `pricing.price` as a file name. These were sorted by a script, not read one by one.
+
+## Models for smaller cards (2026-12-27, one-shot)
+
+| Model | All | Existing files | One-file (L1) | Multi-file (L2) | Calls tools |
+|---|---|---|---|---|---|
+| `qwen2.5:14b-ctx16k` | 8 of 30 | 5 of 21 | 4 of 18 | 4 of 12 | yes |
+| `nanbeige4.1-3b` q4_k_m, 64K window | 2 of 5 (stopped early) | 2 of 4 | 1 of 3 | 1 of 2 | yes |
+
+Both ran on the GPU alone (100%). A model counts as usable for a tier at 9 of 18 one-file passes. The `nanbeige` run was stopped after 5 of 30 trials, because 3 of them ran into the 10-minute limit, so it is only partly measured. The `qwen2.5:14b` row replaces the 10 of 30 from older code. Neither was shown to get there, so the picks did not change; they now say what was and was not measured.

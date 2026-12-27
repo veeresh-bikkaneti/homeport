@@ -96,7 +96,7 @@ flowchart LR
     CandidateScoring --> BestCandidate{"Models exist in local inventory?"}
     BestCandidate -- Yes --> FastPath["Zero-Download Fast Path<br/>Reuse highest-scoring local model<br/>(0s delay, 0 GB downloaded)"]
     BestCandidate -- No --> HWEval["Inspect hardware profile<br/>VRAM and system RAM"]
-    HWEval --> PullWeights["Hardware-based pull<br/>VRAM 15.5 GB+: gpt-oss:20b<br/>Workstation (VRAM 15 GB+, or 8 GB+ with 32 GB RAM): qwen2.5-coder:14b<br/>Mid-tier (VRAM 8 GB+ or RAM 16 GB+): qwen2.5-coder:7b<br/>Otherwise: llama3.2:3b"]
+    HWEval --> PullWeights["Hardware-based pull<br/>VRAM 15.5 GB+: gpt-oss:20b<br/>Workstation (VRAM 15 GB+, or 8 GB+ with 32 GB RAM): qwen2.5-coder:14b (no tool call in 30 of 30 trials here)<br/>Mid-tier (VRAM 8 GB+ or RAM 16 GB+): qwen2.5-coder:7b (not measured here)<br/>Otherwise: llama3.2:3b"]
     
     PullWeights --> BindModel["Bind to LocalOpenAIConnectionStrategy"]
     FastPath --> BindModel

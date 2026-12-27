@@ -563,11 +563,11 @@ def _tier_pick(display_names, vram_gb, ram_gb, *, ports, out):
         out(f"       Selected agent model: '{target_to_pull}' (measured on a 16 GB card, see docs/EVALS.md)")
     elif target_to_pull == "qwen2.5-coder:14b":
         out(f"       PC Build: High-performance workstation ({vram_gb:.1f}GB VRAM, {ram_gb:.1f}GB RAM)")
-        out(f"       Selected cutting-edge agent model: '{target_to_pull}' (100% VRAM tool fit, flagship coding)")
+        out(f"       Selected agent model: '{target_to_pull}' ({ranking.tier_note(target_to_pull)}, see docs/EVALS.md)")
         out("       (Note: You can also try 'deepseek-coder-v2:16b', 'command-r:35b', or 'codestral:22b')")
     elif target_to_pull == "qwen2.5-coder:7b":  # Mid-tier PC
         out(f"       PC Build: Mid-tier hardware ({vram_gb:.1f}GB VRAM, {ram_gb:.1f}GB RAM)")
-        out(f"       Selected cutting-edge agent model: '{target_to_pull}'")
+        out(f"       Selected agent model: '{target_to_pull}' ({ranking.tier_note(target_to_pull)})")
         out("       (Note: You can also try 'hf.co/mradermacher/nanbeige4.1-3b-gguf:q4_k_m', 'deepseek-coder:6.7b', or 'glm4:9b')")
     else:  # Entry-level / CPU
         out(f"       PC Build: Compact / CPU hardware ({ram_gb:.1f}GB RAM)")

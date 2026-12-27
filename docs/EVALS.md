@@ -45,3 +45,13 @@ Each line of `results.jsonl` is one trial: pass or fail, seconds, files touched,
 - Writes outside the run folder and the checkout are not detected.
 - `truncated` needs a finish reason that the SDK does not save, so it does not show up today.
 - Ten tiny tasks are a smoke test of editing skill, not a verdict on your model. Encouraging or not, treat one run as one sample.
+
+## Multi-file tasks with /steps (2026-12-26, gpt-oss:20b-ctx16k)
+
+Tasks T7 to T10, 3 trials each, main 6c1b3cc. Plan accepted, no test command, no retries, shell commands declined.
+
+| Task | One-shot passes | /steps passes |
+|---|---|---|
+| T7 to T10 total | 3 of 12 | 4 of 12 (T8 1, T9 3, T7 0, T10 0) |
+
+All 8 failures stopped at a failed step check. 2 of the 4 passes were also stopped by the check, although the hidden oracle then passed them. The arm moves `.agl/` out of the workspace before the oracle, since its notes quote the task.

@@ -168,8 +168,8 @@ Want to choose the model yourself? Pull the one `run.py` would pick for your mac
 ```bash
 # What run.py picks when no model is installed:
 #   15.5 GB+ VRAM:                             ollama pull gpt-oss:20b         (about 14 GB)
-#   15 GB VRAM (or 8 GB VRAM and 32 GB RAM):   ollama pull qwen2.5-coder:14b   (about 9 GB)
-#   8 GB+ VRAM or 16 GB+ RAM:                  ollama pull qwen2.5-coder:7b
+#   15 GB VRAM (or 8 GB VRAM and 32 GB RAM):   ollama pull qwen2.5-coder:14b   (about 9 GB; no tool calls in our tests)
+#   8 GB+ VRAM or 16 GB+ RAM:                  ollama pull qwen2.5-coder:7b    (not measured)
 #   anything smaller:                          ollama pull llama3.2:3b   (may give poor chat answers and fail coding tasks)
 ```
 
@@ -253,7 +253,7 @@ CodeAgent [Local LLM] > Created `test_database.py` with in-memory SQLite fixture
 
 Your model's wording will differ a little. `/files` also lists `index.html`, which the setup demo wrote.
 
-One limit before you try this on real code. Creating a new file from a plain prompt, as above, mostly works. Editing an existing file is less reliable. Measured 2026-12-26 on a 16 GB card, one try per task: `qwen2.5:14b-ctx16k` passed 10 of 30 trials (7 of 21 on existing files) and `gpt-oss:20b-ctx16k` passed 20 of 30 (12 of 21). On multi-file tasks `gpt-oss:20b-ctx16k` passed only 3 of 12, or 4 of 12 with `/steps`, still under half, mostly because a failed step check stops the run. `qwen2.5-coder:14b` made no tool call in 30 of 30. Commit first and check `git diff`.
+One limit before you try this on real code. Creating a new file from a plain prompt, as above, mostly works. Editing an existing file is less reliable. Measured 2026-12-26 and 27 on a 16 GB card, one try per task: `qwen2.5:14b-ctx16k` passed 8 of 30 trials (5 of 21 on existing files) and `gpt-oss:20b-ctx16k` passed 20 of 30 (12 of 21). On multi-file tasks `gpt-oss:20b-ctx16k` passed only 3 of 12, or 4 of 12 with `/steps`, still under half. Many of those runs died on an Ollama error: it could not read the model's tool call. `qwen2.5-coder:14b` made no tool call in 30 of 30. Commit first and check `git diff`.
 
 ### Built-in shell commands:
 - `/memory <query>` : Searches your project notes and docs and shows the best matches.
@@ -289,7 +289,7 @@ See a warning that no files were created instead? The model answered without wri
 
 If the workspace folder doesn't exist yet, it is created for you. You may also see a line such as "The workflow is running in the background ... task logs are available at file:///...". That is the SDK's own task log, not an error. Look in your workspace folder for the new file.
 
-**What works best.** Small local models do one-step jobs best, such as creating a new file from a clear prompt. Measured 2026-12-26 on a 16 GB card, one try per task: `qwen2.5:14b-ctx16k` passed 10 of 30 trials (7 of 21 on existing files) and `gpt-oss:20b-ctx16k` passed 20 of 30 (12 of 21). On multi-file tasks `gpt-oss:20b-ctx16k` passed only 3 of 12, or 4 of 12 with `/steps`, still under half, mostly because a failed step check stops the run. `qwen2.5-coder:14b` made no tool call in 30 of 30. Commit before you start, and run `git diff` after every task.
+**What works best.** Small local models do one-step jobs best, such as creating a new file from a clear prompt. Measured 2026-12-26 and 27 on a 16 GB card, one try per task: `qwen2.5:14b-ctx16k` passed 8 of 30 trials (5 of 21 on existing files) and `gpt-oss:20b-ctx16k` passed 20 of 30 (12 of 21). On multi-file tasks `gpt-oss:20b-ctx16k` passed only 3 of 12, or 4 of 12 with `/steps`, still under half. Many of those runs died on an Ollama error: it could not read the model's tool call. `qwen2.5-coder:14b` made no tool call in 30 of 30. Commit before you start, and run `git diff` after every task.
 
 ---
 

@@ -460,7 +460,7 @@ Four ways, easiest first. All of them use the same Ollama on `http://127.0.0.1:1
 
 Good to know:
 - Agent modes need a model that supports tools. `qwen2.5:14b` does. `gemma2` does not (see [troubleshooting](#common-gotchas--troubleshooting)).
-- **Know the limits of a small local model.** Measured 2026-12-26 on a 16 GB card, one try per task: `qwen2.5:14b-ctx16k` passed 10 of 30 trials (7 of 21 on existing files) and `gpt-oss:20b-ctx16k` passed 20 of 30 (12 of 21). On multi-file tasks `gpt-oss:20b-ctx16k` passed only 3 of 12, or 4 of 12 with `/steps`, still under half, mostly because a failed step check stops the run. `qwen2.5-coder:14b` made no tool call in 30 of 30. So `git diff` before you trust it. With 15.5 GB of VRAM or more, Homeport now suggests `gpt-oss:20b`. Details: [docs/EVALS.md](docs/EVALS.md).
+- **Know the limits of a small local model.** Measured 2026-12-26 and 27 on a 16 GB card, one try per task: `qwen2.5:14b-ctx16k` passed 8 of 30 trials (5 of 21 on existing files) and `gpt-oss:20b-ctx16k` passed 20 of 30 (12 of 21). On multi-file tasks `gpt-oss:20b-ctx16k` passed only 3 of 12, or 4 of 12 with `/steps`, still under half. Many of those runs died on an Ollama error: it could not read the model's tool call. `qwen2.5-coder:14b` made no tool call in 30 of 30. So `git diff` before you trust it. With 15.5 GB of VRAM or more, Homeport now suggests `gpt-oss:20b`. Details: [docs/EVALS.md](docs/EVALS.md).
 - When you run `code_agent.py --workspace .`, the agent can change any file in that folder. Commit first. Then `git status` and `git diff` show what it did, and `git restore .` reverts its edits to existing files. New files stay until you delete them. Check `git diff` before you trust a "Task completed" line, because that line only means a file changed.
 - We tested the terminal route and the endpoints above on Windows. The extension routes come from their official guides, and we have not run them in VS Code ourselves.
 
@@ -652,8 +652,8 @@ If you prefer to configure each component step-by-step rather than using the 1-c
 | PC Build Tier | Hardware Specs | Recommended models | Pull Command |
 | :--- | :--- | :--- | :--- |
 | **16 GB card or bigger** | 15.5 GB or more VRAM | **`gpt-oss:20b`** *(about 14 GB; measured, see [docs/EVALS.md](docs/EVALS.md))* | `ollama pull gpt-oss:20b` |
-| **High-End Workstation** | 15 GB VRAM (under 15.5), or 8 GB VRAM with 32 GB RAM | **`qwen2.5-coder:14b`** *(about 9 GB)*<br/>**`deepseek-coder-v2:16b`** *(Deep code synthesis)*<br/>**`command-r:35b`** *(Layer offload to RAM)* | `ollama pull qwen2.5-coder:14b` |
-| **Mid-Tier PC** | 8 GB or more VRAM, or 16 GB or more RAM | **`qwen2.5-coder:7b`**<br/>**`hf.co/mradermacher/nanbeige4.1-3b-gguf:q4_k_m`** *(2.4 GB, from Hugging Face)*<br/>**`deepseek-coder:6.7b`**<br/>**`glm4:9b`** | `ollama pull qwen2.5-coder:7b` |
+| **High-End Workstation** | 15 GB VRAM (under 15.5), or 8 GB VRAM with 32 GB RAM | **`qwen2.5-coder:14b`** *(about 9 GB; no tool call in 30 of 30 trials here)*<br/>**`deepseek-coder-v2:16b`** *(Deep code synthesis)*<br/>**`command-r:35b`** *(Layer offload to RAM)* | `ollama pull qwen2.5-coder:14b` |
+| **Mid-Tier PC** | 8 GB or more VRAM, or 16 GB or more RAM | **`qwen2.5-coder:7b`** *(not measured here; the 14B made no tool calls)*<br/>**`hf.co/mradermacher/nanbeige4.1-3b-gguf:q4_k_m`** *(2.4 GB, from Hugging Face)*<br/>**`deepseek-coder:6.7b`**<br/>**`glm4:9b`** | `ollama pull qwen2.5-coder:7b` |
 | **Entry / CPU Only** | Anything smaller | **`llama3.2:3b`**<br/>**`qwen2.5:3b`** | `ollama pull llama3.2:3b` |
 
 > **Honest note on the Entry tier.** With no graphics card and 8 GB of RAM, setup runs, but the small model may give poor chat answers and fail coding tasks. Tested in a Hyper-V VM, Dec 2026 (4 cores, 8 GB, `llama3.2:3b`): `--probe` failed at 6.4 tok/s. Details: [Low-spec PCs: what to expect](docs/FIRST_RUN_WINDOWS.md#low-spec-pcs-what-to-expect).
@@ -910,8 +910,8 @@ flowchart LR
     
     AnyInstalled -- No --> CheckTier{"Evaluate PC Build"}
     CheckTier -- VRAM 15.5 GB+ --> PullLarge["Pull gpt-oss:20b"]
-    CheckTier -- Workstation (VRAM 15 GB+ or 8 GB+ with 32 GB RAM) --> PullWorkstation["Pull qwen2.5-coder:14b"]
-    CheckTier -- Mid-tier (VRAM 8 GB+ or RAM 16 GB+) --> PullMid["Pull qwen2.5-coder:7b"]
+    CheckTier -- Workstation (VRAM 15 GB+ or 8 GB+ with 32 GB RAM) --> PullWorkstation["Pull qwen2.5-coder:14b<br/>(no tool call in 30 of 30 trials here)"]
+    CheckTier -- Mid-tier (VRAM 8 GB+ or RAM 16 GB+) --> PullMid["Pull qwen2.5-coder:7b<br/>(not measured here)"]
     CheckTier -- Otherwise --> PullEntry["Pull llama3.2:3b (may not manage coding tasks)"]
     
     PullLarge --> Bind["Bind to LocalOpenAIConnectionStrategy"]

@@ -33,6 +33,53 @@ def is_under(child, root):
     return child_n == root_n or child_n.startswith(root_n + "/")
 
 
+def _unquote(text):
+    """Percent-decode UTF-8 %XX sequences in a URL path."""
+    if "%" not in text:
+        return text
+    out, i, raw = bytearray(), 0, text.encode("utf-8", errors="surrogatepass")
+    while i < len(raw):
+        if raw[i] == 37 and i + 2 < len(raw):
+            try:
+                out.append(int(raw[i + 1:i + 3], 16))
+                i += 3
+                continue
+            except ValueError:
+                pass
+        out.append(raw[i])
+        i += 1
+    return out.decode("utf-8", errors="replace")
+
+
+def from_file_url(value):
+    """Turn a local `file://` URL into a plain path, or return a plain path unchanged.
+
+    Returns None for non-strings, non-`file` schemes, non-local hosts (such as UNC
+    `file://server/share`), query/fragment suffixes, or empty paths.
+    """
+    if not isinstance(value, str):
+        return None
+    if "://" not in value:
+        return value
+    scheme, _, rest = value.partition("://")
+    if scheme.lower() != "file" or "?" in rest or "#" in rest:
+        return None
+    slash = rest.find("/")
+    if slash == -1:
+        return None
+    netloc, raw_path = rest[:slash], rest[slash:]
+    if netloc.lower() not in ("", "localhost"):
+        return None
+    raw = _unquote(raw_path)
+    if not raw or "\x00" in raw:
+        return None
+    if len(raw) >= 3 and raw[0] == "/" and raw[1].isascii() and raw[1].isalpha() and raw[2] == ":" and (
+        len(raw) == 3 or raw[3] in ("/", "\\")
+    ):
+        raw = raw[1:]
+    return raw or None
+
+
 def is_link(path):
     """True for a symbolic link or a Windows junction. A missing path is not a link."""
     if os.path.islink(path) or getattr(os.path, "isjunction", lambda _p: False)(path):

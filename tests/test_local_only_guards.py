@@ -99,6 +99,30 @@ class FileToolsStayInTheWorkspace(unittest.TestCase):
         for path in (str(self.ws / "index.html"), "index.html", str(self.ws / "src" / "a.py"), str(self.ws)):
             self.assertFalse(self._escapes({"TargetFile": path}), path)
 
+    def test_file_urls_inside_workspace_are_allowed(self):
+        sub = self.ws / "sub dir" / "a b.py"
+        localhost_url = "file://localhost/" + (self.ws / "a.py").as_posix().lstrip("/")
+        for url in ((self.ws / "a.py").as_uri(), localhost_url, sub.as_uri()):
+            self.assertFalse(self._escapes({"TargetFile": url}), url)
+
+    def test_bad_file_urls_are_refused(self):
+        other_drive = "Z:/other/a.py" if os.name == "nt" else "/other/a.py"
+        escape_pct = (self.ws / "sub").as_uri() + "/%2e%2e/%2e%2e/secret.txt"
+        bad = [
+            (self.root / ".env").as_uri(),
+            (self.ws / ".." / "run.py").as_uri(),
+            escape_pct,
+            f"file:///{other_drive.lstrip('/')}",
+            "file://server/share/a.py",
+            "https://example.com/a.py",
+            "ftp://localhost/a.py",
+            "file://",
+            "file://localhost",
+            "file:///",
+        ]
+        for url in bad:
+            self.assertTrue(self._escapes({"TargetFile": url}), url)
+
     def test_a_link_that_leaves_the_workspace_is_refused(self):
         target = self.root / "private"
         target.mkdir()
@@ -134,6 +158,10 @@ class FileToolsStayInTheWorkspace(unittest.TestCase):
                     return asyncio.run(hook.run(None, call)).allow
                 self.assertFalse(allow(str(self.root / ".env")), (environ, tool))
                 self.assertTrue(allow(str(self.ws / "ok.txt")), (environ, tool))
+                self.assertTrue(allow((self.ws / "ok.txt").as_uri()), (environ, tool))
+                outside_res = asyncio.run(hook.run(None, sdk_types.ToolCall(name=tool, args={"TargetFile": (self.root / ".env").as_uri()})))
+                self.assertFalse(outside_res.allow, (environ, tool))
+                self.assertEqual(outside_res.message, "Outside the workspace. File tools only reach the workspace folder.")
 
 
 class TagsAndFoldersAreCheckedWhole(unittest.TestCase):

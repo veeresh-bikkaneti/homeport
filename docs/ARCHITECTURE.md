@@ -109,7 +109,7 @@ graph TB
    - Skips Google Cloud IAM, OAuth tokens, and Google API keys entirely.
 3. Security policy (ask first by default):
    - Antigravity needs explicit policy approval before a tool can touch disk or run a system process.
-   - Homeport uses `policy.confirm_run_command` (`agl/app/agent_policy.py`): file tools work inside the workspace, and every shell command waits for `Run it? [y/N]`. `AGL_AUTONOMOUS=1` switches to `policy.allow_all()` and prints a warning.
+   - Homeport uses `policy.confirm_run_command` (`agl/app/agent_policy.py`): file tools work inside the workspace (including local `file://` URLs that resolve inside it), and every shell command waits for `Run it? [y/N]`. `AGL_AUTONOMOUS=1` switches to `policy.allow_all()` and prints a warning.
 4. Workspace harness (`LocalHarness`):
    - Provides the Antigravity file tools `write_to_file`, `edit_file`, `read_file`, and `list_dir`.
    - Validates paths so files are written only inside the target workspace.

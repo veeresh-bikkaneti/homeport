@@ -297,6 +297,20 @@ Every transition and the test that covers it:
 
 Models carry badges (`tools`, `thinking`, `vision`, `embedding`, `coding`). Ollama's `/api/show` says for sure; Hugging Face only hints, so those badges keep a `?` until `python run.py --probe` passes. The pick filters out embedding and media models first, then ranks what is left in a fixed order. A model that failed a probe ranks lower but is never refused.
 
+You don't have to run the probe yourself: picking an Ollama model with no ledger entry runs it right then. It only informs, so the pick stands either way. `AGL_CHECK_ON_PICK=0` switches it off. Tools are held back only when Ollama reports a model has none, or, with no answer, for `gemma2`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Picked
+    Picked --> Done: switched off, not Ollama, or already checked
+    Picked --> Ask: Ollama model with no ledger entry
+    Ask --> Done: Ollama cannot describe it, nothing recorded
+    Ask --> Probe: up to 2 minutes
+    Probe --> Recorded: pass or fail
+    Recorded --> Done: a fail names the recommended model if it fits
+    Done --> [*]
+```
+
 ```mermaid
 stateDiagram-v2
     [*] --> ListInstalled
@@ -380,6 +394,11 @@ Every transition and the test that covers it:
 | Busy Hub (429) waited out, then give up | `tests.test_hf_search.Backoff` |
 | Offline gives one warning line | `tests.test_pick_badges.Offline.test_hugging_face_unreachable_warns_exactly_once_for_the_whole_run` |
 | Media rows behind their own row, never picked, never a bad try | `tests.test_model_wizard.MediaSection.test_media_pick_then_a_number_then_enter_keeps_the_default_with_no_bad_try`, `tests.test_pick_badges.MediaAndLibrary` |
+| Picked to Probe to Recorded (check on pick) | `tests.test_check_on_pick.CheckOnPickTests.test_unproven_model_is_checked_once_and_recorded`, `test_a_probe_that_raises_is_a_fail_not_a_crash` |
+| Already checked, switched off, or not Ollama | `tests.test_check_on_pick.CheckOnPickTests.test_model_with_an_entry_is_not_checked`, `test_off_switch_skips_the_check`, `test_only_an_ollama_pick_with_a_wired_check_runs_it` |
+| Ollama cannot describe the model | `tests.test_check_on_pick.CheckOnPickTests.test_no_answer_from_ollama_records_nothing` |
+| A fail names the recommended model only if it fits | `tests.test_check_on_pick.CheckOnPickTests.test_fail_names_the_recommended_model_when_it_fits`, `test_fail_does_not_name_it_when_it_does_not_fit` |
+| Which models get no tools | `tests.test_check_on_pick.ToolsOffTests` |
 | Badge mapping per source | `tests.test_capabilities.OllamaBadges`, `HfBadges`, `Catalog` |
 
 ## Summary of flow triggers

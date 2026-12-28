@@ -81,6 +81,14 @@ def use_project(path):
     return root
 
 
+def search_workspace(workspace_dir, query, limit):
+    """Ranked hits from the index inside `workspace_dir`; [] when that folder has none yet."""
+    db = app_memory.project_layout(workspace_dir)[1] / "index.sqlite"
+    if not db.is_file():
+        return []
+    return MemorySearcher(MemoryDatabase(db), EmbeddingProvider(OLLAMA_API_BASE)).search(query, limit=limit)
+
+
 def index_for_probe() -> dict:
     """Index the fabric for the pre-shell check; the body used to live inline in run.py."""
     return MemoryIndexer(MemoryDatabase(DB_PATH), EmbeddingProvider(OLLAMA_API_BASE)).index_all(force=False)

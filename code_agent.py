@@ -32,20 +32,16 @@ except ImportError:  # a bare copy of this script, with no agl/ beside it (tests
     agent_code = agent_state = http = config = ollama = step_io = task_report = userdata = cli_help = agent_setup = None
 try:
     import memory
-    from agl.platform.embeddings import EmbeddingProvider
-    from agl.platform.memory_store import MemoryDatabase
-    from memory import MemorySearcher, WIKI_DIR
+    from memory import WIKI_DIR
 except ImportError:  # the memory engine is optional: without it /memory says so and tasks run without it
     memory = None
     WIKI_DIR = None
 _BASE_HELP = (f"OpenAI-compatible server endpoint (e.g., {config.LLM_BASE_URL})." if config
               else "OpenAI-compatible server endpoint.")
 
-def _memory_search(query, limit):
-    """Ranked memory hits for a query, or None when the memory engine is not available."""
-    if memory is None:
-        return None
-    return MemorySearcher(MemoryDatabase(memory.DB_PATH), EmbeddingProvider(memory.OLLAMA_API_BASE)).search(query, limit=limit)
+def _memory_for(workspace_dir):
+    """A search over the workspace's own index (`memory.py --project <folder> index`), never Homeport's."""
+    return lambda query, limit: memory and memory.search_workspace(workspace_dir, query, limit)
 
 
 def _sdk(show=None):
@@ -68,13 +64,13 @@ def _steps_cfg(model, base_url):
 
 async def run_interactive_session(base_url, model, workspace_dir, with_memory=False, show=None):
     await agent_code.run_interactive_session(base_url, model, workspace_dir, with_memory, sdk=_sdk(show),
-                                             input_fn=input, memory_search=_memory_search, wiki_dir=WIKI_DIR,
+                                             input_fn=input, memory_search=_memory_for(workspace_dir), wiki_dir=WIKI_DIR,
                                              view=agent_print, steps=_steps_cfg(model, base_url))
 
 async def run_one_shot(base_url, model, workspace_dir, task, with_memory=False, show=None):
     steps = _steps_cfg(model, base_url)
     await agent_code.run_one_shot(base_url, model, workspace_dir, task, with_memory, sdk=_sdk(show),
-                                  memory_search=_memory_search, task_report=task_report, view=agent_print,
+                                  memory_search=_memory_for(workspace_dir), task_report=task_report, view=agent_print,
                                   input_fn=input, window_of=steps["window_of"], steps=steps)
 
 
@@ -87,7 +83,7 @@ def _parser():
     parser.add_argument("--model", "-m", default=None, help="Model name (e.g., qwen2.5:14b, llama3.1:8b, mistral-nemo).")
     parser.add_argument("--base-url", "-u", default=None, help=_BASE_HELP)
     parser.add_argument("--with-memory", action="store_true",
-                        help="Augment tasks with relevant project memory from SQLite hybrid store.")
+                        help="Augment tasks with relevant project memory from the workspace's index.")
     parser.add_argument("--cpu", action=cli_help._Cpu if cli_help else "store_true",
                         help=cli_help.HELP["cpu"] if cli_help else "CPU only (same as HOMEPORT_CPU_ONLY=1).")
     return parser

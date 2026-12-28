@@ -58,7 +58,7 @@ HELP = {
         "Code sessions to a local model"
     ),
     "setup_doctor": (
-        "check Python, the virtual environment, Ollama and the installed models, "
+        "check Python, the virtual environment, Ollama, the installed and loaded models (with window) and the log folder, "
         "print one next command, then exit"
     ),
     "copy_user_settings": (

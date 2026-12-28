@@ -2,6 +2,7 @@ import argparse
 import asyncio
 import os
 import sys
+from agl.ui import crash
 
 # Ensure UTF-8 console output on Windows
 if sys.platform == "win32":
@@ -106,4 +107,4 @@ async def main():
         sys.exit(1)
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    crash.guard(asyncio.run, main())

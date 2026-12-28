@@ -12,7 +12,7 @@ from pathlib import Path
 from agl.app import memory as app_memory
 from agl.core import memory as core_memory
 from agl.platform import config, embeddings, graphify_sync, memory_store, process  # noqa: F401  (tests patch memory.process)
-from agl.ui import memory_commands, memory_cli
+from agl.ui import crash, memory_commands, memory_cli
 
 # Windows console UTF-8 safety
 if sys.platform == "win32":
@@ -117,4 +117,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    crash.guard(main)

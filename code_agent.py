@@ -26,10 +26,10 @@ try:
     from agl.app import agent_code, agent_state
     from agl.app.agent_session import resolve_model
     from agl.platform import config, http, ollama, step_io, task_report, userdata
-    from agl.ui import agent_print, cli_help
+    from agl.ui import agent_print, cli_help, crash
     import agent_setup  # the stage 4 window reader; `/steps` reads the window when it runs
 except ImportError:  # a bare copy of this script, with no agl/ beside it (tests copy it that way)
-    agent_code = agent_state = http = config = ollama = step_io = task_report = userdata = cli_help = agent_setup = None
+    agent_code = agent_state = http = config = ollama = step_io = task_report = userdata = cli_help = agent_setup = crash = None
 try:
     import memory
     from agl.platform.embeddings import EmbeddingProvider
@@ -117,4 +117,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    crash.guard(main) if crash else main()

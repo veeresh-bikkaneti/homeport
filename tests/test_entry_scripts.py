@@ -91,11 +91,68 @@ class EntryScriptsBehavior(unittest.TestCase):
             self.assertNotIn("Press any key to continue", out)
             self.assertIn("RC=1", out)
 
+    def test_run_bat_does_not_pause_or_hint_from_powershell(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._stage(tmp, "run.bat")
+            proc = subprocess.run(
+                ["powershell", "-NoProfile", "-Command", r".\run.bat; exit $LASTEXITCODE"],
+                cwd=root,
+                env=_bat_env(),
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            out = proc.stdout + proc.stderr
+            self.assertEqual(proc.returncode, 2)
+            self.assertNotIn("Homeport exited with code", out)
+            self.assertNotIn("Press any key to continue", out)
+
+    def test_run_bat_does_not_pause_or_hint_from_subprocess_cmd_c(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._stage(tmp, "run.bat")
+            proc = subprocess.run(
+                ["cmd", "/c", r".\run.bat"],
+                cwd=root,
+                env=_bat_env(),
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            out = proc.stdout + proc.stderr
+            self.assertEqual(proc.returncode, 2)
+            self.assertNotIn("Homeport exited with code", out)
+            self.assertNotIn("Press any key to continue", out)
+
+    def test_setup_bat_does_not_pause_or_hint_from_powershell_or_cmd_c(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._stage(tmp, "setup.bat", "import sys; sys.exit(1)")
+            for cmd in (
+                ["powershell", "-NoProfile", "-Command", r".\setup.bat"],
+                ["cmd", "/c", r".\setup.bat"],
+            ):
+                with self.subTest(cmd=cmd[0]):
+                    proc = subprocess.run(
+                        cmd,
+                        cwd=root,
+                        env=_bat_env(),
+                        stdin=subprocess.DEVNULL,
+                        capture_output=True,
+                        text=True,
+                        timeout=30,
+                    )
+                    out = proc.stdout + proc.stderr
+                    self.assertEqual(proc.returncode, 1)
+                    self.assertNotIn("Setup did not finish", out)
+                    self.assertNotIn("Press any key to continue", out)
+
     def test_run_bat_double_click_shows_code_and_doctor_tip_only_when_not_doctor(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = self._stage(tmp, "run.bat")
+            bat = root / "run.bat"
             normal = subprocess.run(
-                ["cmd", "/c", str(root / "run.bat")],
+                f'cmd.exe /c ""{bat}" "',
                 cwd=root,
                 env=_bat_env(),
                 input="\r\n",
@@ -109,7 +166,7 @@ class EntryScriptsBehavior(unittest.TestCase):
             self.assertIn("Press any key to continue", normal.stdout)
 
             doctor = subprocess.run(
-                ["cmd", "/c", str(root / "run.bat"), "--setup-doctor"],
+                f'cmd.exe /c ""{bat}" " --setup-doctor',
                 cwd=root,
                 env=_bat_env(),
                 input="\r\n",
@@ -121,6 +178,23 @@ class EntryScriptsBehavior(unittest.TestCase):
             self.assertIn("Homeport exited with code 2.", doctor.stdout)
             self.assertNotIn("--setup-doctor", doctor.stdout)
             self.assertIn("Press any key to continue", doctor.stdout)
+
+    def test_setup_bat_double_click_shows_hint_and_pauses(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._stage(tmp, "setup.bat", "import sys; sys.exit(1)")
+            bat = root / "setup.bat"
+            proc = subprocess.run(
+                f'cmd.exe /c ""{bat}" "',
+                cwd=root,
+                env=_bat_env(),
+                input="\r\n",
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertEqual(proc.returncode, 1)
+            self.assertIn("Setup did not finish.", proc.stdout)
+            self.assertIn("Press any key to continue", proc.stdout)
 
     def test_run_ps1_shows_code_and_drops_doctor_tip_after_setup_doctor(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -773,7 +773,7 @@ homeport/
 ├── agent_setup.py            # One-step setup for pi / OpenCode / Codex (python run.py --agent pi)
 ├── serve.py                  # Web UI + JSON API on a free port (python run.py --serve)
 ├── Dockerfile                # Image for the Docker path (non-root, HEALTHCHECK)
-├── tests/                    # Regression tests (stdlib unittest) + tests/e2e.py (local & docker)
+├── tests/                    # Regression tests (stdlib unittest) + tests/e2e.py (local & docker); no test reaches the internet or your data folder (tests/no_internet.py, tests/data_home.py)
 ├── site/                     # GitHub Pages front page (Vite, Three.js). Dev: cd site && npm install && npm run dev
 │   ├── public/game/index.html # Zero-to-coding side-scroller game, served at /game/
 │   └── src/                   # Front-page drawing (scene.js) and styles

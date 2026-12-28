@@ -10,6 +10,8 @@ import os
 import sys
 import unittest
 
+import data_home  # noqa: F401  (a test's data folder is guarded wherever real programs are)
+
 SKIP_ENV = "AGL_SKIP_REAL_TOOLS"
 # event name -> which audit argument names the program
 EVENTS = {"subprocess.Popen": 1, "os.system": 0, "os.startfile": 0, "os.exec": 0, "os.spawn": 1, "os.posix_spawn": 0}

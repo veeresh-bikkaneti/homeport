@@ -797,7 +797,7 @@ class RunGlue(test_pick_badges.PickBase):
             seen.append(request.get_header("Authorization"))
             raise urllib.error.URLError(secret)  # a hostile error text that echoes it
         out = io.StringIO()
-        with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"ANTIGRAVITY_LOCAL_HOME": home, "HF_TOKEN": secret}), \
+        with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"HOMEPORT_HOME": home, "HF_TOKEN": secret}), \
                 mock.patch.object(urllib.request, "urlopen", opener), contextlib.redirect_stdout(out):
             pick_menu._WARNED.clear()
             rows = pick.hf_menu_search("coder", ports=run.build_ports(), out=banner.out)
@@ -857,7 +857,7 @@ class ProbeCommandEdges(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             blocker = os.path.join(t, "file")
             Path(blocker).write_text("x")
-            code, text, _, _ = self.go(result=self.PASS, env={"ANTIGRAVITY_LOCAL_HOME": os.path.join(blocker, "sub")})
+            code, text, _, _ = self.go(result=self.PASS, env={"HOMEPORT_HOME": os.path.join(blocker, "sub")})
         self.assertEqual(code, 0)
         self.assertIn("Warning", text)
 

@@ -14,6 +14,8 @@ import sys
 import traceback
 import unittest
 
+import data_home  # noqa: F401  (a test's data folder is guarded wherever the network is)
+
 offences = []
 _REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 

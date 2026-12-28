@@ -88,3 +88,88 @@ jobs:
           for t in test_paths.py test_agent_setup.py test_project_memory.py test_v122_shell.py test_launchers.py test_uninstall_cleanup.py test_setup_record.py; do
             python -m unittest discover -s tests -p "$t"
           done
+
+  linux-smoke:
+    # Real Linux setup path (setup.sh + run.sh) up to "ready" against a stub Ollama server (macOS is out of scope).
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba0b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Run setup.sh (real Linux setup path)
+        run: bash setup.sh
+      - name: Smoke-test run.sh up to ready against stub Ollama
+        run: |
+          python3 - <<'EOF'
+          import json, os, subprocess, tempfile, threading
+          from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+          class StubOllama(BaseHTTPRequestHandler):
+              def log_message(self, *args):
+                  pass
+              def _send(self, data):
+                  body = json.dumps(data).encode()
+                  self.send_response(200)
+                  self.send_header("Content-Type", "application/json")
+                  self.send_header("Content-Length", str(len(body)))
+                  self.end_headers()
+                  self.wfile.write(body)
+              def do_GET(self):
+                  if self.path == "/api/tags":
+                      self._send({"models": [{"name": "qwen2.5:7b", "model": "qwen2.5:7b", "size": 4700000000, "details": {"parameter_size": "7.6B", "quantization_level": "Q4_K_M"}}]})
+                  elif self.path == "/api/ps":
+                      self._send({"models": []})
+                  elif self.path.endswith("/models"):
+                      self._send({"data": [{"id": "qwen2.5:7b"}]})
+                  else:
+                      self._send({})
+              def do_POST(self):
+                  self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                  if self.path == "/api/show":
+                      self._send({
+                          "details": {"parameter_size": "7.6B", "quantization_level": "Q4_K_M"},
+                          "model_info": {
+                              "general.architecture": "qwen2",
+                              "qwen2.context_length": 32768,
+                              "qwen2.block_count": 28,
+                              "qwen2.attention.head_count_kv": 4,
+                              "qwen2.attention.key_length": 128,
+                              "qwen2.attention.value_length": 128,
+                          },
+                          "capabilities": ["completion", "tools"],
+                      })
+                  elif self.path.endswith("/chat/completions"):
+                      self._send({"choices": [{"message": {"role": "assistant", "content": "ok"}}]})
+                  else:
+                      self._send({"message": {"role": "assistant", "content": "ok"}})
+
+          srv = ThreadingHTTPServer(("127.0.0.1", 0), StubOllama)
+          threading.Thread(target=srv.serve_forever, daemon=True).start()
+          try:
+              with tempfile.TemporaryDirectory() as home_dir:
+                  env = os.environ.copy()
+                  env["OLLAMA_API_BASE"] = f"http://127.0.0.1:{srv.server_port}"
+                  env["LOCAL_LLM_BASE_URL"] = f"http://127.0.0.1:{srv.server_port}/v1"
+                  env["HOMEPORT_HOME"] = home_dir
+                  env["HOMEPORT_NO_RUN_LOG"] = "1"
+                  env["PYTHONUTF8"] = "1"
+                  res = subprocess.run(
+                      ["./run.sh", "--yes", "--offline", "--no-monitor"],
+                      env=env,
+                      stdin=subprocess.DEVNULL,
+                      capture_output=True,
+                      text=True,
+                      timeout=120,
+                  )
+                  print(res.stdout)
+                  if res.stderr:
+                      print(res.stderr)
+                  assert res.returncode == 0, f"run.sh exited {res.returncode}"
+                  assert "Ready:" in res.stdout, "Expected 'Ready:' in run.sh output"
+          finally:
+              srv.shutdown()
+          EOF

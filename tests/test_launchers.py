@@ -21,7 +21,7 @@ class RunBat(unittest.TestCase):
             probe = Path(d) / "probe.bat"
             probe.write_text("\r\n".join(header + ["chcp", "echo PYTHONUTF8=%PYTHONUTF8%", ""]), encoding="ascii")
             env = {k: v for k, v in os.environ.items() if k != "PYTHONUTF8"}
-            out = subprocess.run(["cmd", "/c", str(probe)], capture_output=True, text=True, env=env, timeout=60).stdout
+            out = subprocess.run(["cmd", "/c", str(probe)], stdin=subprocess.DEVNULL, capture_output=True, text=True, env=env, timeout=60).stdout
         self.assertIn("65001", out)
         self.assertIn("PYTHONUTF8=1", out)
 

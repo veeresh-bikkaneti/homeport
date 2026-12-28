@@ -36,8 +36,8 @@ def _run(args, cwd, env_extra, timeout=90):
     env.update({"PIP_NO_INDEX": "1", "PIP_NO_INPUT": "1"})
     env.update(env_extra)
     # the launchers print UTF-8 (chcp 65001, PYTHONUTF8); decode it that way, never by locale
-    return subprocess.run(args, cwd=str(cwd), capture_output=True, text=True, encoding="utf-8",
-                          errors="replace", timeout=timeout, env=env)
+    return subprocess.run(args, cwd=str(cwd), stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", timeout=timeout, env=env)
 
 
 def _flat(text):

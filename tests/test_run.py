@@ -188,6 +188,7 @@ class ModelWizardInRun(unittest.TestCase):
                 mock.patch.dict(os.environ, {"LOCAL_LLM_MODEL": env} if env else {}, clear=False), \
                 mock.patch("agl.platform.hardware.get_hardware_profile", return_value=hw or self.HW), \
                 mock.patch("agl.platform.hardware.free_resources", return_value=free or free_of(hw or self.HW)), \
+                mock.patch("agl.platform.http.get_json", return_value={}), \
                 mock.patch("agl.platform.ollama.installed_details", return_value=details or {}), \
                 mock.patch("agl.platform.state.read", return_value=entries or []), \
                 mock.patch("agl.app.pick.get_media_rows", return_value=list(media)), \

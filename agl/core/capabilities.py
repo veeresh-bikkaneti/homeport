@@ -139,3 +139,10 @@ MEDIA_MODELS = (
 
 def catalog_badges(tag):
     return CATALOG_BADGES.get((tag or "").strip().lower())
+
+
+def tools_off(model, capabilities):
+    """True when a model gets no tools. Ollama's reported list decides; with none, only gemma2 is known to have none."""
+    if isinstance(capabilities, (list, tuple)) and capabilities:
+        return "tools" not in capabilities
+    return model.lower().startswith("gemma2")

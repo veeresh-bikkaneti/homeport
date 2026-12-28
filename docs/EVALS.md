@@ -153,3 +153,14 @@ python scripts/edit_eval.py --arms L --model gemma-4-26B-A4B-it --litert-model p
 ```
 
 One trial at a time, several minutes each, so this is more "long lunch" than "quick tea".
+
+## Check on pick (2026-12-27, one live run each)
+
+Since this date, picking a never-checked Ollama model runs the quick probe first, and tools go off only when Ollama says a model has none (or, with no answer, for `gemma2`).
+
+| Model | Quick check | Seconds | Full suite | Agree? |
+|---|---|---|---|---|
+| `gpt-oss:20b-ctx16k` | pass | 25 | 20/30 | yes |
+| `qwen2.5:14b-ctx16k` | pass | 20 | 8/30 | no: the quick check is far more lenient |
+| `qwen2.5-coder:14b` | fail, tool call written as plain text | 18 | no tool call in 30/30 | yes |
+| `gemma2:27b` | fail, no tool support | 4 | no tools | yes |

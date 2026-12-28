@@ -149,7 +149,7 @@ class SessionOpensBeforeReady(unittest.TestCase):
         self.assertIn("Traceback", log_text)
 
     def test_gemma_has_no_tools_so_a_failure_is_not_retried(self):
-        _, _, state, _, _, error = run_session(always_broken, model="gemma4:latest")
+        _, _, state, _, _, error = run_session(always_broken, model="gemma2:27b")
         self.assertIsNone(error)
         self.assertEqual(len(state["opens"]), 1)
 

@@ -184,12 +184,12 @@ class OverheadTests(unittest.TestCase):
             PROJECT_DIR="p", path_join=os.path.join, makedirs=mock.Mock(), level_clear=mock.Mock())
         parts = (SimpleNamespace(Agent=FakeAgent), None, mock.Mock(), None)
         with mock.patch.object(app, "_sdk_parts", return_value=parts), \
-                mock.patch.object(app, "_switch_to_copy", return_value="gemma"), \
+                mock.patch.object(app, "_switch_to_copy", return_value="gemma2:27b"), \
                 mock.patch.object(app, "_open_first_session",
                                   mock.AsyncMock(return_value=(FakeAgent(), object()))), \
                 mock.patch.object(app, "_run_demo", mock.AsyncMock()), \
                 mock.patch.object(app, "_run_shell", mock.AsyncMock()) as shell:
-            asyncio.run(app._run_agent_session("gemma", "http://localhost:11434", {"left": False},
+            asyncio.run(app._run_agent_session("gemma2:27b", "http://localhost:11434", {"left": False},
                                                ports=ports, out=mock.Mock()))
         self.assertEqual(shell.await_args.kwargs["fixed"],
                          app.prompt_fit.fixed_tokens(app.MAIN_SYSTEM_PROMPT))

@@ -51,17 +51,60 @@ class _DirectOnThisPc(urllib.request.ProxyHandler):
         return super().proxy_open(req, proxy, type)
 
 
-def loopback_no_proxy(environ, system=urllib.request.getproxies):
+def _internet_settings():
+    """The current user's Windows proxy settings, {} on other systems."""
+    if os.name != "nt":
+        return {}
+    import winreg
+
+    found = {}
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Internet Settings") as key:
+        for name in ("ProxyEnable", "ProxyOverride"):
+            try:
+                found[name] = winreg.QueryValueEx(key, name)[0]
+            except FileNotFoundError:
+                pass
+    return found
+
+
+def windows_bypass(read=_internet_settings):
+    """Windows' proxy exceptions (ProxyOverride), rewritten as NO_PROXY hosts. Nothing when the proxy is off.
+
+    Carried over: plain host names and addresses (with or without a port or http://), `*.corp` (as `.corp`)
+    and a lone `*`. Left out, because NO_PROXY has no way to say them: `<local>` (any name without a dot)
+    and other wildcards such as `10.*`. If you need one of those, list the real hosts in NO_PROXY yourself.
+    """
+    try:
+        found = read()
+    except OSError:
+        return []
+    if not found.get("ProxyEnable"):
+        return []
+    hosts = []
+    for entry in str(found.get("ProxyOverride", "")).split(";"):
+        host = entry.strip().split("://")[-1].rstrip("/")
+        if host.startswith("*."):
+            host = host[1:]
+        if host and (host == "*" or not set(host) & set("*<>, ")):
+            hosts.append(host)
+    return hosts
+
+
+def loopback_no_proxy(environ, system=urllib.request.getproxies, bypass=windows_bypass):
     """A copy of `environ` for a program we start: loopback hosts are appended to NO_PROXY, never replacing it.
-    A proxy set only in the system settings is copied in first, because naming NO_PROXY hides it from Python."""
+    A proxy set only in the system settings is copied in first, because naming NO_PROXY hides it from Python,
+    and the system's own exception list comes along (see windows_bypass for what can be translated)."""
     env = dict(environ)
-    if not any(key.lower().endswith("_proxy") for key in env):
+    proxies = [key for key in env if key.lower().endswith("_proxy")]
+    if not proxies:
         for scheme, address in system().items():
             if scheme in ("http", "https"):
                 env[f"{scheme.upper()}_PROXY"] = address
+    system_rules = all(key.lower() == "no_proxy" for key in proxies)  # a proxy of your own brings its own rules
+    extra = [*(bypass() if system_rules else []), *LOOPBACK_NO_PROXY]
     for key in [k for k in env if k.lower() == "no_proxy"] or ["NO_PROXY"]:
         hosts = [h.strip() for h in env.get(key, "").split(",") if h.strip()]
-        env[key] = ",".join(hosts + [h for h in LOOPBACK_NO_PROXY if h not in hosts])
+        env[key] = ",".join(dict.fromkeys(hosts + extra))
     return env
 
 

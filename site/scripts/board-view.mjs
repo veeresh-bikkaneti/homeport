@@ -150,35 +150,6 @@ export function backlogHtml(data, now = new Date()) {
 <div class="tablewrap"><table class="backlog"><thead><tr><th scope="col">Order</th><th scope="col">Issue</th><th scope="col">What</th><th scope="col">Type</th><th scope="col">Lane</th><th scope="col">Goal and size</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
-// Where things stand, readable in ten seconds: four numbers, then what is moving, what is next and what just finished.
-export function summaryHtml(data, now = new Date()) {
-  const sprint = sprintOf(data, now), brief = sprintBrief(data), backlog = backlogOf(data, sprint);
-  const placed = data.stories.map((s) => ({ s, col: storyColumn(s, kidsOf(s, data)) }));
-  const moving = placed.filter((p) => p.col === "Active" || p.col === "Resolved").map((p) => p.s);
-  const finished = placed.filter((p) => p.col === "Closed").map((p) => p.s).sort((a, b) => String(b.closed_at || "").localeCompare(String(a.closed_at || "")));
-  const list = (items, none) => (items.length ? `<ul>${items.slice(0, 3).map((s) => `<li>${link(s)} ${titleHtml(s.title)}</li>`).join("")}</ul>` : `<p>${none}</p>`);
-  const tile = (value, label, note) => `<li class="tile"><b>${value}</b><span>${label}</span><em>${note}</em></li>`;
-  const ends = brief.due ? `ends ${day(brief.due)}` : "no end date set";
-  return `<ul class="tiles">
-  ${tile(`${brief.done}<small>/${brief.total}</small>`, `${esc(brief.title)} tasks done`, ends)}
-  ${tile(moving.length, "In progress", "being worked on now")}
-  ${tile(backlog.length, "In the backlog", `${backlog.filter((s) => has(s, "ready")).length} ready to start`)}
-  ${tile(finished.length, "Closed", "finished stories and bugs")}
-</ul>
-<div class="now">
-  <div class="panel"><h2>Working on now</h2>${list(moving, "Nothing is in progress.")}</div>
-  <div class="panel"><h2>Up next</h2>${list(backlog, "The backlog is empty.")}</div>
-  <div class="panel"><h2>Just finished</h2>${list(finished, "Nothing is finished yet.")}</div>
-</div>`;
-}
-
-// Open issues with no story, bug or parent label cannot be placed. Say so, and say how to fix it.
-export function leftOutHtml(data) {
-  const out = data.leftOut || [];
-  if (!out.length) return "";
-  return `<p class="leftout"><b>${out.length} open issue${out.length === 1 ? " is" : "s are"} not on this board:</b> ${out.map((i) => `${link(i)} ${titleHtml(i.title)}`).join("; ")}. Add the <code>story</code> or <code>bug</code> label on GitHub to show ${out.length === 1 ? "it" : "them"}.</p>`;
-}
-
 // Progress text for a story or a row: a percentage when it has children, and words when it has none, so a
 // closed story with no tasks never reads 0%.
 export function progressText(r, closed) {

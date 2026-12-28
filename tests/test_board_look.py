@@ -107,8 +107,9 @@ class BoardLook(unittest.TestCase):
         self.assertIn("Unassigned", board)
         # Task 11 shares story 1's agent (claude), so it is not repeated on the task row.
         self.assertIn('title="Assigned to opencode"', board)
-        row = board.split('data-col="To do"')[0].split("<li")[-1] + board.split("<ul><li")[1].split("</li>")[0]
-        self.assertNotIn("Assigned to claude", row)
+        row = board.split("task 11")[1].split("</li>")[0]
+        self.assertNotIn("claude", row)
+        self.assertIn('title="Assigned to opencode"', board.split("task 12")[1].split("</li>")[0])
 
 
 if __name__ == "__main__":

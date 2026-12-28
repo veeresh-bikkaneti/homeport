@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseGoals, slicesOf, meterHtml, donutHtml, productHtml, releaseKind } from "./board-product.mjs";
 import { pullsHtml } from "./board-tech.mjs";
-import { readRoute, writeRoute } from "./board-route.mjs";
+import { readRoute, writeRoute, isRoute } from "./board-route.mjs";
 
 const goals = parseGoals("- G1: Safe | Delivered | Refuses\n- G6: Proof <b> | Now | Run it\n- G7: Worth | Next | Measure\n");
 const issue = (number, labels, state = "open", over = {}) => ({ number, title: `T${number}`, state, state_reason: null, labels, html_url: `u/${number}`, closed_at: state === "closed" ? "2026-12-20T00:00:00Z" : null, ...over });
@@ -46,4 +46,5 @@ test("the address wins over the remembered view, and old tab links still open Te
   assert.deepEqual(readRoute("#backlog"), { view: "tech", tab: "backlog" });
   assert.equal(writeRoute(readRoute("#tech/pulls")), "#tech/pulls");
   assert.equal(readRoute("", "nonsense").view, "product");
+  assert.deepEqual(["#tech/pulls", "#board-views", ""].map(isRoute), [true, false, false]);
 });

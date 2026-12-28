@@ -64,7 +64,7 @@ export function donutHtml(data) {
   const nowLine = now ? `Now: ${now}` : "No goal is marked Now";
   const spoken = [`${p.donePct}% done`, ...slices.map((s) => `${s.label} ${s.n}`), ...MILESTONES.map((m) => `${m}% milestone ${passed(m) ? "passed" : "not passed"}`), nowLine].join(", ");
   return `<section class="box donut" aria-label="Product status">
-<svg viewBox="-140 -112 252 220" role="img" aria-label="${esc(spoken)}">${rings(slices, total)}${ticks(passed)}<text class="figure" text-anchor="middle" y="6">${p.donePct}%</text><text class="done" text-anchor="middle" y="28">done</text></svg>
+<svg viewBox="-140 -112 280 220" role="img" aria-label="${esc(spoken)}">${rings(slices, total)}${ticks(passed)}<text class="figure" text-anchor="middle" y="6">${p.donePct}%</text><text class="done" text-anchor="middle" y="28">done</text></svg>
 <ul class="key">${slices.map((s, i) => `<li><i class="s${i}" aria-hidden="true"></i>${s.label} <b>${s.n}</b></li>`).join("")}</ul>
 <p>${esc(nowLine)}</p></section>`;
 }

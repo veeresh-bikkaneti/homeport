@@ -5,7 +5,7 @@ import { boardHtml, backlogHtml } from "../scripts/board-view.mjs";
 import { productHtml } from "../scripts/board-product.mjs";
 import { progressRowHtml, factsHtml, pullsHtml } from "../scripts/board-tech.mjs";
 import { FILTERS, readFilters, writeFilters, isFiltering, applyFilters } from "../scripts/board-filter.mjs";
-import { readRoute, writeRoute, TABS, VIEW_KEY, TITLES } from "../scripts/board-route.mjs";
+import { readRoute, writeRoute, isRoute, TABS, VIEW_KEY, TITLES } from "../scripts/board-route.mjs";
 
 const REPO = "veeresh-bikkaneti/homeport";
 const EVERY = 10 * 60 * 1000; // one read is about 6 anonymous requests; the cache and this timer keep an hour under GitHub's 60
@@ -47,6 +47,8 @@ function filter() {
 
 function paint(data) {
   shown = data;
+  // A repaint is not an entrance: without this every refresh and keystroke would replay the motion.
+  for (const id of ["mode-product", "mode-tech", ...TABS.map((t) => `view-${t}`)]) $(id).classList?.remove("enter");
   const now = new Date();
   $("mode-product").innerHTML = productHtml(data, now);
   $("tech-progress").innerHTML = progressRowHtml(data);
@@ -156,7 +158,8 @@ function start() {
   wireFilters();
   if (snap) paint(full(snap));
   $("board-refresh").addEventListener("click", () => refresh({ fresh: true }));
-  addEventListener("hashchange", () => show(readRoute(location.hash, stored())));
+  // Other fragments, such as the skip link's, leave the view alone.
+  addEventListener("hashchange", () => { if (isRoute(location.hash)) show(readRoute(location.hash, stored())); });
   show(readRoute(location.hash, stored()));
   enter($(`mode-${route.view}`));
   refresh();

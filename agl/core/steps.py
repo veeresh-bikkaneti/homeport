@@ -103,10 +103,12 @@ def mark_done(text, step, now, *, skipped=False):
     return checkpoint.capped(checkpoint.render(sections, now), now)
 
 
-def step_prompt(text, step, *, window, system_tokens, reply_reserve=1024, workspace=""):
+def step_prompt(text, step, *, window, system_tokens, reply_reserve=1024, workspace="", memory=""):
     """The prompt for one step, or None when it would not fit in `window`. Nothing is trimmed to make it fit."""
     ws_line = f"Workspace Directory: {workspace}\n" if workspace else ""
     prompt = STEP_PROMPT.format(checkpoint=text, step=step, workspace_line=ws_line)
     if system_tokens + checkpoint.tokens(prompt) + reply_reserve > window:
         return None
+    if memory and system_tokens + checkpoint.tokens(prompt + memory) + reply_reserve <= window:
+        prompt += memory  # optional context: left out, never the reason a step is too big
     return prompt

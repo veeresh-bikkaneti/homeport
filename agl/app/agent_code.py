@@ -84,6 +84,11 @@ def _memory_section(prompt, memory_search):
         return ""
 
 
+def with_step_memory(kw, with_memory, memory_search):
+    """`kw` for step mode, with the workspace memory lookup added when --with-memory is on."""
+    return {**kw, "memory": lambda step: _memory_section(step, memory_search)} if with_memory else kw
+
+
 async def execute_task(agent, prompt, workspace_dir, *, with_memory, memory_search, view, wiki_section=""):
     """Send one prompt through the agent and stream the answer to the view.
     Thinking is shown as a dim short block when enabled (AGL_SHOW_THINKING!=0) and never returned in history."""
@@ -336,6 +341,7 @@ async def run_interactive_session(base_url, model, workspace_dir, with_memory, *
     kw = step_kw(steps or {}, sdk, base_url, model, workspace_dir, input_fn=input_fn, out=view.step_out)
     view.session_header(base_url, model, os.path.abspath(workspace_dir), with_memory,
                         autonomous=agent_policy.is_autonomous(os.environ))
+    kw = with_step_memory(kw, with_memory, memory_search)
     await _offer_resume(kw)
     while True:
         async with recover.LiveAgent(lambda: sdk.Agent(config)) as agent:
@@ -357,7 +363,7 @@ async def run_one_shot(base_url, model, workspace_dir, task, with_memory, *, sdk
         choice = big_prompt.ask(task, window, fixed=fixed, history=0, input_fn=input_fn, out=view.step_out)
         if choice == big_prompt.STEPS and steps:
             kw = step_kw(steps, sdk, base_url, model, workspace_dir, input_fn=input_fn, out=view.step_out)
-            await _run_steps(f"{step_shell.COMMAND} {task}", kw)
+            await _run_steps(f"{step_shell.COMMAND} {task}", with_step_memory(kw, with_memory, memory_search))
             return
         if choice != big_prompt.SEND:
             return

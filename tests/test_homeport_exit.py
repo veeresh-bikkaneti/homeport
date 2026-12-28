@@ -24,7 +24,7 @@ class EndProcess(unittest.TestCase):
     def test_the_shell_ends_through_it(self):
         with open(homeport.__file__, encoding="utf-8") as fh:
             tail = fh.read().split('if __name__ == "__main__":', 1)[1]
-        self.assertIn("homeport_exit.end_process(main(", tail)
+        self.assertIn("homeport_exit.end_process(crash.guard(main, ", tail)
 
 
 class Deadline(unittest.TestCase):

@@ -97,6 +97,7 @@ async def main():
                 print(step_shell.plain_text(str(chunk), keep_newlines=True), end="", flush=True)
             created, changed = task_report.summarize(before, task_report.snapshot(workspace_dir))
             if "index.html" in created + changed and task_report.demo_page_ok(target_file):
+                task_report.ensure_demo_csp(target_file)
                 print("\n\n✅ Agent task completed successfully.")
                 print(f"📁 Output file generated: {target_file}")
             else:

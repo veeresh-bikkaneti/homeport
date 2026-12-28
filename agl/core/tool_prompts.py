@@ -77,6 +77,7 @@ def demo_instructions(target_demo):
     """Prompt for the first-run demo page in run.py."""
     return (
         f"Create an index.html file with a modern dark-mode toggle at path {target_demo}. "
+        "Keep all CSS and JavaScript inline (no external URLs or scripts). "
         f"{write_to_file_instruction()} Then stop. "
         "Do not suggest commands to open it."
     )

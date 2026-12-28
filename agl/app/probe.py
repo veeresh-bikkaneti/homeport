@@ -7,6 +7,8 @@ Collaborators are injected through `ports`. The probe's HTTP call, its files and
 import os
 import secrets
 
+from agl.core import flags, ranking
+from agl.core import ledger as core_ledger
 from agl.core.probe_rules import (PROMPT, ProbeState, error_reason, make_result, parse_reply, request_body,
                                    run_calls, verdict_of)
 
@@ -167,3 +169,36 @@ def run_probe_command(args, *, ports, out):
     if not ok:
         out(f"       Warning: {warning}")
     return 0 if result["verdict"] == "pass" else 1
+
+
+def check_on_pick(model, base_api, backend, *, ports, out):
+    """Run the probe on a picked model this PC has never checked. It only informs: the pick stands whatever happens."""
+    try:
+        if ports.environ_get("AGL_CHECK_ON_PICK") == "0":
+            return
+        entries = ports.get_ledger_entries()
+        if core_ledger.status(model, entries) != "unproven":
+            return
+        out(f"🔬 Checking {ports._printable_tag(model)} on this PC (first time only). This takes up to 2 minutes...")
+        try:
+            result = ports.probe.run_probe(base_api, model)
+        except Exception as exc:
+            result = {"verdict": "fail", "reason": f"the check could not run ({type(exc).__name__}: {exc})"[:200]}
+        ok, warning = ports.ledger.append(model, result["verdict"], result["reason"], runtime=backend, harness="probe")
+        if result["verdict"] == "pass":
+            out("       ✅ Works with Homeport (checked on this PC).")
+        else:
+            out(f"       ❌ This model failed Homeport's quick check on this PC: {result['reason']}. Edits may not work.")
+            _suggest(model, entries, ports=ports, out=out)
+        if not ok:
+            out(f"       Warning: {warning}")
+    except Exception as exc:
+        out(f"       Quick check skipped: {type(exc).__name__}: {exc}")
+
+
+def _suggest(model, entries, *, ports, out):
+    """Name the recommended model, only when it fits this PC and is not the one that just failed."""
+    best = ranking.MEASURED_PICK
+    vram = 0.0 if flags.cpu_only(os.environ) else ports.get_hardware_profile().get("vram_gb") or 0.0
+    if model != best and ranking.is_measured_pick(best, vram, core_ledger.status(best, entries)):
+        out(f"          Try the recommended model: {best}")

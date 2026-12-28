@@ -11,6 +11,7 @@ from agl.core import flags, window_fit
 from agl.core import ledger as core_ledger
 from agl.core import menu, ranking
 from agl.app import newer
+from agl.app import probe as probe_app
 
 OFFLINE_NOTE = "Offline: model sizes, upgrades and search are skipped. Nothing leaves this PC."
 _SAFE_TAG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/:@+-]*$")
@@ -541,7 +542,7 @@ def _installed_pick(best, configured_env_model, installed_models, pool, entries,
         badge_text = ports.capabilities.format_badges(best["badges"])
         out(f"       🏆 Auto-selected MOST CAPABLE installed model: '{top_model}' (Capability Score: {top_score:.1f}/100"
             f"{'; ' + badge_text if badge_text else ''})")
-    if core_ledger.status(top_model, entries) == "unproven":
+    if core_ledger.status(top_model, entries) == "unproven" and ports.environ_get("AGL_CHECK_ON_PICK") == "0":
         out("       ⚠️ Untested here: this model has not passed this project's agent test yet, so the score is an estimate, not a test result. Run python run.py --probe to test it.")
     out("       ✅ Zero download needed—reusing existing local weights on this machine.")
     ports._ledger_warning(top_model, entries)
@@ -676,4 +677,5 @@ def pick_model(args, base_api, ollama_host, backend, interactive, *, ports, out)
         ports.sys.exit(130)
     if not model:
         ports.sys.exit(1)
+    probe_app.check_on_pick(model, base_api, backend or "ollama", ports=ports, out=out)
     return model

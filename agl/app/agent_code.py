@@ -10,6 +10,7 @@ import re
 from collections import namedtuple
 
 from agl.app import agent_policy, big_prompt, memory, recover, step_shell
+from agl.core import capabilities as core_capabilities
 from agl.core import checkpoint, flags, prompt_fit, tool_prompts
 from agl.core.verification_prompts import MAIN_SYSTEM_PROMPT
 
@@ -131,7 +132,8 @@ async def _stream_answer(agent, message, view):
 
 def agent_config(sdk, base_url, model, workspace_dir, system=None):
     """The config for a chat agent. `system` is set only for step mode, which runs the run.py shell's prompt."""
-    capabilities = sdk.CapabilitiesConfig(enabled_tools=[]) if "gemma" in model.lower() else None
+    reported = getattr(sdk, "capabilities_of", lambda m, url: None)(model, base_url)
+    capabilities = sdk.CapabilitiesConfig(enabled_tools=[]) if core_capabilities.tools_off(model, reported) else None
     kwargs = {"model": model, "base_url": base_url, "workspaces": [workspace_dir],
               "policies": agent_policy.policies_for(sdk.policy, os.environ, warn=agent_policy.announce), "capabilities": capabilities}
     if system:

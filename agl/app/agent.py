@@ -14,6 +14,7 @@ import re
 
 from agl.app import agent_code, agent_policy, agent_state, app_choice, big_prompt, homeport_life, step_shell
 from agl.app.verifier import bind_verify_claims
+from agl.core import capabilities as core_capabilities
 from agl.core import checkpoint, flags, paths, prompt_fit, shell_detect, tool_prompts
 from agl.core.agent_config import receives_window
 from agl.core.verification_prompts import MAIN_SYSTEM_PROMPT
@@ -414,6 +415,7 @@ def _sdk_parts(ports):
     import importlib
 
     sdk = _get_sdk(ports)
+    sdk.capabilities_of = lambda m, url: _capabilities_of(m, url, ports)
     sys_mod = getattr(ports, "sys", None)
     sys_modules = getattr(sys_mod, "modules", {}) if sys_mod else {}
 
@@ -471,8 +473,9 @@ async def _run_agent_session(model, base_url, leave, *, ports, out, input_fn=Non
     workspace_dir = ports.path_join(ports.PROJECT_DIR, "workspace")
     ports.makedirs(workspace_dir, exist_ok=True)
 
-    # Disable tools only if using Gemma under Ollama (which does not support Ollama tool schema)
-    capabilities = CapabilitiesConfig(enabled_tools=[]) if "gemma" in model.lower() else None
+    # No tools for a model that cannot call them (the rule is core capabilities.tools_off)
+    held = core_capabilities.tools_off(model, _capabilities_of(model, base_url, ports))
+    capabilities = CapabilitiesConfig(enabled_tools=[]) if held else None
 
     endpoint = homeport_life.chat_endpoint(base_url, ports=ports)
 
@@ -620,3 +623,12 @@ def run_shell(model, base_api, *, ports, out, input_fn=None):
     except KeyboardInterrupt:
         out("\n\n👋 Goodbye!\n")
         ports.sys.exit(0)
+
+
+def _capabilities_of(model, base_url, ports):
+    """What Ollama reports the model can do, or None when nobody says (another server, an old Ollama)."""
+    try:
+        shown = ports.ollama.show(model, base_url.rstrip("/").removesuffix("/v1"))
+        return shown.get("capabilities") if shown else None
+    except Exception:
+        return None

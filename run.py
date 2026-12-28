@@ -11,7 +11,7 @@ from agl.app import probe as probe_app, server, uninstall
 from agl.platform import uninstall_ops
 from agl.platform import (config, hardware, homeport_life, http, keys, ollama, process, runlog,
                           state, userdata)
-from agl.ui import agent_print, banner, pick_menu
+from agl.ui import agent_print, banner, crash, pick_menu
 from agl.ui.cli_help import FLAGS
 
 banner.setup_console(keys.classic_console())
@@ -182,4 +182,4 @@ def main(argv=None):
             return _main(argv)
 
 if __name__ == "__main__":
-    main()
+    crash.guard(main)

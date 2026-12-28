@@ -81,7 +81,7 @@ class Doctor(unittest.TestCase):
         self.assertEqual(_models_lines(lines), ["Models installed: none yet — python run.py will offer one."])
         self.assertNotIn("llama3", text)
         self.assertNotIn("qwen2.5", text)
-        self.assertEqual(seen, ["http://127.0.0.1:11434/api/tags"])
+        self.assertEqual(seen, ["http://127.0.0.1:11434/api/tags", "http://127.0.0.1:11434/api/ps"])
 
     def test_namespaced_model_is_listed_once(self):
         lines = []

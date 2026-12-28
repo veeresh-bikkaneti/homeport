@@ -25,7 +25,7 @@ from agl.app import homeport_life as life_app
 from agl.platform import download_size, home_chat_model, home_chat_store, homeport_exit, homeport_life as life, homeport_log, homeport_server, homeport_wiring, ollama, relay_server, runlog
 from agl.platform.home_chat_store import PersonaStore
 from agl.platform import state as ledger
-from agl.ui import homeport_deck
+from agl.ui import crash, homeport_deck
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "agl", "ui", "homeport_web")
 STOP_LOOKS = homeport_serve.STOP_LOOKS  # re-exported: the stop tests read it here
@@ -114,5 +114,5 @@ _rewire = lambda write, name, model, port: homeport_ops.write_pass_through(  # n
 
 
 if __name__ == "__main__":
-    homeport_exit.end_process(main(ask=input if sys.stdin and sys.stdin.isatty() else None,
+    homeport_exit.end_process(crash.guard(main, ask=input if sys.stdin and sys.stdin.isatty() else None,
                   env_file=os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")))

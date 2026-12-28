@@ -81,13 +81,14 @@ jobs:
           python-version: "3.12"
       - name: Runtime deps
         run: pip install -r requirements.txt
-      - name: Windows launcher and path-guard tests (real run.bat, setup.bat, run.ps1, run.py)
+      - name: Site deps (the board render test runs the real builder under Node)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: site
+      - name: Full unit test suite on Windows
         shell: bash
-        run: |
-          python -m unittest discover -s tests -p "test_*guards.py"
-          for t in test_paths.py test_agent_setup.py test_project_memory.py test_v122_shell.py test_launchers.py test_uninstall_cleanup.py test_setup_record.py; do
-            python -m unittest discover -s tests -p "$t"
-          done
+        env:
+          PYTHONUTF8: "1"
+        run: python -m unittest discover -s tests
 
   linux-smoke:
     # Real Linux setup path (setup.sh + run.sh) up to "ready" against a stub Ollama server (macOS is out of scope).
@@ -96,7 +97,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba0b1  # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.12"

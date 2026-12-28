@@ -143,7 +143,7 @@ def _open_position(io: Any, workspace: Any) -> tuple[int, int] | None:
 
 
 async def _run(task: str, *, io: Any, new_agent: Any, workspace: Any, window: int, ports: Any, out: Any,
-               input_fn: Any) -> str:
+               input_fn: Any, memory: Any = None) -> str:
     if io.is_tracked(workspace):
         path = io.checkpoint_path(workspace)
         out(f"Not changed: {path} is already tracked by git, so notes in it would be committed. "
@@ -167,11 +167,11 @@ async def _run(task: str, *, io: Any, new_agent: Any, workspace: Any, window: in
         input_fn=input_fn, out=_Writer(out), now=_now,
         checkpoint_path=str(io.checkpoint_path(workspace)),
         run_test=lambda cmd: io.run_test(cmd, workspace),
-        workspace=os.path.abspath(str(workspace)))
+        workspace=os.path.abspath(str(workspace)), memory=memory)
 
 
 async def handle(line: str, *, new_agent: Any, workspace: Any, window: int, ports: Any, out: Any,
-                 input_fn: Any) -> str:
+                 input_fn: Any, memory: Any = None) -> str:
     """Run `/steps <task>` typed at the shell. Returns the runner's outcome, or "usage" / "unavailable"."""
     task = line[len(COMMAND):].strip()
     if not task:
@@ -182,11 +182,11 @@ async def handle(line: str, *, new_agent: Any, workspace: Any, window: int, port
         out("Step mode needs the workspace folder, so it can't run here.")
         return "unavailable"
     return await _run(task, io=io, new_agent=new_agent, workspace=workspace, window=window, ports=ports,
-                      out=out, input_fn=input_fn)
+                      out=out, input_fn=input_fn, memory=memory)
 
 
 async def offer_resume(*, new_agent: Any, workspace: Any, window: int, ports: Any, out: Any,
-                       input_fn: Any) -> str:
+                       input_fn: Any, memory: Any = None) -> str:
     """Before the first prompt: when the checkpoint has open steps, ask once. Only y or yes resumes."""
     io = _io(ports, workspace)
     if io is None:
@@ -209,4 +209,4 @@ async def offer_resume(*, new_agent: Any, workspace: Any, window: int, ports: An
     if answer.strip().lower() not in ("y", "yes"):
         return "no"
     return await _run("", io=io, new_agent=new_agent, workspace=workspace, window=window, ports=ports,
-                      out=out, input_fn=input_fn)
+                      out=out, input_fn=input_fn, memory=memory)

@@ -39,7 +39,7 @@ def main():
     make = litert_config(agent_state.with_state(LiteRTAgentConfig, userdata.data_dir), args.litert_model,
                          args.litert_backend, os.path.abspath(args.litert_cache))
     sdk = code_agent._sdk()._replace(LocalOpenAIAgentConfig=make)
-    code_agent._sdk = lambda: sdk
+    code_agent._sdk = lambda show=None: sdk
     asyncio.run(code_agent.run_one_shot(args.base_url, args.model, args.workspace, args.task))
 
 

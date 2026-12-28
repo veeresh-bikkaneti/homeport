@@ -164,3 +164,10 @@ Since this date, picking a never-checked Ollama model runs the quick probe first
 | `qwen2.5:14b-ctx16k` | pass | 20 | 8/30 | no: the quick check is far more lenient |
 | `qwen2.5-coder:14b` | fail, tool call written as plain text | 18 | no tool call in 30/30 | yes |
 | `gemma2:27b` | fail, no tool support | 4 | no tools | yes |
+
+## Dec 28: notes from lane 1
+
+- **Asking the model to use `replace_file_content` (#350):** already measured (closed PR 351: 5/21 for qwen2.5:14b; gpt-oss 8/21 against 12/21 without) and rejected. We're not rebuilding it.
+- **`qwen2.5-coder:14b` at 32K (#317):** the 30 of 30 "no tool call" trials above ran at **32768**, not 16K (15 GB, 7%/93% CPU/GPU). So the bigger window didn't rescue it. The first-pick quick check was not run.
+- **Quick check on the 32K copy (2026-12-28):** `qwen2.5-coder:14b-ctx32k` **fails**: no structured tool call, it wrote the call out as plain text (47 s, 32768 loaded). Same result as the 16K copy, so the window was never the problem. Pick another model for agent work.
+- **Warm Gemma 4 (LiteRT):** `scripts/edit_eval_litert_warm.py` loads the engine once and gives each trial a fresh conversation. Engine load took 40.3 s (one load). All 18 single-file trials (T1 to T6, three each) finished: **12 of 18 passed, median 171 s a trial**. Cold was 14 of 18 at 219 s, and gpt-oss 18 of 18 at 27 s. So warming saves some seconds but nowhere near enough, and the answer is still "not yet". (T6 failed all three, and T3 two of three.)

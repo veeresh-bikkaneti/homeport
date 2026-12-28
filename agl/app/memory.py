@@ -187,6 +187,14 @@ def project_layout(path):
     return root, root / ".agl" / "memory", root / ".agl" / "wiki"
 
 
+def search_workspace(workspace_dir, query, limit, open_searcher):
+    """Ranked hits from the index inside `workspace_dir`; [] when that folder has none yet."""
+    db = project_layout(workspace_dir)[1] / "index.sqlite"
+    if not db.is_file():
+        return []
+    return open_searcher(db).search(query, limit=limit)
+
+
 def ensure_index_dir(db_dir):
     """Create the index folder and its .gitignore ('*') so the index stays out of git."""
     db_dir.mkdir(parents=True, exist_ok=True)

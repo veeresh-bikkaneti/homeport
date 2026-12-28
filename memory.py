@@ -12,15 +12,9 @@ from pathlib import Path
 from agl.app import memory as app_memory
 from agl.core import memory as core_memory
 from agl.platform import config, embeddings, graphify_sync, memory_store, process  # noqa: F401  (tests patch memory.process)
-from agl.ui import memory_commands, memory_cli
+from agl.ui import banner, memory_commands, memory_cli
 
-# Windows console UTF-8 safety
-if sys.platform == "win32":
-    for stream in (sys.stdout, sys.stderr):
-        try:
-            stream.reconfigure(encoding="utf-8")
-        except Exception:
-            pass
+banner.setup_console()
 
 REPO_ROOT = Path(__file__).resolve().parent
 DB_DIR = REPO_ROOT / ".memory"
@@ -83,10 +77,8 @@ def use_project(path):
 
 def search_workspace(workspace_dir, query, limit):
     """Ranked hits from the index inside `workspace_dir`; [] when that folder has none yet."""
-    db = app_memory.project_layout(workspace_dir)[1] / "index.sqlite"
-    if not db.is_file():
-        return []
-    return MemorySearcher(MemoryDatabase(db), EmbeddingProvider(OLLAMA_API_BASE)).search(query, limit=limit)
+    return app_memory.search_workspace(workspace_dir, query, limit, lambda db: MemorySearcher(
+        MemoryDatabase(db), EmbeddingProvider(OLLAMA_API_BASE)))
 
 
 def index_for_probe() -> dict:

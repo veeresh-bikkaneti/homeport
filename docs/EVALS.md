@@ -149,7 +149,7 @@ The speed bar was "under 3x gpt-oss". Single-file came in at about 8x. Each tria
 Arm L is arm B (`code_agent.py`, one-shot) with LiteRT running the model. It needs a Python with the LiteRT packages above (a separate venv keeps the nightlies out of your way) and a `.litertlm` file of about 17 GB:
 
 ```
-python scripts/edit_eval.py --arms L --model gemma4-26b --litert-model path/to/model.litertlm --trials 3 --out path/to/run
+python scripts/edit_eval.py --arms L --model gemma-4-26B-A4B-it --litert-model path/to/model.litertlm --trials 3 --out path/to/run
 ```
 
 One trial at a time, several minutes each, so this is more "long lunch" than "quick tea".

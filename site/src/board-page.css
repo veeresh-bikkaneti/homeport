@@ -20,10 +20,11 @@
 .switch { display: inline-flex; padding: 3px; border: 1px solid var(--edge); border-radius: 999px; background: var(--panel); }
 .switch button, .pill { min-height: 44px; padding: 8px 20px; font: 700 14px var(--body); color: var(--text); background: none; border: 0; border-radius: 999px; cursor: pointer; }
 .switch button[aria-pressed="true"], .pill[aria-pressed="true"] { background: var(--holo); color: var(--bg); }
-.board-page .controls .btn { min-height: 44px; }
+.board-page .controls .btn { min-height: 44px; background: none; cursor: pointer; }
 
 /* cards and bars */
-.box { min-width: 0; margin: 0; padding: clamp(16px, 2.4vw, 28px); background: var(--panel); border: 1px solid var(--edge); border-radius: var(--radius); box-shadow: var(--depth); }
+.board-page main .box { padding: clamp(16px, 2.4vw, 28px); }
+.box { min-width: 0; margin: 0; background: var(--panel); border: 1px solid var(--edge); border-radius: var(--radius); box-shadow: var(--depth); }
 .board-page main .box h2 { margin: 0 0 14px; font-size: 20px; }
 .box h3 { margin: 0 0 6px; font: 700 16px/1.35 var(--body); }
 .release-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 18px; margin: 0 0 32px; }
@@ -148,7 +149,7 @@
 @media (max-width: 640px) {
   .columns { grid-template-columns: minmax(0, 1fr); }
   .filters label { flex: 1 1 100%; } .filters input, .filters select { width: 100%; }
-  .bars li { grid-template-columns: 80px minmax(0, 1fr); } .bars .num { grid-column: 2; }
+  .lanes .bars li { grid-template-columns: 80px minmax(0, 1fr); } .lanes .bars .num { grid-column: 2; }
 }
 
 /* motion: every element already has its finished look, so with motion off nothing is missing */

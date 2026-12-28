@@ -239,8 +239,11 @@ def window_target(model, base_url, environ, *, base_default, ollama, live, hw):
     name = (model or "").strip().lower()
     row = info.get(name) or info.get(f"{name}:latest") or {}
     weight = row["size_gb"] * 1e9 if row.get("size_gb") else None
-    loaded = sum(r.get("size_vram") or 0 for r in live.loaded_models(root)
-                 if isinstance(r.get("size_vram"), int) and context_guard.same_model(r.get("name"), model))
+    loaded_rows = [r for r in live.loaded_models(root) if context_guard.same_model(r.get("name"), model)]
+    loaded = sum(r.get("size_vram") or 0 for r in loaded_rows if isinstance(r.get("size_vram"), int))
+    loaded_size = sum(r.get("size") or 0 for r in loaded_rows if isinstance(r.get("size"), int))
+    if loaded and loaded_size:
+        weight = min(weight, loaded_size) if weight else loaded_size
     free, known = hw.get_free_vram_gb()
     trained = context_guard.trained_max(shown)
     per_token = window_fit.kv_bytes_per_token((shown or {}).get("model_info"), environ.get("OLLAMA_KV_CACHE_TYPE"))

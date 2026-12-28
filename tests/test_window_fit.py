@@ -48,8 +48,8 @@ class TargetTests(unittest.TestCase):
 
     def test_the_mockup_table(self):
         self.assertEqual(self.target(8), 0)
-        self.assertEqual(self.target(12), 0)  # room 1.2 < 1.5
-        self.assertEqual(self.target(16), 16384)
+        self.assertEqual(self.target(12), 8192)  # 12 - 9.0 - 0.63 = 2.37 >= 1.5
+        self.assertEqual(self.target(16), 32768)  # 16 - 9.0 - 0.63 = 6.37 >= 6.0
         self.assertEqual(self.target(24), 64000)  # 65536 fits, then the 64000 cap
 
     def test_decimal_gb_fork(self):
@@ -97,14 +97,48 @@ class WindowTargetTests(unittest.TestCase):
             return ags.window_target("qwen2.5:14b", "", {})
 
     def test_sixteen_gib_card(self):
-        self.assertEqual(self.run_target(16.0), (16384, 131072))
+        self.assertEqual(self.run_target(16.0), (32768, 131072))
 
     def test_unknown_gpu_gives_no_target(self):
         self.assertEqual(self.run_target(0.0, known=False), (None, 131072))
 
     def test_loaded_model_adds_its_share_back(self):
         rows = [{"name": "qwen2.5:14b", "size_vram": int(9 * GIB)}, {"name": "other:1b", "size_vram": int(4 * GIB)}]
-        self.assertEqual(self.run_target(7.0, rows=rows), (16384, 131072))
+        self.assertEqual(self.run_target(7.0, rows=rows), (32768, 131072))
+
+
+class MeasuredCardTests(unittest.TestCase):
+    """Pin Veeresh's measured 16 GB card (#382) and an 8 GB card."""
+
+    IDLE_16G_FREE = 14134 / 1024  # 13.8027 GiB
+    GPT_OSS_FILE = 13_793_441_566
+    GPT_OSS_VRAM = 12_746_301_111
+    GPT_OSS_PER_TOKEN = 49_152
+    QWEN_FILE = 8_988_124_069
+    QWEN_VRAM = 11_898_600_815
+    QWEN_PER_TOKEN = 196_608
+
+    def test_gpt_oss_loaded_gets_at_least_16k(self):
+        room = fit.room_gib(1334 / 1024, self.GPT_OSS_VRAM, self.GPT_OSS_VRAM)
+        self.assertEqual(fit.target_window(room, self.GPT_OSS_PER_TOKEN, 131072), 16384)
+        # When free memory is tighter, it only offers what fits.
+        tight = fit.room_gib(0.5, self.GPT_OSS_VRAM, self.GPT_OSS_VRAM)
+        self.assertEqual(fit.target_window(tight, self.GPT_OSS_PER_TOKEN, 131072), 8192)
+        # When weights exclude current 16K KV (homeport_facts path), 32K fits in 1.303 + 0.750 = 2.053 GiB.
+        weights_only = self.GPT_OSS_VRAM - 16384 * self.GPT_OSS_PER_TOKEN
+        facts_room = fit.room_gib(1334 / 1024, weights_only, self.GPT_OSS_VRAM)
+        self.assertEqual(fit.largest_window(facts_room, self.GPT_OSS_PER_TOKEN, 131072), 32768)
+
+    def test_qwen25_14b_gets_16k_and_not_32k(self):
+        unloaded = fit.room_gib(self.IDLE_16G_FREE, self.QWEN_FILE, 0)
+        self.assertEqual(fit.target_window(unloaded, self.QWEN_PER_TOKEN, 32768), 16384)
+        weights_only = self.QWEN_VRAM - 16384 * self.QWEN_PER_TOKEN
+        loaded = fit.room_gib(2532 / 1024, weights_only, self.QWEN_VRAM)
+        self.assertEqual(fit.largest_window(loaded, self.QWEN_PER_TOKEN, 32768), 16384)
+
+    def test_8gb_card_fits_nothing(self):
+        self.assertEqual(fit.target_window(fit.room_gib(7.5, self.GPT_OSS_FILE, 0), self.GPT_OSS_PER_TOKEN, 131072), 0)
+        self.assertEqual(fit.target_window(fit.room_gib(7.5, self.QWEN_FILE, 0), self.QWEN_PER_TOKEN, 32768), 0)
 
 
 if __name__ == "__main__":

@@ -88,8 +88,9 @@ class OneListOfWindows(unittest.TestCase):
 class ContextMax(SetUp):
     def test_16gb_card_holds_16k_not_32k_or_64k(self):
         loaded = _loaded()
-        ports, _ = _ports(loaded, _gpu(16, 1000), {"model_info": QWEN})
-        self.assertEqual(homeport_facts.context_max(ports, loaded, _gpu(16, 1000)), 16384)
+        # 1915 MiB idle/desktop + runtime overhead (measured on 16 GB card) leaves < 6.0 GiB for 32K.
+        ports, _ = _ports(loaded, _gpu(16, 1915), {"model_info": QWEN})
+        self.assertEqual(homeport_facts.context_max(ports, loaded, _gpu(16, 1915)), 16384)
 
     def test_20gb_card_holds_32k_not_64k(self):
         loaded = _loaded()

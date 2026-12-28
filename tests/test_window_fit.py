@@ -53,10 +53,18 @@ class TargetTests(unittest.TestCase):
         self.assertEqual(self.target(24), 64000)  # 65536 fits, then the 64000 cap
 
     def test_decimal_gb_fork(self):
-        self.assertEqual(self.target(12, weights_gib=9e9 / GIB), 8192)  # the inferred fork in section 4
+        # 12 GiB - 9e9*1.2/GIB - 0.75 = 1.19 GiB < 1.5 GiB (no 8K); 12.4 GiB crosses 1.5 GiB -> 8192
+        self.assertEqual(self.target(12, weights_gib=9e9 / GIB), 0)
+        self.assertEqual(self.target(12.4, weights_gib=9e9 / GIB), 8192)
 
     def test_loaded_model_is_not_counted_twice(self):
         self.assertEqual(self.target(7.0, loaded=9 * GIB), self.target(16))  # 7 free + 9 already in use = 16
+
+    def test_working_reserve_blocks_window_when_only_reserve_is_spare(self):
+        # 12 GiB card, 9 GB (decimal) weights: 1.94 GiB left before reserve, only 1.19 GiB after 0.75 GiB reserve (< 1.5 GiB for 8K)
+        self.assertEqual(self.target(12, weights_gib=9e9 / GIB), 0)
+        # 16 GiB card, 9 GiB weights: 5.20 - 0.75 = 4.45 GiB >= 3.0 GiB, so 16384 still holds
+        self.assertEqual(self.target(16), 16384)
 
     def test_trained_max_caps_the_rung(self):
         room = fit.room_gib(24, 9 * GIB)

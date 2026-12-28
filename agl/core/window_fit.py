@@ -1,7 +1,8 @@
-"""Window fit, pure core: the largest context window this GPU can hold on top of the model's weights.
+"""Window fit, pure core: the largest context window this GPU can hold on top of the model's weights
+and the GPU's working reserve.
 
 Standard library only. No I/O. The caller passes in free graphics memory, the weight size and the
-/api/show model_info dict. KV cache only: the compute graph has no closed form, so it is not counted.
+/api/show model_info dict.
 """
 
 import re
@@ -10,6 +11,12 @@ from agl.core import context_guard
 from agl.core.menu import FIT_HEADROOM
 
 GIB = 2 ** 30
+# Fixed GPU working reserve (GiB) for the compute graph + CUDA/llama.cpp runtime overhead beyond
+# /api/ps size_vram. Measured on a 16 GB card (16376 MiB total): idle used 1915 MiB / free 14134 MiB;
+# with gpt-oss:20b-ctx16k loaded (size_vram 11.871 GiB), used 14715 MiB / free 1334 MiB (+12.500 GiB
+# delta -> 0.629 GiB compute graph above size_vram). Fixed 0.75 GiB holds across 8-16 GB cards
+# without dropping 16 GB qwen2.5:14b below 16384.
+WORKING_RESERVE_GIB = 0.75
 MAX_KV_SHOWS = 30  # one /api/show per installed file, no more than this many (each has a 3 s timeout, so a hung server costs at most 90 s)
 RUNGS = (8192, 16384, 32768, 65536)  # windows we offer, smallest first
 COMMAND_WINDOWS = (16384, 32768, 65536, 131072)  # the deck's `context 16k` to `context 128k`, smallest first
@@ -73,13 +80,13 @@ def kv_gib_for(tag, shown, env_get):
 
 def room_gib(free_gib, weight_bytes, loaded_vram_bytes=0):
     """GiB left for the cache: free memory, plus this model's own share when it is already loaded,
-    minus the weights x FIT_HEADROOM. None when either reading is missing."""
+    minus the weights x FIT_HEADROOM and WORKING_RESERVE_GIB. None when either reading is missing."""
     if not isinstance(free_gib, (int, float)) or isinstance(free_gib, bool):
         return None
     if not isinstance(weight_bytes, (int, float)) or isinstance(weight_bytes, bool) or weight_bytes <= 0:
         return None
     loaded = loaded_vram_bytes if isinstance(loaded_vram_bytes, (int, float)) and loaded_vram_bytes > 0 else 0
-    return free_gib + (loaded - weight_bytes * FIT_HEADROOM) / GIB
+    return free_gib + (loaded - weight_bytes * FIT_HEADROOM) / GIB - WORKING_RESERVE_GIB
 
 
 def target_window(room, per_token, trained=None):

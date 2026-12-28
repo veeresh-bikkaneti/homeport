@@ -185,7 +185,7 @@ The model step opens with `Pick the model your coding agent will use`, then the 
 
 A non-commercial license still adds `(NON-COMMERCIAL, check before business use)` on that license line.
 
-The context step says the window this model really runs with. It checks the loaded model first, then the model's own `num_ctx`, then `OLLAMA_CONTEXT_LENGTH`, then Ollama's default for your graphics memory. It works out the largest window (8K, 16K, 32K, or 64K) this GPU can hold on top of the weights. It says whether you already have it, whether the model can go no higher, or whether there is no room for 8K. In that last case no larger copy can be made: short chats work, but long tasks will run out of room, and your options are a smaller model at the model step or `/steps <task>` in the chat to split a long task into small steps. When the window is under that target, it asks once. The copy question ends in `[y/N]`.
+The context step says the window this model really runs with. It checks the loaded model first, then the model's own `num_ctx`, then `OLLAMA_CONTEXT_LENGTH`, then Ollama's default for your graphics memory. It works out the largest window (8K, 16K, 32K, or 64K) this GPU can hold on top of the weights and the GPU's working reserve. It says whether you already have it, whether the model can go no higher, or whether there is no room for 8K. In that last case no larger copy can be made: short chats work, but long tasks will run out of room, and your options are a smaller model at the model step or `/steps <task>` in the chat to split a long task into small steps. When the window is under that target, it asks once. The copy question ends in `[y/N]`.
 
 ```
   qwen2.5:14b runs with Ollama's default 4,096 tokens.

@@ -137,7 +137,7 @@ The bars were set before any trial. 3 trials per task, 600 second timeout each.
 The speed bar was "under 3x gpt-oss". Single-file came in at about 8x. Each trial loads the model from scratch, so a warm model should be quicker; we did not measure how much.
 
 - **Failures:** T6 three times, T10 twice, T5 once. Two hit the 600 second timeout, one made no tool call, one used the wrong tool or argument, and two are `unknown`. The T6 and T10 failures never called an edit tool, only `run_command` and `view_file`.
-- **Tool calls seen:** `run_command` 75, `view_file` 44, `write_to_file` 37, `replace_file_content` 10. Same names Homeport's prompt uses.
+- **Tool calls seen:** `run_command` 75, `view_file` 44, `write_to_file` 37, `replace_file_content` 10.
 - **Card:** a 16 GB RTX 5000 Ada laptop GPU, `--litert-backend npu`, peak 15,846 of 16,376 MiB. Yes, that is a snug fit. The logs do not confirm which engine did the work underneath, and `gpu` was not tried.
 - **Outside writes:** none detected.
 - **Versions:** `google-antigravity` 0.1.24, `litert-lm-nightly` 0.22.0.dev20261226, `ai-edge-litert-sdk-nvidia-nightly` 2.6.0.dev20261226. Nightlies move fast, so your results may differ.

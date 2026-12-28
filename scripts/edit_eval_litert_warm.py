@@ -59,7 +59,7 @@ def main():
             try:
                 edit_eval_litert.main()
             except Exception as exc:
-                print(f"{type(exc).__name__}: {exc}")
+                sys.stdout.write(f"{type(exc).__name__}: {exc}\n")
                 code = 1
         watchdog.cancel()
         os.chdir(edit_eval_trial.REPO)

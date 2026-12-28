@@ -20,7 +20,7 @@ import memory
 from agl.platform import homeport_server, memory_server
 from agl.platform.embeddings import EmbeddingProvider
 from agl.platform.memory_store import MemoryDatabase
-from agl.ui import memory_page
+from agl.ui import crash, memory_page
 
 DIAGRAMS = memory.REPO_ROOT / "docs" / "diagrams"
 MAX_LIMIT = memory.MAX_LIMIT
@@ -82,4 +82,4 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    main()
+    crash.guard(main)

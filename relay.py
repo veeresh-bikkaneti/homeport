@@ -10,6 +10,7 @@ import argparse
 import sys
 import time
 
+from agl.ui import crash
 from agl.core import relay_trim
 from agl.platform import config, relay_server
 
@@ -52,4 +53,4 @@ def main(argv=None, out=print, wait=None):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(crash.guard(main))

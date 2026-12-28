@@ -8,6 +8,7 @@ import os
 import sys
 from pathlib import Path
 
+from agl.ui import crash
 from agl.app import agent_session
 from agl.core import handoff as core_handoff
 from agl.core.handoff import BACKUP_SUFFIX, MARKER, MAX_TEXT, HandoffError
@@ -115,4 +116,4 @@ def main(argv=None, stdin=None, input_fn=None, home=None, environ=None, cwd=None
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(crash.guard(main))

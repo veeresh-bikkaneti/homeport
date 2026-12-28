@@ -93,6 +93,12 @@ class BoardLook(unittest.TestCase):
         self.assertIn("grid-template-columns: repeat(4, minmax(0, 1fr))", self.css)
         self.assertNotIn('class="swim"', self.out["board"])
 
+    def test_the_view_switch_keeps_one_place_in_both_views(self):
+        # The two titles differ in length; a wrapping flex row moved the switch from right to left on Tech.
+        self.assertIn(".board-page main .bhero { display: grid; grid-template-columns: minmax(0, 1fr) auto;", self.css)
+        self.assertIn(".board-page main .bhero .controls { grid-column: 2; grid-row: 1;", self.css)
+        self.assertNotIn(".bhero { display: flex; flex-wrap: wrap;", self.css)
+
     def test_open_issue_links_and_no_move_menu_or_drag(self):
         board = self.out["board"]
         self.assertIn(">Open #1</a>", board)

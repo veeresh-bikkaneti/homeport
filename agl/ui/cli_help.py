@@ -59,7 +59,7 @@ HELP = {
     ),
     "setup_doctor": (
         "check Python, the virtual environment, Ollama, the installed and loaded models (with window) and the log folder, "
-        "print one next command, then exit"
+        "print one next command, then exit. After a crash, attach logs/errors.log to the bug report too"
     ),
     "copy_user_settings": (
         "with --agent claude: copy (once) a safe slice of ~/.claude into ~/.claude-local"

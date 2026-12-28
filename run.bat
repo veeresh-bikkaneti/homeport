@@ -37,11 +37,13 @@ goto :label_ok
 :label_manual
 echo Homeport did not relabel the folder. In a normal PowerShell, run this, then run .\run.bat again:
 echo   icacls "%~dp0." /setintegritylevel "(OI)(CI)M" /T
+pause
 exit /b 1
 
 :low_terminal
 echo This terminal is low-trust, so it cannot relabel the folder.
 echo Open a normal PowerShell, go to this folder and run .\run.bat again.
+pause
 exit /b 1
 
 :label_ok
@@ -103,4 +105,19 @@ pause
 exit /b 1
 
 :end
-endlocal & exit /b %ERRORLEVEL%
+set "RC=%ERRORLEVEL%"
+if "%RC%"=="0" goto :done
+if "%RC%"=="130" goto :done
+set "CMDLINE=!cmdcmdline!"
+if /i "!CMDLINE:/c=!"=="!CMDLINE!" goto :done
+if /i "!CMDLINE:%~nx0=!"=="!CMDLINE!" goto :done
+set "IS_DOCTOR="
+for %%A in (%*) do if /i "%%~A"=="--setup-doctor" set "IS_DOCTOR=1"
+if defined IS_DOCTOR (
+    echo [ERROR] Homeport exited with code %RC%.
+) else (
+    echo [ERROR] Homeport exited with code %RC%. Next: read the message above, then run .\run.bat --setup-doctor
+)
+pause
+:done
+endlocal & exit /b %RC%

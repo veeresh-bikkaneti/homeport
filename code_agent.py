@@ -8,6 +8,10 @@ import asyncio
 import functools
 import os
 import sys
+try:  # first: it catches errors below, such as a .env that cannot be read
+    from agl.ui import crash
+except ImportError:
+    crash = None
 
 try:  # load .env next to this script, not from the working folder
     from dotenv import load_dotenv
@@ -26,10 +30,10 @@ try:
     from agl.app import agent_code, agent_state
     from agl.app.agent_session import resolve_model
     from agl.platform import config, http, ollama, step_io, task_report, userdata
-    from agl.ui import agent_print, cli_help, crash
+    from agl.ui import agent_print, cli_help
     import agent_setup  # the stage 4 window reader; `/steps` reads the window when it runs
 except ImportError:  # a bare copy of this script, with no agl/ beside it (tests copy it that way)
-    agent_code = agent_state = http = config = ollama = step_io = task_report = userdata = cli_help = agent_setup = crash = None
+    agent_code = agent_state = http = config = ollama = step_io = task_report = userdata = cli_help = agent_setup = None
 try:
     import memory
     from memory import WIKI_DIR

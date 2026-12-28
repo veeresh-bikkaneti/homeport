@@ -11,17 +11,19 @@ python --version >nul 2>&1
 if %ERRORLEVEL% neq 0 (
     echo [ERROR] Python is not installed or not in PATH.
     echo Please install Python 3.11, 3.12, or 3.13 from https://python.org
+    pause
     exit /b 1
 )
 
 REM Refuse a Windows system folder before anything is created (run.py runs the same check)
 python run.py --check-install-dir
-if errorlevel 1 exit /b 1
+if errorlevel 1 goto :failed
 
 REM Create virtual environment if not present
 if not exist "venv" (
     echo [1/3] Creating Python virtual environment in .\venv...
     python -m venv venv
+    if errorlevel 1 goto :failed
 ) else (
     echo [1/3] Existing virtual environment found in .\venv.
 )
@@ -34,6 +36,7 @@ echo [2/3] Installing dependencies from requirements.txt...
 echo       pip will download: pip itself, google-antigravity, python-dotenv and what they need.
 python -m pip install --upgrade pip >nul 2>&1
 pip install -r requirements.txt
+if errorlevel 1 goto :failed
 
 REM Setup environment variables file
 if not exist ".env" (
@@ -62,3 +65,11 @@ echo   1. Activate venv:  venv\Scripts\activate.bat
 echo   2. Start Homeport:  .\run.bat
 echo ===================================================
 exit /b 0
+
+:failed
+set "CMDLINE=!cmdcmdline!"
+if /i "!CMDLINE:/c=!"=="!CMDLINE!" exit /b 1
+if /i "!CMDLINE:%~nx0=!"=="!CMDLINE!" exit /b 1
+echo [ERROR] Setup did not finish. Next: fix what the message above says, then run setup.bat again.
+pause
+exit /b 1

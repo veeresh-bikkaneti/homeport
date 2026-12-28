@@ -26,11 +26,30 @@ def is_under(child, root):
 
     A drive root ("C:\") or the filesystem root ("/") contains everything below it; a sibling
     that only shares a name prefix (C:\Windows.old next to C:\Windows) is not inside.
+
+    Pure lexical check (no disk I/O, case-folds on all OSes). Use `is_real_under` when symlinks,
+    junctions, and `..` must be resolved against the filesystem.
     """
     if not root:
         return False
     child_n, root_n = _norm(child), _norm(root)
     return child_n == root_n or child_n.startswith(root_n + "/")
+
+
+def is_real_under(child, root):
+    """True when `child` (after resolving symlinks, junctions, and `..`) is `root` or inside it.
+
+    Uses OS-native case folding (`os.path.normcase`). Unlike `is_under`, this reads the filesystem
+    via `os.path.realpath`.
+    """
+    if not child or not root:
+        return False
+    try:
+        child_r = os.path.normcase(os.path.realpath(child))
+        root_r = os.path.normcase(os.path.realpath(root))
+        return os.path.commonpath([root_r, child_r]) == root_r
+    except ValueError:
+        return False
 
 
 def _unquote(text):

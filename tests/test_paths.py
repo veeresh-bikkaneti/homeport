@@ -4,10 +4,14 @@ The portable table runs on every OS (CI's ubuntu job too); backslashes and folde
 normalized on every OS, so those rows need no Windows. The Windows table uses real drive
 letters and Program Files names, and runs only where sys.platform is win32.
 """
+import os
 import sys
+import tempfile
 import unittest
+from pathlib import Path
 
-from agl.core.paths import is_under
+from agl.core import paths
+from agl.core.paths import from_file_url, is_under
 
 # (label, child, root, expected). Forward slashes, backslashes, dots and case, all OS-neutral.
 PORTABLE = (
@@ -67,6 +71,48 @@ class IsUnderWindows(unittest.TestCase):
         for label, child, root, expected in WINDOWS:
             with self.subTest(label, child=child, root=root):
                 self.assertIs(is_under(child, root), expected)
+
+
+class IsRealUnderTests(unittest.TestCase):
+    def test_containment_and_traversal(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "ws"
+            sub = root / "sub"
+            sibling = Path(td) / "ws.old"
+            sub.mkdir(parents=True)
+            sibling.mkdir()
+            self.assertTrue(paths.is_real_under(str(root), str(root)))
+            self.assertTrue(paths.is_real_under(str(sub), str(root)))
+            self.assertTrue(paths.is_real_under(str(sub / ".." / "sub"), str(root)))
+            self.assertFalse(paths.is_real_under(str(sub / ".." / ".." / "ws.old"), str(root)))
+            self.assertFalse(paths.is_real_under(str(sibling), str(root)))
+            self.assertFalse(paths.is_real_under("", str(root)))
+            self.assertFalse(paths.is_real_under(str(sub), ""))
+            self.assertFalse(paths.is_real_under(None, str(root)))
+
+    def test_symlink_escape_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "ws"
+            outside = Path(td) / "outside"
+            root.mkdir()
+            outside.mkdir()
+            link = root / "escape"
+            try:
+                os.symlink(outside, link, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("symlinks require privileges here")
+            self.assertFalse(paths.is_real_under(str(link), str(root)))
+            self.assertFalse(paths.is_real_under(str(link / "secret.txt"), str(root)))
+
+
+class FromFileUrlTests(unittest.TestCase):
+    def test_file_urls(self):
+        self.assertEqual(from_file_url("plain/path"), "plain/path")
+        self.assertEqual(from_file_url("file:///tmp/a%20b.txt"), "/tmp/a b.txt")
+        self.assertEqual(from_file_url("file://localhost/C:/ws/a.txt"), "C:/ws/a.txt")
+        self.assertIsNone(from_file_url("file://server/share/a.txt"))
+        self.assertIsNone(from_file_url("https://example.com/a.txt"))
+        self.assertIsNone(from_file_url("file:///tmp/a?q=1"))
 
 
 if __name__ == "__main__":

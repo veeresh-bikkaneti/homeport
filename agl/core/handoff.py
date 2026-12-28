@@ -9,6 +9,8 @@ import os
 import re
 from pathlib import Path
 
+from agl.core import paths
+
 BACKUP_SUFFIX = ".bak-antigravity-local"  # historical: existing backups carry this name, do not rename
 MARKER = "<!-- written by antigravity-local handoff -->"
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
@@ -141,8 +143,7 @@ def same(a, b):
 
 def inside(child, parent):
     """True when `child` is `parent` or a folder under it (real paths, case as the OS compares it)."""
-    child, parent = (Path(os.path.normcase(os.path.realpath(x))) for x in (child, parent))
-    return child == parent or parent in child.parents
+    return paths.is_real_under(child, parent)
 
 
 def checkpoint_folder(cwd, repo, homeport_dir, workspace=None, *, is_file):

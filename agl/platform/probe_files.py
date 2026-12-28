@@ -7,7 +7,7 @@ import os
 import shutil
 import tempfile
 
-from agl.core import probe_rules
+from agl.core import paths, probe_rules
 
 
 def make_folder():
@@ -33,16 +33,17 @@ def read_output(folder):
 
 
 def inside(folder, path):
-    """The real path of `path` under `folder`, or None when it would land outside (absolute, .., symlink tricks)."""
+    """The real path of `path` under `folder`, or None when it would land outside (absolute, .., symlink tricks).
+
+    Differs from `paths.is_real_under` by pre-rejecting non-relative paths via `clean_path` and returning
+    the resolved path string rather than a bool.
+    """
     rel = probe_rules.clean_path(path)
     if rel is None:
         return None
     root = os.path.realpath(folder)
     target = os.path.realpath(os.path.join(root, rel))
-    try:
-        return target if os.path.commonpath([root, target]) == root else None
-    except ValueError:  # another drive on Windows
-        return None
+    return target if paths.is_real_under(target, root) else None
 
 
 def run_tool(folder, name, args):

@@ -6,8 +6,8 @@ import functools
 import time
 
 HOST = "127.0.0.1"
-WAIT_TRIES = 25  # how often run.py looks for the new Homeport's state file ...
-WAIT_STEP = 0.4  # ... and how long it sleeps between looks: ten seconds in all
+WAIT_TRIES = 150  # how often run.py looks for the new Homeport's state file ...
+WAIT_STEP = 0.4  # ... and how long it sleeps between looks: a minute at most
 STOP_WAIT_S = 30  # answers in flight get this long to finish before the pass-through closes
 ADDRESS_LINE = "Homeport is running at {url}. Type stop there, or run python homeport.py stop, to end it."
 DECK_LINE = "Want it in a terminal too? Run python run.py --monitor in a second window."
@@ -20,11 +20,15 @@ def _usable(life, state):
     return life.pid_alive(state.get("pid")) and life.healthy(state.get("page_port"))
 
 
-def _wait_for_state(life, sleep, stale):
+def _wait_for_state(life, sleep, stale, child=None):
+    """The new Homeport's state, or None once the minute is up or the process we started has exited."""
     for _ in range(WAIT_TRIES):
+        gone = isinstance(child, int) and not life.pid_alive(child)  # asked first, so a last write is still read
         state = life.read_state()
         if state and state.get("page_port") and state != stale:  # a locked old file is not an answer
             return state
+        if gone:
+            break
         sleep(WAIT_STEP)
     return None
 
@@ -53,9 +57,9 @@ def ensure(life, *, owned_pid=None, project=None, open_browser, sleep, out):
             out(why)
             return None
         log = life.start_log_path()
-        life.spawn(["--background"] + (["--ollama-pid", str(owned_pid)] if owned_pid else [])
+        child = life.spawn(["--background"] + (["--ollama-pid", str(owned_pid)] if owned_pid else [])
                    + (["--project", project] if project else []), **({"log": log} if log else {}))
-        state = _wait_for_state(life, sleep, stale)
+        state = _wait_for_state(life, sleep, stale, child)
         if state is None:
             out(_late_line(life))
             return None

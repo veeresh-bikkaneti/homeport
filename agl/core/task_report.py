@@ -4,6 +4,39 @@ The parts that touch the disk (snapshot, set_aside, demo_page_ok) stayed at the 
 task_report.py until Phase 4. Standard library only.
 """
 import posixpath
+import re
+
+DEMO_CSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; font-src data:;"
+_EXTERNAL_ORIGIN_RE = re.compile(
+    r"(?:"
+    r"\b(?:src|href|action|formaction)\s*=\s*['\"]?\s*(?:https?:)?//"
+    r"|@import\s+(?:url\s*\(\s*)?['\"]?\s*(?:https?:)?//"
+    r"|url\s*\(\s*['\"]?\s*(?:https?:)?//"
+    r"|\b(?:fetch|WebSocket|EventSource|XMLHttpRequest)\b[^\n;]*?(?:https?:|wss?:|//)"
+    r"|<base\b"
+    r")",
+    re.IGNORECASE,
+)
+_HEAD_TAG_RE = re.compile(r"<head\b[^>]*>", re.IGNORECASE)
+
+
+def demo_html_safe(html):
+    """True when `html` has a dark-mode toggle and no external-origin URLs or network calls."""
+    if not isinstance(html, str) or "dark" not in html.lower():
+        return False
+    return not _EXTERNAL_ORIGIN_RE.search(html)
+
+
+def inject_demo_csp(html):
+    """Insert a strict Content-Security-Policy meta tag if not already present."""
+    if "Content-Security-Policy" in html:
+        return html
+    meta = f'<meta http-equiv="Content-Security-Policy" content="{DEMO_CSP}">'
+    match = _HEAD_TAG_RE.search(html)
+    if match:
+        idx = match.end()
+        return html[:idx] + "\n  " + meta + html[idx:]
+    return meta + "\n" + html
 
 
 def summarize(before, after):

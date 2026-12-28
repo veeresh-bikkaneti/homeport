@@ -6,6 +6,7 @@ here; the disk-touching helpers live below.
 import hashlib
 import os
 
+from agl.core import task_report as core_task_report
 from agl.core.task_report import deleted, render, summarize  # noqa: F401
 
 HASH_CAP = 64 * 1024 * 1024  # ponytail: bigger files fall back to (size, mtime); fine for agent-written text
@@ -37,9 +38,22 @@ def set_aside(path):
 
 
 def demo_page_ok(path):
-    """True when the demo file exists and really holds a dark-mode toggle, not just 'some change'."""
+    """True when the demo file exists, holds a dark-mode toggle, and has no external-origin references."""
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
-            return "dark" in f.read().lower()
+            return core_task_report.demo_html_safe(f.read())
     except OSError:
         return False
+
+
+def ensure_demo_csp(path):
+    """Add a strict Content-Security-Policy meta tag to the demo page if missing."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            html = f.read()
+        updated = core_task_report.inject_demo_csp(html)
+        if updated != html:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(updated)
+    except OSError:
+        pass

@@ -62,17 +62,16 @@ def terminal_asker(input_fn=None, out=print):
 
 
 def _inside(path, roots):
-    """True when `path`, with links, junctions and .. resolved, lands in one of `roots`. Relative paths start at
-    the first root, as the agent's do."""
+    """True when `path`, with links, junctions and .. resolved, lands in one of `roots`.
+
+    Differs from bare `paths.is_real_under` because tool arguments may be `file://` URLs,
+    `~` home paths must be rejected, and relative paths anchor at `roots[0]`.
+    """
     plain = paths.from_file_url(path)
     if not plain or plain.startswith("~"):
         return False
-    real = os.path.normcase(os.path.realpath(os.path.join(roots[0], plain)))
-    for root in roots:
-        top = os.path.normcase(os.path.realpath(root))
-        if real == top or real.startswith(os.path.join(top, "")):
-            return True
-    return False
+    candidate = os.path.join(roots[0], plain)
+    return any(paths.is_real_under(candidate, root) for root in roots)
 
 
 def escapes(roots, need_path):

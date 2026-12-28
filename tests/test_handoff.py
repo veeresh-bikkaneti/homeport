@@ -493,5 +493,50 @@ class InstallHook(Base):
         self.assertFalse(self.settings().exists())
 
 
+class HandoffSafetyTests(unittest.TestCase):
+    def test_render_strips_control_chars_and_escapes(self):
+        from agl.core import handoff as core_handoff
+        info = {
+            "users": ["hello\x1b]52;c;QQ==\x07\x1b[31mworld\r\nnext"],
+            "todos": [{"content": "fix\x07bug", "status": "pending"}],
+            "files": ["a\x1b[2Jb.py"],
+            "commands": ["echo \x1b[32mok\x1b[0m"],
+            "last_text": "done\x08!",
+        }
+        rendered = core_handoff.render(info, "/tmp/t\x07.jsonl", "/tmp/repo", git_text=lambda *_: "M a\x1b[31m.py")
+        for bad in ("\x1b", "\x07", "\x08", "\r"):
+            self.assertNotIn(bad, rendered)
+        self.assertIn("helloworld", rendered)
+
+    def test_render_redacts_secrets(self):
+        from agl.core import handoff as core_handoff
+        secrets = (
+            "HF_TOKEN=hf_secretValue1234567890",
+            "Bearer super-secret-jwt-token",
+            "OPENAI_API_KEY=sk-proj-secretKey1234567890",
+            "ANTHROPIC_API_KEY=sk-ant-secretKey1234567890",
+        )
+        info = {
+            "users": [f"use {secrets[0]}"],
+            "todos": None,
+            "files": [],
+            "commands": [f"curl -H 'Authorization: {secrets[1]}'"],
+            "last_text": f"set {secrets[2]}",
+        }
+        rendered = core_handoff.render(info, "/tmp/t.jsonl", "/tmp/repo", git_text=lambda *_: secrets[3])
+        cp_rendered = core_handoff.render_checkpoint("\n".join(secrets), ".agl/checkpoint.md", "/tmp/repo")
+        for text in (rendered, cp_rendered):
+            for secret_val in ("hf_secretValue1234567890", "super-secret-jwt-token",
+                               "sk-proj-secretKey1234567890", "sk-ant-secretKey1234567890"):
+                self.assertNotIn(secret_val, text)
+            self.assertIn("[REDACTED]", text)
+
+    def test_render_enforces_size_cap(self):
+        from agl.core import handoff as core_handoff
+        huge = "A" * 50000
+        rendered = core_handoff.render_checkpoint(huge, ".agl/checkpoint.md", "/tmp/repo")
+        self.assertLessEqual(len(rendered), core_handoff.MAX_HANDOFF_CHARS)
+
+
 if __name__ == "__main__":
     unittest.main()

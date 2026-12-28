@@ -9,12 +9,47 @@ import os
 import re
 from pathlib import Path
 
+from agl.core import paths
+
 BACKUP_SUFFIX = ".bak-antigravity-local"  # historical: existing backups carry this name, do not rename
 MARKER = "<!-- written by antigravity-local handoff -->"
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 SHELL_TOOLS = {"Bash", "PowerShell"}   # on Windows most commands run through the PowerShell tool
 MAX_TEXT = 2000
+MAX_HANDOFF_CHARS = 24000
 SKIP_PREFIXES = ("<system-reminder>", "<local-command", "<command-name>", "<command-message>", "Caveat:")
+
+_OSC_RE = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)")
+_CSI_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+_ESC_RE = re.compile(r"\x1b[@-Z\\-_]")
+_PRIVATE_KEY_RE = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----")
+_BEARER_RE = re.compile(r"(Bearer\s+)[A-Za-z0-9._~+/-]+=*", re.IGNORECASE)
+_ENV_SECRET_RE = re.compile(
+    r"(\b(?:HF_TOKEN|OPENAI_API_KEY|ANTHROPIC_API_KEY|ANTHROPIC_AUTH_TOKEN|TAVILY_API_KEY|"
+    r"GITHUB_TOKEN|GH_TOKEN|API_KEY|SECRET_KEY|ACCESS_TOKEN|PASSWORD)\b\s*[:=]\s*)(['\"]?)[^\s'\"]+\2",
+    re.IGNORECASE,
+)
+_TOKEN_PREFIX_RE = re.compile(r"\b(?:sk-[A-Za-z0-9_-]{12,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|hf_[A-Za-z0-9]{16,}|AKIA[0-9A-Z]{16})\b")
+
+
+def sanitize(text):
+    """Strip terminal escape sequences and control characters, and redact common secrets."""
+    s = str(text or "")
+    s = _OSC_RE.sub("", s)
+    s = _CSI_RE.sub("", s)
+    s = _ESC_RE.sub("", s)
+    s = "".join(ch for ch in s if ch in ("\t", "\n") or ch.isprintable())
+    s = _PRIVATE_KEY_RE.sub("[REDACTED PRIVATE KEY]", s)
+    s = _BEARER_RE.sub(r"\1[REDACTED]", s)
+    s = _ENV_SECRET_RE.sub(r"\1[REDACTED]", s)
+    return _TOKEN_PREFIX_RE.sub("[REDACTED]", s)
+
+
+def _cap_handoff(text, limit=MAX_HANDOFF_CHARS):
+    if len(text) <= limit:
+        return text
+    suffix = "\n\n... (truncated to size cap)\n"
+    return text[: max(0, limit - len(suffix))].rstrip() + suffix
 
 
 class HandoffError(Exception):
@@ -141,8 +176,7 @@ def same(a, b):
 
 def inside(child, parent):
     """True when `child` is `parent` or a folder under it (real paths, case as the OS compares it)."""
-    child, parent = (Path(os.path.normcase(os.path.realpath(x))) for x in (child, parent))
-    return child == parent or parent in child.parents
+    return paths.is_real_under(child, parent)
 
 
 def checkpoint_folder(cwd, repo, homeport_dir, workspace=None, *, is_file):
@@ -196,7 +230,7 @@ def _todos_section(todos):
         if isinstance(t, dict):
             status = t.get("status")
             mark = {"completed": "x", "in_progress": "~"}.get(status if isinstance(status, str) else "", " ")
-            lines.append(f"- [{mark}] {t.get('content') or t.get('subject') or ''}")
+            lines.append(f"- [{mark}] {sanitize(t.get('content') or t.get('subject') or '')}")
     return lines
 
 
@@ -207,7 +241,12 @@ def _bullets(items, fmt, empty):
 def render(info, transcript, repo, now=None, git_text=None):
     gt = git_text or _no_git
     now = now or datetime.datetime.now().astimezone()
-    users = info["users"]
+    users = [sanitize(u) for u in info["users"]]
+    files = [sanitize(p) for p in info["files"]]
+    commands = [sanitize(c) for c in info["commands"]]
+    last_text = sanitize(info["last_text"])
+    status_txt = sanitize(gt(["status", "--short"], repo))
+    diff_txt = sanitize(gt(["diff", "--stat"], repo))
     out = ["# Hand-off", "", MARKER, "",
            f"Written {now.isoformat(timespec='seconds')} from a Claude Code transcript, with no model call. "
            "Read it, check `git status`, then continue.", "",
@@ -215,29 +254,31 @@ def render(info, transcript, repo, now=None, git_text=None):
            "## Last 3 user messages", ""]
     out += [f"{i}. {clip(m, 600)}" for i, m in enumerate(users[-3:], 1)] or ["(none)"]
     out += ["", "## Last to-do list", ""] + _todos_section(info["todos"])
-    out += ["", "## Files edited or created", ""] + _bullets(info["files"], lambda p: f"- `{p}`", "(none)")
-    out += ["", "## Last 10 shell commands", ""] + _bullets(info["commands"], lambda c: f"- `{clip(c, 300)}`", "(none)")
-    out += ["", "## Last assistant message", "", clip(info["last_text"]) or "(none)", "",
-            "## git status --short", "", "```", gt(["status", "--short"], repo), "```", "",
-            "## git diff --stat", "", "```", gt(["diff", "--stat"], repo), "```", "",
-            "## Source", "", f"- Transcript: `{transcript}`", f"- Repo: `{repo}`", ""]
-    return "\n".join(out)
+    out += ["", "## Files edited or created", ""] + _bullets(files, lambda p: f"- `{p}`", "(none)")
+    out += ["", "## Last 10 shell commands", ""] + _bullets(commands, lambda c: f"- `{clip(c, 300)}`", "(none)")
+    out += ["", "## Last assistant message", "", clip(last_text) or "(none)", "",
+            "## git status --short", "", "```", status_txt, "```", "",
+            "## git diff --stat", "", "```", diff_txt, "```", "",
+            "## Source", "", f"- Transcript: `{sanitize(transcript)}`", f"- Repo: `{sanitize(repo)}`", ""]
+    return _cap_handoff("\n".join(out))
 
 
 def render_checkpoint(checkpoint, source, repo, now=None, git_text=None):
     """HANDOFF.md built from the shared `.agl/checkpoint.md`, so a hand-off works for every coding app, not only
-    Claude Code. The checkpoint text is copied as it is; git status and diff stat are added for the next model."""
+    Claude Code. The checkpoint text is sanitized and size-capped; git status and diff stat are added for the next model."""
     gt = git_text or _no_git
     now = now or datetime.datetime.now().astimezone()
-    body = (checkpoint or "").strip() or "(the checkpoint is empty)"
+    body = sanitize(checkpoint).strip() or "(the checkpoint is empty)"
+    status_txt = sanitize(gt(["status", "--short"], repo))
+    diff_txt = sanitize(gt(["diff", "--stat"], repo))
     out = ["# Hand-off", "", MARKER, "",
            f"Written {now.isoformat(timespec='seconds')} from `.agl/checkpoint.md`, with no model call. "
            "Read it, check `git status`, then continue from Next.", "",
            "## Checkpoint", "", body, "",
-           "## git status --short", "", "```", gt(["status", "--short"], repo), "```", "",
-           "## git diff --stat", "", "```", gt(["diff", "--stat"], repo), "```", "",
-           "## Source", "", f"- Checkpoint: `{source}`", f"- Repo: `{repo}`", ""]
-    return "\n".join(out)
+           "## git status --short", "", "```", status_txt, "```", "",
+           "## git diff --stat", "", "```", diff_txt, "```", "",
+           "## Source", "", f"- Checkpoint: `{sanitize(source)}`", f"- Repo: `{sanitize(repo)}`", ""]
+    return _cap_handoff("\n".join(out))
 
 
 # ---------- --install-hook ----------

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from agl.app import recover
-from agl.core import checkpoint, step_check, steps, task_report
+from agl.core import checkpoint, paths, step_check, steps, task_report
 
 PLAN_PROMPT = ("Split this task into 2 to 8 short steps, one per line, numbered 1. 2. 3.\n"
                "Reply with the numbered list only.\nTask: {task}\n")
@@ -134,7 +134,7 @@ def _save_full_task(workspace: str, task: str) -> str:
     ws_real = os.path.realpath(workspace)
     target = os.path.realpath(os.path.join(ws_real, TASK_REL_PATH))
     try:
-        if os.path.commonpath([ws_real, target]) != ws_real:
+        if not paths.is_real_under(target, ws_real):
             return ""
         os.makedirs(os.path.dirname(target), exist_ok=True)
         with open(target, "w", encoding="utf-8") as fh:
@@ -214,11 +214,7 @@ def _read_workspace_contents(workspace: str, names: list[str]) -> dict[str, str]
         if len(contents) >= step_check.MAX_FILES:
             break
         target = os.path.realpath(os.path.join(ws_real, name))
-        try:
-            inside = os.path.commonpath([ws_real, target]) == ws_real
-        except ValueError:
-            inside = False
-        if not inside or not os.path.isfile(target):
+        if not paths.is_real_under(target, ws_real) or not os.path.isfile(target):
             continue
         try:
             with open(target, encoding="utf-8", errors="replace") as fh:

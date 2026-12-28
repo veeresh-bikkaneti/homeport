@@ -7,9 +7,9 @@ Standard library only. No I/O. The caller passes in free graphics memory, the we
 import re
 
 from agl.core import context_guard
-from agl.core.menu import FIT_HEADROOM
 
 GIB = 2 ** 30
+RUNTIME_OVERHEAD_GIB = 0.63  # measured runtime + compute-graph overhead above /api/ps size_vram (0.629 GiB on gpt-oss:20b)
 MAX_KV_SHOWS = 30  # one /api/show per installed file, no more than this many (each has a 3 s timeout, so a hung server costs at most 90 s)
 RUNGS = (8192, 16384, 32768, 65536)  # windows we offer, smallest first
 COMMAND_WINDOWS = (16384, 32768, 65536, 131072)  # the deck's `context 16k` to `context 128k`, smallest first
@@ -72,14 +72,23 @@ def kv_gib_for(tag, shown, env_get):
 
 
 def room_gib(free_gib, weight_bytes, loaded_vram_bytes=0):
-    """GiB left for the cache: free memory, plus this model's own share when it is already loaded,
-    minus the weights x FIT_HEADROOM. None when either reading is missing."""
+    """GiB left for the KV cache.
+
+    When the model is already loaded (`loaded_vram_bytes > 0`), `free_gib` already reflects
+    Ollama's `size_vram` plus runtime overhead: if `loaded < weight_bytes`, the model is
+    spilling to CPU so 0.0 GiB is available; otherwise add back `(loaded - weight_bytes) / GIB`.
+    When unloaded, subtract file size plus `RUNTIME_OVERHEAD_GIB` instead of `× 1.2`.
+    """
     if not isinstance(free_gib, (int, float)) or isinstance(free_gib, bool):
         return None
     if not isinstance(weight_bytes, (int, float)) or isinstance(weight_bytes, bool) or weight_bytes <= 0:
         return None
     loaded = loaded_vram_bytes if isinstance(loaded_vram_bytes, (int, float)) and loaded_vram_bytes > 0 else 0
-    return free_gib + (loaded - weight_bytes * FIT_HEADROOM) / GIB
+    if loaded:
+        if loaded < weight_bytes:
+            return 0.0
+        return free_gib + (loaded - weight_bytes) / GIB
+    return free_gib - weight_bytes / GIB - RUNTIME_OVERHEAD_GIB
 
 
 def target_window(room, per_token, trained=None):

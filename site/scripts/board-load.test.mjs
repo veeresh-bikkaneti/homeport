@@ -160,3 +160,18 @@ test("open work splits into the sprint and the backlog with nothing lost or doub
   assert.deepEqual(backlog.map((s) => s.number), [2, 3]);
   assert.equal(inSprint.length + backlog.length, stories.filter((s) => s.state === "open").length);
 });
+
+test("the live read asks for no label events, since no view reads them", async () => {
+  const gh = fakeGithub({ stories: 3, tasksEach: 1 });
+  await readBoard({ fetch: gh.fetch, repo: REPO, storage: null, now: () => NOW.getTime() });
+  assert.equal(gh.calls.filter((c) => c.includes("/issues/events")).length, 0);
+});
+
+test("a copy saved by the old board (v2) is not reused", async () => {
+  const gh = fakeGithub({ stories: 3, tasksEach: 1 });
+  const cache = new Map([["homeport-board-v2", JSON.stringify({ v: 2, startedAt: NOW.getTime(), data: { stories: [], tasks: [] } })]]);
+  const storage = { getItem: (k) => cache.get(k) ?? null, setItem: (k, v) => cache.set(k, v) };
+  const data = await readBoard({ fetch: gh.fetch, repo: REPO, storage, now: () => NOW.getTime() });
+  assert.equal(data.from, "live");
+  assert.ok(gh.calls.length > 0);
+});

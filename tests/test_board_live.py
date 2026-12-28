@@ -218,7 +218,7 @@ const g = (k, v) => Object.defineProperty(globalThis, k, { value: v, configurabl
 g("document", { hidden: false, getElementById: el, querySelector: () => ({ addEventListener() {} }) });
 el("board-data").textContent = "null";
 // a fresh cache entry, written a moment ago: the page load should use it and make no network call
-const store = new Map([["homeport-board-v2", JSON.stringify({ v: 2, startedAt: Date.now(), data: { stories: [], tasks: [], events: [], at: new Date().toISOString() } })]]);
+const store = new Map([["homeport-board-v3", JSON.stringify({ v: 3, startedAt: Date.now(), data: { stories: [], tasks: [], events: [], at: new Date().toISOString() } })]]);
 g("localStorage", { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) });
 g("fetch", async (u) => { calls.push(String(u)); throw new Error("offline stub"); });
 g("addEventListener", () => {});

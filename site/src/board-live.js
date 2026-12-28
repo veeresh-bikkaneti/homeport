@@ -8,13 +8,18 @@ import { FILTERS, readFilters, writeFilters, isFiltering, applyFilters } from ".
 import { readRoute, writeRoute, isRoute, TABS, VIEW_KEY, TITLES } from "../scripts/board-route.mjs";
 
 const REPO = "veeresh-bikkaneti/homeport";
-const EVERY = 10 * 60 * 1000; // one read is about 6 anonymous requests; the cache and this timer keep an hour under GitHub's 60
+const EVERY = 10 * 60 * 1000; // one read is about 6 anonymous requests (issue pages plus releases); the cache and this timer keep an hour under GitHub's 60
 const $ = (id) => document.getElementById(id);
 const FILTERED = ["board", "backlog"]; // the tabs the filter row works on
 
 let route = { view: "product", tab: "board" };
 let shown = null; // the data on screen
 let readAt = ""; // when the live read on screen was made
+// The entrance motion runs this long (the longest animation, 0.9s, plus the last card's 0.18s delay). A live read
+// that lands sooner waits, so a fast read from the cache does not repaint the page and cut the motion off.
+const ENTRANCE_MS = 1100;
+let calmAt = 0;
+let pending = 0;
 
 function age() {
   if (!readAt) return;
@@ -64,6 +69,17 @@ function enter(el) {
   el.classList?.remove("enter");
   void el.offsetWidth;
   el.classList?.add("enter");
+  const still = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  calmAt = still ? 0 : Date.now() + ENTRANCE_MS;
+}
+
+// Paints a live read now, or once the entrance motion has finished.
+function paintSoon(data, then) {
+  clearTimeout(pending);
+  const done = () => { paint(data); then(); };
+  const wait = calmAt - Date.now();
+  if (wait > 0) pending = setTimeout(done, wait);
+  else done();
 }
 
 function show(next) {
@@ -144,9 +160,7 @@ function start() {
     status.textContent = "Reading GitHub…";
     try {
       const data = await readBoard({ fetch: (...a) => fetch(...a), repo: REPO, storage: storage(), snapshot: snap, maxAge: fresh ? 0 : TEN_MINUTES });
-      paint(full(data));
-      readAt = data.at;
-      age();
+      paintSoon(full(data), () => { readAt = data.at; age(); });
       status.textContent = "";
     } catch (e) {
       status.textContent = `Showing the last copy: ${e.message}.`;

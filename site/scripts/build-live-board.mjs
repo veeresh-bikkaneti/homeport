@@ -110,7 +110,7 @@ export async function snapshot({ fetchImpl = globalThis.fetch, token = process.e
   const timed = (url, init) => fetchImpl(url, { ...init, signal: AbortSignal.timeout(10000) });
   try {
     const github = client({ repo: REPO_SLUG, fetch: timed, token });
-    const data = await github.load({ eventPages: 10 }); // back past the start of the sprint, so start dates do not drift
+    const data = await github.load({ eventPages: 0 }); // no view reads label events since the Story dashboard went
     return { ...data, shas: await mergeShas(github) };
   } catch (e) {
     console.log(`board: no snapshot (${e.message}); the page will load live`);

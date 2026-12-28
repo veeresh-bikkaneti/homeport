@@ -8,7 +8,8 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { client } from "./board-github.mjs";
-import { sprintOf, storyCard, dashboardHtml, backlogOf } from "./board-view.mjs";
+import { sprintOf, storyCard, boardHtml, backlogOf } from "./board-view.mjs";
+import { progressRowHtml, factsHtml } from "./board-tech.mjs";
 import { gitMerges } from "./board-charts.mjs";
 import { readBoard, mergeEvents } from "./board-load.mjs";
 
@@ -112,7 +113,7 @@ test("the same numbers before and after a refresh (events from the snapshot are 
   const snap = await client({ repo: REPO, fetch: gh.fetch }).load({ eventPages: 3 });
   const live = await readBoard({ fetch: gh.fetch, repo: REPO, storage: null, now: () => NOW.getTime(), snapshot: snap });
   assert.equal(mergeEvents(snap.events, live.events).length, snap.events.length);
-  assert.equal(dashboardHtml(live, NOW), dashboardHtml(snap, NOW));
+  for (const view of [boardHtml, progressRowHtml, (d) => factsHtml(d, NOW)]) assert.equal(view(live), view(snap));
 });
 
 test("a closed story without tasks reads 'Closed, no child tasks', never 0%", () => {
@@ -158,4 +159,19 @@ test("open work splits into the sprint and the backlog with nothing lost or doub
   const backlog = backlogOf(data, sprint);
   assert.deepEqual(backlog.map((s) => s.number), [2, 3]);
   assert.equal(inSprint.length + backlog.length, stories.filter((s) => s.state === "open").length);
+});
+
+test("the live read asks for no label events, since no view reads them", async () => {
+  const gh = fakeGithub({ stories: 3, tasksEach: 1 });
+  await readBoard({ fetch: gh.fetch, repo: REPO, storage: null, now: () => NOW.getTime() });
+  assert.equal(gh.calls.filter((c) => c.includes("/issues/events")).length, 0);
+});
+
+test("a copy saved by the old board (v2) is not reused", async () => {
+  const gh = fakeGithub({ stories: 3, tasksEach: 1 });
+  const cache = new Map([["homeport-board-v2", JSON.stringify({ v: 2, startedAt: NOW.getTime(), data: { stories: [], tasks: [] } })]]);
+  const storage = { getItem: (k) => cache.get(k) ?? null, setItem: (k, v) => cache.set(k, v) };
+  const data = await readBoard({ fetch: gh.fetch, repo: REPO, storage, now: () => NOW.getTime() });
+  assert.equal(data.from, "live");
+  assert.ok(gh.calls.length > 0);
 });

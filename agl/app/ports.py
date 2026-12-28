@@ -172,6 +172,11 @@ class AppPorts:
     def _printable_tag(self):
         return pick._printable_tag
 
+    # -- agl.app.probe ----------------------------------------------------------
+    @property
+    def check_on_pick(self):
+        return self._bound(app_probe.check_on_pick)
+
     # -- names the old shell ports resolved from run.py globals ------------------
     @property
     def is_model_installed(self):

@@ -171,14 +171,22 @@ def run_probe_command(args, *, ports, out):
     return 0 if result["verdict"] == "pass" else 1
 
 
+def pick_check(backend, ports):
+    """The first-pick check a pick will run, or None: none wired, not Ollama, or AGL_CHECK_ON_PICK=0."""
+    env = getattr(ports, "environ_get", None)
+    if backend != "ollama" or (env and env("AGL_CHECK_ON_PICK") == "0"):
+        return None
+    return getattr(ports, "check_on_pick", None)
+
+
 def check_on_pick(model, base_api, backend, *, ports, out):
     """Run the probe on a picked model this PC has never checked. It only informs: the pick stands whatever happens."""
     try:
-        if ports.environ_get("AGL_CHECK_ON_PICK") == "0":
-            return
         entries = ports.get_ledger_entries()
         if core_ledger.status(model, entries) != "unproven":
             return
+        if ports.ollama.show(model, base_api.rstrip("/").removesuffix("/v1")) is None:
+            return  # Ollama cannot be asked: a fail recorded now would stick to a model never tried
         out(f"🔬 Checking {ports._printable_tag(model)} on this PC (first time only). This takes up to 2 minutes...")
         try:
             result = ports.probe.run_probe(base_api, model)

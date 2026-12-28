@@ -415,7 +415,6 @@ def _sdk_parts(ports):
     import importlib
 
     sdk = _get_sdk(ports)
-    sdk.capabilities_of = lambda m, url: _capabilities_of(m, url, ports)
     sys_mod = getattr(ports, "sys", None)
     sys_modules = getattr(sys_mod, "modules", {}) if sys_mod else {}
 
@@ -627,8 +626,4 @@ def run_shell(model, base_api, *, ports, out, input_fn=None):
 
 def _capabilities_of(model, base_url, ports):
     """What Ollama reports the model can do, or None when nobody says (another server, an old Ollama)."""
-    try:
-        shown = ports.ollama.show(model, base_url.rstrip("/").removesuffix("/v1"))
-        return shown.get("capabilities") if shown else None
-    except Exception:
-        return None
+    return agent_code.reported_capabilities(lambda *a: ports.ollama.show(*a), model, base_url)

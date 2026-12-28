@@ -47,9 +47,23 @@ class CheckOnPickTests(unittest.TestCase):
         self.assertNotIn(ranking.MEASURED_PICK, text)
 
     def test_off_switch_skips_the_check(self):
-        ports, text = run(env={"AGL_CHECK_ON_PICK": "0"})
+        ports = NS(environ_get={"AGL_CHECK_ON_PICK": "0"}.get, check_on_pick=print)
+        self.assertIsNone(probe.pick_check("ollama", ports))
+
+    def test_only_an_ollama_pick_with_a_wired_check_runs_it(self):
+        wired = NS(environ_get={}.get, check_on_pick=print)
+        self.assertIs(probe.pick_check("ollama", wired), print)
+        self.assertIsNone(probe.pick_check("openai", wired))
+        self.assertIsNone(probe.pick_check("ollama", NS()))
+
+    def test_no_answer_from_ollama_records_nothing(self):
+        ports = mock.MagicMock()
+        ports.environ_get.return_value = None
+        ports.get_ledger_entries.return_value = []
+        ports.ollama.show.return_value = None
+        probe.check_on_pick("m1", "http://h/v1", "ollama", ports=ports, out=print)
         ports.probe.run_probe.assert_not_called()
-        self.assertEqual(text, "")
+        ports.ledger.append.assert_not_called()
 
     def test_a_probe_that_raises_is_a_fail_not_a_crash(self):
         ports, text = run(raises=True)

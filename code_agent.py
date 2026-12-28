@@ -5,6 +5,7 @@ The session lives in agl/app/agent_code.py and the text in agl/ui/agent_print.py
 
 import argparse
 import asyncio
+import functools
 import os
 import sys
 
@@ -47,7 +48,7 @@ def _memory_search(query, limit):
     return MemorySearcher(MemoryDatabase(memory.DB_PATH), EmbeddingProvider(memory.OLLAMA_API_BASE)).search(query, limit=limit)
 
 
-def _sdk():
+def _sdk(show=None):
     """The SDK, imported lazily so --help works without it. Missing: say so and stop."""
     try:
         from google.antigravity import Agent, LocalOpenAIAgentConfig
@@ -57,21 +58,22 @@ def _sdk():
         agent_print.missing_sdk(detail=str(exc))
         sys.exit(1)
     os.environ.update(http.loopback_no_proxy(os.environ))  # the SDK's calls stay on this PC
-    return agent_code.Sdk(Agent, agent_state.with_state(LocalOpenAIAgentConfig, userdata.data_dir), policy, CapabilitiesConfig)
+    return agent_code.Sdk(Agent, agent_state.with_state(LocalOpenAIAgentConfig, userdata.data_dir), policy, CapabilitiesConfig,
+                          show and functools.partial(agent_code.reported_capabilities, show))
 
 
 def _steps_cfg(model, base_url):
     win = lambda: None if agent_setup is None or os.environ.get("LOCAL_LLM_BACKEND") == "openai" else agent_setup.live_window(model, base_url)  # noqa: E731
     return {"ports": argparse.Namespace(step_io=step_io, task_report=task_report), "window_of": win}
 
-async def run_interactive_session(base_url, model, workspace_dir, with_memory=False):
-    await agent_code.run_interactive_session(base_url, model, workspace_dir, with_memory, sdk=_sdk(),
+async def run_interactive_session(base_url, model, workspace_dir, with_memory=False, show=None):
+    await agent_code.run_interactive_session(base_url, model, workspace_dir, with_memory, sdk=_sdk(show),
                                              input_fn=input, memory_search=_memory_search, wiki_dir=WIKI_DIR,
                                              view=agent_print, steps=_steps_cfg(model, base_url))
 
-async def run_one_shot(base_url, model, workspace_dir, task, with_memory=False):
+async def run_one_shot(base_url, model, workspace_dir, task, with_memory=False, show=None):
     steps = _steps_cfg(model, base_url)
-    await agent_code.run_one_shot(base_url, model, workspace_dir, task, with_memory, sdk=_sdk(),
+    await agent_code.run_one_shot(base_url, model, workspace_dir, task, with_memory, sdk=_sdk(show),
                                   memory_search=_memory_search, task_report=task_report, view=agent_print,
                                   input_fn=input, window_of=steps["window_of"], steps=steps)
 
@@ -109,9 +111,9 @@ def main():
         sys.exit(2)
     args.model = agent_code.maybe_cpu_copy(args.model, args.base_url, environ=os.environ, ollama_mod=ollama)
     if args.task:
-        asyncio.run(run_one_shot(args.base_url, args.model, args.workspace, args.task, with_memory=args.with_memory))
+        asyncio.run(run_one_shot(args.base_url, args.model, args.workspace, args.task, with_memory=args.with_memory, show=ollama.show))
     else:
-        asyncio.run(run_interactive_session(args.base_url, args.model, args.workspace, with_memory=args.with_memory))
+        asyncio.run(run_interactive_session(args.base_url, args.model, args.workspace, with_memory=args.with_memory, show=ollama.show))
 
 
 if __name__ == "__main__":

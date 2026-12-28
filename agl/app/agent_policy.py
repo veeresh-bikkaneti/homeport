@@ -7,6 +7,7 @@ or AGL_AUTONOMOUS=1 lets the agent run every tool without asking.
 import os
 
 from agl.app import scripted_input, step_shell
+from agl.core import paths
 
 # The SDK's file tools, split by whether a call with no path at all is still harmless.
 FILE_TOOLS = ("view_file", "create_file", "edit_file")
@@ -63,9 +64,10 @@ def terminal_asker(input_fn=None, out=print):
 def _inside(path, roots):
     """True when `path`, with links, junctions and .. resolved, lands in one of `roots`. Relative paths start at
     the first root, as the agent's do."""
-    if not isinstance(path, str) or path.startswith("~") or "://" in path:
+    plain = paths.from_file_url(path)
+    if not plain or plain.startswith("~"):
         return False
-    real = os.path.normcase(os.path.realpath(os.path.join(roots[0], path)))
+    real = os.path.normcase(os.path.realpath(os.path.join(roots[0], plain)))
     for root in roots:
         top = os.path.normcase(os.path.realpath(root))
         if real == top or real.startswith(os.path.join(top, "")):

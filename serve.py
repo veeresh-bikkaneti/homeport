@@ -16,11 +16,12 @@ import argparse
 import os
 import threading
 
+from agl.ui import crash  # first: it catches errors in the imports below
 import memory
 from agl.platform import homeport_server, memory_server
 from agl.platform.embeddings import EmbeddingProvider
 from agl.platform.memory_store import MemoryDatabase
-from agl.ui import crash, memory_page
+from agl.ui import memory_page
 
 DIAGRAMS = memory.REPO_ROOT / "docs" / "diagrams"
 MAX_LIMIT = memory.MAX_LIMIT

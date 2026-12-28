@@ -6,11 +6,20 @@ $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not $scriptDir) { $scriptDir = (Get-Location).Path }
 Set-Location $scriptDir
 
+# A window opened by a double-click closes on exit, so a failure waits for Enter.
+function Stop-WithHint($code, $hint = "read the message above, then run .\run.ps1 --setup-doctor") {
+    if ($code -ne 0 -and $code -ne 130) {
+        Write-Host "[ERROR] Homeport stopped with an error. Next: $hint"
+        if (-not [Console]::IsInputRedirected) { try { [void](Read-Host "Press Enter to close") } catch {} }
+    }
+    exit $code
+}
+
 # Prefer managed virtual environment Python if available
 $venvPython = Join-Path $scriptDir "venv\Scripts\python.exe"
 if (Test-Path $venvPython) {
     & $venvPython run.py @args
-    exit $LASTEXITCODE
+    Stop-WithHint $LASTEXITCODE
 }
 
 # Check system Python
@@ -20,9 +29,8 @@ if (-not $pythonCmd) {
 }
 
 if (-not $pythonCmd) {
-    Write-Error "[ERROR] Python was not found in PATH. Install Python 3.11/3.12: winget install Python.Python.3.12"
-    exit 1
+    Stop-WithHint 1 "install Python: winget install -e --id Python.Python.3.12, then open a new terminal"
 }
 
 & $pythonCmd.Source run.py @args
-exit $LASTEXITCODE
+Stop-WithHint $LASTEXITCODE

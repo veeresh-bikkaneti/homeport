@@ -17,6 +17,7 @@ import threading
 import time
 import types
 
+from agl.ui import crash  # first: it catches errors in the imports below
 import agent_setup
 import probe
 import relay
@@ -25,7 +26,7 @@ from agl.app import homeport_life as life_app
 from agl.platform import download_size, home_chat_model, home_chat_store, homeport_exit, homeport_life as life, homeport_log, homeport_server, homeport_wiring, ollama, relay_server, runlog
 from agl.platform.home_chat_store import PersonaStore
 from agl.platform import state as ledger
-from agl.ui import crash, homeport_deck
+from agl.ui import homeport_deck
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "agl", "ui", "homeport_web")
 STOP_LOOKS = homeport_serve.STOP_LOOKS  # re-exported: the stop tests read it here

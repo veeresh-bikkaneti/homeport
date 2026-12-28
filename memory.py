@@ -9,10 +9,10 @@ import os
 import sys
 from pathlib import Path
 
+from agl.ui import crash, banner, memory_commands, memory_cli  # crash first: it catches errors in the imports below
 from agl.app import memory as app_memory
 from agl.core import memory as core_memory
 from agl.platform import config, embeddings, graphify_sync, memory_store, process  # noqa: F401  (tests patch memory.process)
-from agl.ui import banner, crash, memory_commands, memory_cli
 
 banner.setup_console()
 

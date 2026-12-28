@@ -37,11 +37,13 @@ goto :label_ok
 :label_manual
 echo Homeport did not relabel the folder. In a normal PowerShell, run this, then run .\run.bat again:
 echo   icacls "%~dp0." /setintegritylevel "(OI)(CI)M" /T
+pause
 exit /b 1
 
 :low_terminal
 echo This terminal is low-trust, so it cannot relabel the folder.
 echo Open a normal PowerShell, go to this folder and run .\run.bat again.
+pause
 exit /b 1
 
 :label_ok
@@ -103,4 +105,10 @@ pause
 exit /b 1
 
 :end
-endlocal & exit /b %ERRORLEVEL%
+set "RC=%ERRORLEVEL%"
+if "%RC%"=="0" goto :done
+if "%RC%"=="130" goto :done
+echo [ERROR] Homeport stopped with an error. Next: read the message above, then run .\run.bat --setup-doctor
+pause
+:done
+endlocal & exit /b %RC%

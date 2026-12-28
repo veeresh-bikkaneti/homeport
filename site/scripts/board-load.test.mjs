@@ -8,7 +8,8 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { client } from "./board-github.mjs";
-import { sprintOf, storyCard, dashboardHtml, backlogOf } from "./board-view.mjs";
+import { sprintOf, storyCard, boardHtml, backlogOf } from "./board-view.mjs";
+import { progressRowHtml, factsHtml } from "./board-tech.mjs";
 import { gitMerges } from "./board-charts.mjs";
 import { readBoard, mergeEvents } from "./board-load.mjs";
 
@@ -112,7 +113,7 @@ test("the same numbers before and after a refresh (events from the snapshot are 
   const snap = await client({ repo: REPO, fetch: gh.fetch }).load({ eventPages: 3 });
   const live = await readBoard({ fetch: gh.fetch, repo: REPO, storage: null, now: () => NOW.getTime(), snapshot: snap });
   assert.equal(mergeEvents(snap.events, live.events).length, snap.events.length);
-  assert.equal(dashboardHtml(live, NOW), dashboardHtml(snap, NOW));
+  for (const view of [boardHtml, progressRowHtml, (d) => factsHtml(d, NOW)]) assert.equal(view(live), view(snap));
 });
 
 test("a closed story without tasks reads 'Closed, no child tasks', never 0%", () => {

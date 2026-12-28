@@ -31,7 +31,6 @@ const url = (n) => "https://api.github.com/repos/o/r/issues/" + n;
 const story = (n, over = {}) => ({ number: n, title: "Story " + n, state: "open", url: url(n), html_url: "h" + n, labels: ["story", "lane: Product"], assignees: [], created_at: "2026-12-18T01:00:00Z", closed_at: null, parent_issue_url: null, milestone: { title: "Sprint 2", due_on: "2026-12-31T23:59:59Z", created_at: "2026-12-18T01:00:00Z" }, ...over });
 const kid = (n, parent, label, over = {}) => ({ number: n, title: label + " " + n, state: "open", url: url(n), html_url: "h" + n, labels: [label], assignees: [], created_at: "2026-12-18T01:00:00Z", closed_at: null, parent_issue_url: url(parent), milestone: null, ...over });
 const shut = (i) => ({ ...i, state: "closed", closed_at: "2026-12-19T00:00:00Z", state_reason: "completed" });
-const lanes = (html) => [...html.matchAll(/<details class="swim" data-lane="([^"]+)" data-open="(\d+)"( open)?>/g)].map((m) => ({ lane: m[1], open: Number(m[2]), unfolded: Boolean(m[3]) }));
 
 // Product has one story with a task done, Quality holds an agent, Debt is all closed, Platform and Docs are empty.
 const data = {
@@ -44,16 +43,6 @@ const data = {
   tasks: [shut(kid(11, 1, "task")), kid(12, 1, "task"), kid(21, 2, "task"), shut(kid(31, 3, "task")), kid(41, 4, "task")],
   tests: [], events: [], at: "2026-12-20T10:00:00Z",
 };
-const board = V.boardHtml(data);
-out.lanes = lanes(board);
-out.note = (board.match(/class="lanenote">([^<]*)</) || [])[1] || "";
-out.productHeader = (board.match(/data-lane="Product"[^>]*><summary>(.*?)<\/summary>/) || [])[1] || "";
-out.qualityHeader = (board.match(/data-lane="Quality"[^>]*><summary>(.*?)<\/summary>/) || [])[1] || "";
-out.debtHeader = (board.match(/data-lane="Debt"[^>]*><summary>(.*?)<\/summary>/) || [])[1] || "";
-out.docsHeader = (board.match(/data-lane="Docs"[^>]*><summary>(.*?)<\/summary>/) || [])[1] || "";
-
-const mineOf = (s, tasks) => ({ s, tasks, tests: [], col: "New" });
-out.stats = V.laneStats([mineOf(story(1), [shut(kid(11, 1, "task")), kid(12, 1, "task")]), mineOf(story(2, { labels: ["story", "agent: claude"] }), [])]);
 out.escaped = !V.boardHtml({ stories: [story(9, { labels: ["story", "lane: Product", "agent: <i>x"] })], tasks: [], tests: [], events: [] }).includes("<i>x");
 
 // sprint numbers, shared with the product page
@@ -103,33 +92,6 @@ class BoardLanes(unittest.TestCase):
         if run.returncode:
             raise AssertionError(run.stderr)
         cls.out = json.loads(run.stdout)
-
-    def test_a_lane_with_nothing_open_starts_folded_and_an_empty_lane_is_left_out(self):
-        by = {x["lane"]: x for x in self.out["lanes"]}
-        self.assertEqual(list(by), ["Product", "Quality", "Debt", "Docs"])  # Platform has no stories, so it is left out
-        self.assertTrue(by["Product"]["unfolded"])
-        self.assertTrue(by["Quality"]["unfolded"])
-        self.assertFalse(by["Debt"]["unfolded"])  # its only story is closed
-        self.assertEqual(by["Debt"]["open"], 0)
-        self.assertTrue(by["Docs"]["unfolded"])  # closed with a task still open: it is flagged, so it stays in view
-        self.assertIn("1 flagged", self.out["docsHeader"])
-        self.assertEqual(self.out["note"], "No stories in Platform.")
-
-    def test_a_lane_header_carries_open_stories_and_task_progress(self):
-        self.assertIn("1 story, 1 open (1 active)", self.out["productHeader"])
-        self.assertIn("1/2 tasks and tests done", self.out["productHeader"])
-        self.assertIn('aria-label="1 of 2 done"', self.out["productHeader"])
-        self.assertIn("1 story, all closed", self.out["debtHeader"])
-
-    def test_a_lane_header_names_the_agents_that_hold_the_work_and_says_nothing_when_nobody_does(self):
-        self.assertIn("held by claude", self.out["qualityHeader"])
-        self.assertNotIn("held by", self.out["productHeader"])
-
-    def test_lane_stats_count_flags_and_holders(self):
-        st = self.out["stats"]
-        self.assertEqual((st["stories"], st["open"], st["done"], st["total"], st["pct"]), (2, 2, 1, 2, 50))
-        self.assertEqual(st["holders"], ["claude"])
-        self.assertEqual(st["flagged"], 0)
 
     def test_an_agent_label_is_text_never_markup(self):
         self.assertTrue(self.out["escaped"])

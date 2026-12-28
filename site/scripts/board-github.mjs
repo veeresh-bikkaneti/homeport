@@ -45,6 +45,15 @@ export function client({ repo, fetch, token = "" }) {
     }
     throw new Error(`more than ${MAX_PAGES * PAGE} issues; the board stops rather than show part of them`);
   }
+  // The one request releases cost. A failure only means the release cards keep the build's copy.
+  async function releases() {
+    try {
+      const list = await call("/releases?per_page=10");
+      return list.filter((r) => !r.draft && r.tag_name).map((r) => ({ tag: r.tag_name, date: r.published_at, url: r.html_url, prerelease: Boolean(r.prerelease) }));
+    } catch {
+      return null;
+    }
+  }
   return {
     call,
     get requests() { return requests; },
@@ -52,7 +61,10 @@ export function client({ repo, fetch, token = "" }) {
     // open or closed, so a fixed bug moves to Closed instead of vanishing. leftOut names every open issue the board
     // cannot place, so nothing goes missing in silence.
     async load({ eventPages = 1, since = null, snapshotEvents = [] } = {}) {
-      const raw = (await every("/issues?state=all")).filter((i) => !i.pull_request).map(slim);
+      const listed = await every("/issues?state=all");
+      const raw = listed.filter((i) => !i.pull_request).map(slim);
+      // The issue list carries pull requests too, so the Pull requests tab costs no request of its own.
+      const pulls = listed.filter((i) => i.pull_request).map((i) => ({ number: i.number, title: i.title, state: i.state, merged_at: i.pull_request.merged_at || null, html_url: i.html_url }));
       const has = (i, label) => i.labels.includes(label);
       const stories = raw.filter((i) => has(i, "story")).map((i) => ({ ...i, kind: "story" }));
       const bugs = raw.filter((i) => has(i, "bug") && !has(i, "story") && !has(i, "task") && !has(i, "test") && !i.parent_issue_url).map((i) => ({ ...i, kind: "bug" }));
@@ -68,9 +80,9 @@ export function client({ repo, fetch, token = "" }) {
         const oldest = page.length ? page[page.length - 1].created_at : "";
         if (page.length < PAGE || (since && oldest < since)) break;
       }
-      // Every issue, open or closed, in the few fields the Progress tab counts. Same pages, so no extra request.
-      const all = raw.map(({ number, title, state, state_reason, labels, html_url }) => ({ number, title, state, state_reason, labels, html_url }));
-      return { repo, at: new Date().toISOString(), stories: [...stories, ...bugs], tasks, tests, leftOut, all, events: mergeEvents(snapshotEvents, fresh) };
+      // Every issue, open or closed, in the few fields the counts and cards read. Same pages, so no extra request.
+      const all = raw.map(({ milestone, ...i }) => ({ ...i, milestone: milestone?.title || null }));
+      return { repo, at: new Date().toISOString(), stories: [...stories, ...bugs], tasks, tests, leftOut, all, pulls, releases: await releases(), events: mergeEvents(snapshotEvents, fresh) };
     },
     async issue(n) { return slim(await call(`/issues/${n}`)); },
     async subIssues(n) { return (await call(`/issues/${n}/sub_issues?per_page=100`)).map(slim); },

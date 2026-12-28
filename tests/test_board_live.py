@@ -98,9 +98,7 @@ out.page = {
   rawImg: page.includes("<img src=x"), shownImg: page.includes("&lt;img src=x"), jsonSafe: !data.includes("<img") && JSON.parse(data).stories.length === 3,
   storyCards: (V.boardHtml(snap).match(/class="story"/g) || []).length,
   columns: (V.boardHtml(snap).match(/class="colh" data-col=/g) || []).length,
-  taskboardRows: (V.taskboardHtml(snap).match(/class="rowh"/g) || []).length,
-  finding: V.dashboardHtml(snap, new Date("2026-12-20T12:00:00Z")).includes("2 of 3 stories are still open"),
-  tabs: ["tab-board", "tab-tasks", "tab-dash", "tab-rules"].every((id) => page.includes('id="' + id + '"')),
+  tabs: ["tab-board", "tab-backlog", "tab-pulls"].every((id) => page.includes('id="' + id + '"')),
   iterationLink: page.includes('href="iteration.html"'),
 };
 out.empty = render({ snapshot: null }).includes('id="board-data">null<');
@@ -189,8 +187,6 @@ class LiveBoard(unittest.TestCase):
         self.assertTrue(p["jsonSafe"])
         self.assertEqual(p["storyCards"], 3)
         self.assertEqual(p["columns"], 4)
-        self.assertEqual(p["taskboardRows"], 2)
-        self.assertTrue(p["finding"])
         self.assertTrue(p["tabs"])
         self.assertTrue(p["iterationLink"])
         self.assertTrue(self.out["empty"])

@@ -42,9 +42,7 @@ const snap = {
 };
 const page = render({ snapshot: snap, now: new Date("2026-12-20T12:00:00Z") });
 const board = V.boardHtml(snap);
-const tb = V.taskboardHtml(snap);
-const dash = V.dashboardHtml(snap, new Date("2026-12-20T12:00:00Z"));
-console.log(JSON.stringify({ page, board, tb, dash }));
+console.log(JSON.stringify({ page, board }));
 """ % {"s": SCRIPTS}
 
 
@@ -84,17 +82,16 @@ class BoardLook(unittest.TestCase):
             self.assertIn(f'<a href="{href}">', page)
         self.assertEqual(page.count("<footer>"), 1)
 
-    def test_has_five_tabs_and_readonly_note(self):
+    def test_has_the_view_switch_three_tabs_and_the_live_note(self):
         page = self.out["page"]
-        for label in ("Board", "Backlog", "Taskboard", "Story dashboard", "Rules"):
+        for label in ("Product", "Tech", "Board", "Backlog", "Pull requests"):
             self.assertIn(f">{label}</button>", page)
-        self.assertIn("Live from GitHub Issues. Move work on GitHub; this page follows within 10 minutes.", page)
+        self.assertIn("Move work there; this page follows within 10 minutes.", page)
 
-    def test_single_grid_board_with_lane_column(self):
-        self.assertIn('class="board"', self.out["board"])
-        self.assertIn("grid-template-columns: 150px repeat(4, minmax(210px, 1fr))", self.css)
-        self.assertIn(".swim, .swim::details-content { display: contents; }", self.css)
-        self.assertNotIn('class="lanegrid"', self.out["board"])
+    def test_four_flat_columns_and_no_lane_grid(self):
+        self.assertIn('class="columns"', self.out["board"])
+        self.assertIn("grid-template-columns: repeat(4, minmax(0, 1fr))", self.css)
+        self.assertNotIn('class="swim"', self.out["board"])
 
     def test_open_issue_links_and_no_move_menu_or_drag(self):
         board = self.out["board"]
@@ -102,26 +99,16 @@ class BoardLook(unittest.TestCase):
         self.assertIn(">Open #2</a>", board)
         self.assertNotIn("<select", board)
         self.assertNotIn("draggable=", board)
-        self.assertNotIn("<select", self.out["tb"])
 
     def test_agent_and_tests_lines_and_task_agent_dedup(self):
         board = self.out["board"]
-        tb = self.out["tb"]
         self.assertIn("1/2 tests passed", board)
         self.assertIn("1 failed", board)
         self.assertIn("Unassigned", board)
         # Task 11 shares story 1's agent (claude), so it is not repeated on the task row.
         self.assertIn('title="Assigned to opencode"', board)
-        self.assertIn('title="Assigned to opencode"', tb)
-        t11_chunk = tb.split("Open #11")[0].split('<div class="task">')[-1]
-        self.assertNotIn("claude", t11_chunk)
-
-    def test_dashboard_uses_svg_burndown_and_kpi_row(self):
-        dash = self.out["dash"]
-        self.assertIn('class="kpis"', dash)
-        self.assertIn('class="kpi"', dash)
-        self.assertIn('<svg id="burn"', dash)
-        self.assertIn('stroke-dasharray="4 4"', dash)
+        row = board.split('data-col="To do"')[0].split("<li")[-1] + board.split("<ul><li")[1].split("</li>")[0]
+        self.assertNotIn("Assigned to claude", row)
 
 
 if __name__ == "__main__":

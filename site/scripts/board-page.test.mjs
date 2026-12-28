@@ -2,7 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { client } from "./board-github.mjs";
-import { boardHtml, backlogHtml, summaryHtml, leftOutHtml, titleHtml, storyCard } from "./board-view.mjs";
+import { factsHtml } from "./board-tech.mjs";
+import { boardHtml, backlogHtml, titleHtml, storyCard } from "./board-view.mjs";
 import { readFilters, writeFilters, matches } from "./board-filter.mjs";
 import { goalChannels } from "./board-charts.mjs";
 
@@ -16,11 +17,14 @@ test("a fixed bug moves to Closed instead of vanishing", async () => {
   assert.match(boardHtml(data), /id="story-1" data-col="Closed"/);
 });
 
-test("an open issue the board cannot place is named, and a placed one is not", async () => {
+// Spec, Board tab: "An open issue with no lane gets a 'Needs a lane' tag instead of being left off."
+test("an open issue the board cannot place gets a card tagged Needs a lane, and a placed task does not", async () => {
   const data = await load([issue(1, ["story"]), issue(2, ["task"], { parent_issue_url: API + 1 }), issue(3, ["enhancement"]), issue(4, ["task"]), issue(5, ["enhancement"], closed)]);
   assert.deepEqual(data.leftOut.map((i) => i.number), [3, 4]);
-  assert.match(leftOutHtml(data), /2 open issues are not on this board/);
-  assert.equal(leftOutHtml({}), "");
+  const html = boardHtml(data);
+  assert.match(html, /id="story-3" data-col="New"[\s\S]*?Needs a lane/);
+  assert.match(html, /id="story-5" data-col="Closed"/);
+  assert.doesNotMatch(html, /id="story-[24]"/);
 });
 
 test("backticks in a title become code, and markup stays text", () => {
@@ -28,20 +32,20 @@ test("backticks in a title become code, and markup stays text", () => {
   assert.equal(titleHtml("`<img src=x>`"), "<code>&lt;img src=x&gt;</code>");
 });
 
-test("the backlog lists Ready work first, and the summary shows the same count", async () => {
+test("the backlog lists Ready work first, and the board counts match", async () => {
   const data = await load([issue(1, ["story"]), issue(2, ["story", "ready", "goal: G6", "size: S"]), issue(3, ["bug"], closed)]);
   const html = backlogHtml(data);
   assert.ok(html.indexOf("#2<") < html.indexOf("#1<"));
   assert.equal(html.match(/<tr data-item/g).length, 2);
-  assert.match(summaryHtml(data), /<b>2<\/b><span>In the backlog<\/span><em>1 ready to start/);
+  assert.match(factsHtml(data), /2 New, 0 Active, 0 Resolved, 1 Closed/);
 });
 
 test("a long Closed column shows the newest five and folds the rest", () => {
   const stories = Array.from({ length: 8 }, (_, i) => issue(i + 1, ["story", "lane: Docs"], { state: "closed", closed_at: `2026-12-0${i + 1}T00:00:00Z` }));
   const html = boardHtml({ stories, tasks: [], tests: [] });
-  assert.match(html, /Show 3 more/);
+  assert.match(html, /Show all 8/);
   assert.ok(html.indexOf("story-8") < html.indexOf("story-4"));
-  assert.ok(html.indexOf("Show 3 more") < html.indexOf("story-3"));
+  assert.ok(html.indexOf("Show all 8") < html.indexOf("story-3"));
 });
 
 test("a story about to close is good news, not a warning", () => {

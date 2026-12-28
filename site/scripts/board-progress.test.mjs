@@ -2,7 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { client } from "./board-github.mjs";
-import { progressOf, progressHtml } from "./board-progress.mjs";
+import { progressRowHtml } from "./board-tech.mjs";
+import { progressOf } from "./board-progress.mjs";
 import { render } from "./build-live-board.mjs";
 
 const issue = (number, labels, over = {}) => ({ number, title: `T${number}`, state: "open", html_url: `https://github.com/o/r/issues/${number}`, url: `u/${number}`, labels, assignees: [], ...over });
@@ -24,20 +25,22 @@ test("counts every ticket: done, open, and not planned left out", async () => {
 test("the two percents always add to 100, and titles stay text", async () => {
   const data = await load([issue(1, [], done), issue(2, [], done), issue(3, ["story"], { title: "<img src=x>" })]);
   assert.deepEqual([progressOf(data).donePct, progressOf(data).openPct], [67, 33]);
-  const html = progressHtml(data);
+  const html = progressRowHtml(data);
   assert.doesNotMatch(html, /<img/);
-  assert.match(html, /67% of the planned tickets are closed\. 1 is still open/);
+  assert.match(html, /2 done of 3 issues/);
 });
 
-test("nothing to count says so, and nothing open draws no broken donut", async () => {
-  assert.match(progressHtml({}), /No tickets to count/);
-  const html = progressHtml(await load([issue(1, [], done)]));
-  assert.match(html, /100% of the planned tickets are closed\. None are open\./);
+// Spec, Tech view progress row: numbers sit beside every bar, including when there is nothing to count.
+test("nothing to count and nothing open draw no broken numbers", async () => {
+  assert.doesNotMatch(progressRowHtml({}), /NaN|undefined/);
+  const html = progressRowHtml(await load([issue(1, [], done)]));
+  assert.match(html, /Nothing is left/);
   assert.doesNotMatch(html, /NaN|undefined/);
 });
 
-test("the built page has the Progress tab and its section", () => {
+// Spec, Tech view tabs: Board, Backlog, Pull requests.
+test("the built page has the three Tech tabs and no old ones", () => {
   const html = render({ snapshot: null });
-  assert.match(html, /id="tab-progress" aria-controls="view-progress"/);
-  assert.match(html, /id="view-progress" role="tabpanel"/);
+  for (const id of ["board", "backlog", "pulls"]) assert.match(html, new RegExp(`id="view-${id}" role="tabpanel"`));
+  assert.doesNotMatch(html, /tab-(progress|tasks|dash|rules)"/);
 });

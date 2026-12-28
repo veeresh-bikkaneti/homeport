@@ -30,22 +30,20 @@ out.swim = [R.swimlaneOf(story(1, { labels: ["story", "lane: Debt", "P0"] })), R
 const t1 = shut(kid(11, 1, "task")), x1 = kid(12, 1, "test");
 const data = { stories: [story(1, { state: "closed", closed_at: "2026-12-19T00:00:00Z" })], tasks: [t1], tests: [x1], events: [] };
 const board = V.boardHtml(data);
-out.openTestBlocksClosed = board.includes('data-col="Resolved"') && !/class="cell" data-col="Closed"><h4 class="sr">Product, Closed<\/h4><ul/.test(board);
+out.openTestBlocksClosed = board.includes('id="story-1" data-col="Resolved"');
 out.testsShown = board.includes("0/1 tests passed");
 
 // lanes, WIP, Definition of Done, agent on the card and on each child row
 const many = Array.from({ length: 5 }, (_, i) => story(20 + i, { labels: ["story", "lane: Quality", "state: active", "agent: claude"] }));
 const busy = { stories: [...many, story(30, { labels: ["story", "lane: Debt", "P0"] })], tasks: [kid(40, 20, "task", { labels: ["task", "agent: opencode"] })], tests: [], events: [] };
 const b2 = V.boardHtml(busy);
-out.lanes = [...b2.matchAll(/class="swim" data-lane="([^"]+)"/g)].map((m) => m[1]);
-out.wipOver = /class="wip over"[^>]*>5\/4</.test(b2);
-out.noWipOnEnds = !/data-col="New"><span>New<\/span> <b class="wip"[^>]*title=/.test(b2) && !/data-col="Closed"><span>Closed<\/span> <b class="wip"[^>]*title=/.test(b2);
+out.wipOver = /class="wip over"[^>]*>5 of 4</.test(b2);
+out.noWipOnEnds = !/data-col="New"><h3>New<\/h3> <b class="wip"[^>]*title=/.test(b2) && !/data-col="Closed"><h3>Closed<\/h3> <b class="wip"[^>]*title=/.test(b2);
 out.dod = (b2.match(/class="dod"/g) || []).length;
 out.agentOnCard = b2.includes('title="Assigned to claude"');
 out.agentOnTask = b2.includes('title="Assigned to opencode"');
 out.unassigned = b2.includes("Unassigned");
 out.escaped = !V.boardHtml({ stories: [story(9, { labels: ["story", "agent: <b>x"] })], tasks: [], tests: [], events: [] }).includes("<b>x");
-out.taskboardAgent = V.taskboardHtml(busy).includes('title="Assigned to opencode"');
 console.log(JSON.stringify(out));
 """ % {"s": SCRIPTS}
 
@@ -68,8 +66,6 @@ class AzureBoard(unittest.TestCase):
 
     def test_p0_goes_to_the_expedite_lane(self):
         self.assertEqual(self.out["swim"], ["Expedite", "Product"])
-        self.assertEqual(self.out["lanes"][0], "Expedite")
-        self.assertIn("Quality", self.out["lanes"])
 
     def test_an_open_test_keeps_the_story_out_of_closed(self):
         self.assertTrue(self.out["openTestBlocksClosed"])
@@ -86,7 +82,6 @@ class AzureBoard(unittest.TestCase):
         self.assertTrue(self.out["agentOnCard"])
         self.assertTrue(self.out["agentOnTask"])
         self.assertTrue(self.out["unassigned"])
-        self.assertTrue(self.out["taskboardAgent"])
         self.assertTrue(self.out["escaped"])
 
 

@@ -6,11 +6,18 @@ $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not $scriptDir) { $scriptDir = (Get-Location).Path }
 Set-Location $scriptDir
 
-# A window opened by a double-click closes on exit, so a failure waits for Enter.
-function Stop-WithHint($code, $hint = "read the message above, then run .\run.ps1 --setup-doctor") {
+$isDoctor = $args -contains "--setup-doctor"
+
+function Stop-WithHint($code, $hint = $null) {
     if ($code -ne 0 -and $code -ne 130) {
-        Write-Host "[ERROR] Homeport stopped with an error. Next: $hint"
-        if (-not [Console]::IsInputRedirected) { try { [void](Read-Host "Press Enter to close") } catch {} }
+        if (-not $hint -and -not $isDoctor) {
+            $hint = "read the message above, then run .\run.ps1 --setup-doctor"
+        }
+        if ($hint) {
+            Write-Host "[ERROR] Homeport exited with code $code. Next: $hint"
+        } else {
+            Write-Host "[ERROR] Homeport exited with code $code."
+        }
     }
     exit $code
 }

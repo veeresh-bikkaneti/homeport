@@ -108,7 +108,16 @@ exit /b 1
 set "RC=%ERRORLEVEL%"
 if "%RC%"=="0" goto :done
 if "%RC%"=="130" goto :done
-echo [ERROR] Homeport stopped with an error. Next: read the message above, then run .\run.bat --setup-doctor
+set "CMDLINE=!cmdcmdline!"
+if /i "!CMDLINE:/c=!"=="!CMDLINE!" goto :done
+if /i "!CMDLINE:%~nx0=!"=="!CMDLINE!" goto :done
+set "IS_DOCTOR="
+for %%A in (%*) do if /i "%%~A"=="--setup-doctor" set "IS_DOCTOR=1"
+if defined IS_DOCTOR (
+    echo [ERROR] Homeport exited with code %RC%.
+) else (
+    echo [ERROR] Homeport exited with code %RC%. Next: read the message above, then run .\run.bat --setup-doctor
+)
 pause
 :done
 endlocal & exit /b %RC%

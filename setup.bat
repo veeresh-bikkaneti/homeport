@@ -67,6 +67,9 @@ echo ===================================================
 exit /b 0
 
 :failed
+set "CMDLINE=!cmdcmdline!"
+if /i "!CMDLINE:/c=!"=="!CMDLINE!" exit /b 1
+if /i "!CMDLINE:%~nx0=!"=="!CMDLINE!" exit /b 1
 echo [ERROR] Setup did not finish. Next: fix what the message above says, then run setup.bat again.
 pause
 exit /b 1

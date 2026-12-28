@@ -250,7 +250,7 @@ class ProbeCommand(unittest.TestCase):
         import tempfile
         out, calls = io.StringIO(), []
         with tempfile.TemporaryDirectory() as home, tempfile.TemporaryDirectory() as proj:
-            envs = {"ANTIGRAVITY_LOCAL_HOME": home, "LOCAL_LLM_BASE_URL": "http://localhost:11434/v1"}
+            envs = {"HOMEPORT_HOME": home, "LOCAL_LLM_BASE_URL": "http://localhost:11434/v1"}
             envs.update(env or {})
             with mock.patch.dict(os.environ, envs), \
                     mock.patch.object(run, "PROJECT_DIR", proj), \
@@ -329,7 +329,7 @@ class ProbeCommand(unittest.TestCase):
     def test_a_ledger_that_cannot_be_written_warns_and_the_exit_code_still_follows_the_verdict(self):
         import tempfile
         with tempfile.NamedTemporaryFile() as blocker:  # a file where the folder should be
-            code, text, _, _ = self.go(result=self.PASS, env={"ANTIGRAVITY_LOCAL_HOME": blocker.name + os.sep + "x"})
+            code, text, _, _ = self.go(result=self.PASS, env={"HOMEPORT_HOME": blocker.name + os.sep + "x"})
         self.assertEqual(code, 0)
         self.assertEqual(text.count("Could not write the fail ledger"), 1)
 

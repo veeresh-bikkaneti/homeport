@@ -2,6 +2,7 @@
 
 import pytest
 
+import data_home  # noqa: F401
 import no_internet
 import real_tool  # noqa: F401
 

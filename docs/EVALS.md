@@ -122,3 +122,34 @@ Before turning recovery on for everyone, we checked it does no harm where things
 No trial ran out of retries. **Recovery stays off:** `/steps` finished one pass short. The earlier `/steps` score was 4 of 12, and 12 trials is too few to say recovery caused the difference.
 
 **Decision (2026-12-27):** Recovery is on by default in normal chat (single-file 18/18, multi-file 7/12 with no run ended by the error, against 6/12 without); `/steps` stays off (3/12, bar 4). One smoke trial (T7, switch unset) retried twice, hit the error a third time and failed, which is the limit working as built.
+
+## Gemma 4 26B on LiteRT (2026-12-27, one-shot): not yet
+
+Could a second engine, LiteRT instead of Ollama, give you Gemma 4 26B with working file edits? Good news first: it edits files, and it did well on the multi-file tasks. Less good: it is slow, and it missed the single-file bar. So the answer is "not yet".
+
+The bars were set before any trial. 3 trials per task, 600 second timeout each.
+
+| Set | Passed | Bar | Median time | gpt-oss:20b-ctx16k |
+|---|---|---|---|---|
+| One file, T1 to T6 | 14 of 18 | 16 of 18 | 219 s | 18 of 18, 27 s |
+| Several files, T7 to T10 | 10 of 12 | 8 of 12 | 165 s | 7 of 12, time not compared |
+
+The speed bar was "under 3x gpt-oss". Single-file came in at about 8x. Each trial loads the model from scratch, so a warm model should be quicker; we did not measure how much.
+
+- **Failures:** T6 three times, T10 twice, T5 once. Two hit the 600 second timeout, one made no tool call, one used the wrong tool or argument, and two are `unknown`. The T6 and T10 failures never called an edit tool, only `run_command` and `view_file`.
+- **Tool calls seen:** `run_command` 75, `view_file` 44, `write_to_file` 37, `replace_file_content` 10.
+- **Card:** a 16 GB RTX 5000 Ada laptop GPU, `--litert-backend npu`, peak 15,846 of 16,376 MiB. Yes, that is a snug fit. The logs do not confirm which engine did the work underneath, and `gpu` was not tried.
+- **Outside writes:** none detected.
+- **Versions:** `google-antigravity` 0.1.24, `litert-lm-nightly` 0.22.0.dev20261226, `ai-edge-litert-sdk-nvidia-nightly` 2.6.0.dev20261226. Nightlies move fast, so your results may differ.
+
+**Heads up if you try Gemma elsewhere:** Homeport switches every tool off for a model with "gemma" in its name (`agl/app/agent_code.py`). Arm L drops that switch for its own trials only; normal chat still has it.
+
+### Run arm L yourself
+
+Arm L is arm B (`code_agent.py`, one-shot) with LiteRT running the model. It needs a Python with the LiteRT packages above (a separate venv keeps the nightlies out of your way) and a `.litertlm` file of about 17 GB:
+
+```
+python scripts/edit_eval.py --arms L --model gemma4-26b --litert-model path/to/model.litertlm --trials 3 --out path/to/run
+```
+
+One trial at a time, several minutes each, so this is more "long lunch" than "quick tea".

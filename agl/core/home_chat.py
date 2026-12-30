@@ -267,6 +267,10 @@ def chat_enabled(flag=False, env=None):
     return value in ("1", "true", "yes") if value else HOME_CHAT_DEFAULT
 
 
+class NoSuchChat(LookupError):
+    """A chat id this persona does not have."""
+
+
 def answering_model(switched, persona_model, loaded, env_model):
     """(model, source) for who answers Home Chat (D2): switched on the page, then the persona's own model,
     then the loaded one, then LOCAL_LLM_MODEL. A switch never rewrites the persona. Nothing set gives ("", "none")."""

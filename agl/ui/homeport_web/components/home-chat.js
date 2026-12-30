@@ -452,7 +452,15 @@ export function mount(root) {
   stopBtn.disabled = true;
   stopBtn.addEventListener("click", () => { if (controller) controller.abort(); });
   const newBtn = el("button", "act", "New chat"); newBtn.setAttribute("type", "button");
-  newBtn.addEventListener("click", () => { log.textContent = ""; });
+  newBtn.addEventListener("click", async () => {
+    if (!current || busy) return;
+    const who = current;
+    try {
+      await call("POST", "/api/chat/personas/" + encodeURIComponent(who) + "/chats", { action: "new" });
+      if (who !== current) return;
+      log.textContent = "";
+    } catch (err) { note(err && err.message ? err.message : "Could not start a new chat."); }
+  });
   resetBtn.addEventListener("click", askReset);
   const compose = el("div", "chat-compose");
   const sendRow = el("div", "chat-send");

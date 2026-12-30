@@ -31,8 +31,10 @@ def handle(method, path, body, *, store, model_call, enabled=True, log=None, mod
         if method == "POST" and clean == "/api/chat/stream" and model_stream:
             data = _body(body)
             return 200, chat_app.stream_frames(store, model_stream, data.get("persona_id", ""),
-                                               data.get("message", ""), time.monotonic, window_of)
-        return _route(method, clean, _body(body), store, model_call, window_of)
+                                               data.get("message", ""), time.monotonic, window_of,
+                                               data.get("chat_id"))
+        data = _body(body)
+        return _new_chat(method, clean, data, store) or _route(method, clean, data, store, model_call, window_of)
     except core.NoSuchPersona:
         return 404, {"error": "no such persona"}
     except core.ModelError as exc:
@@ -57,15 +59,16 @@ def bound_handler(store, model_call, log=None, model_stream=None, window_of=None
 
 
 def _chat_response(store, model_call, data, window_of):
+    chat_id = data.get("chat_id")
     chunks = list(chat_app.stream_chat(store, model_call, data.get("persona_id", ""), data.get("message", ""),
-                                       window_of))
+                                       window_of, chat_id))
     thinking = next((getattr(c, "thinking", "") for c in chunks if getattr(c, "thinking", "")), "")
     payload = {"reply": "".join(str(c) for c in chunks)}  # the page reads one reply; no chunk list goes back
     if thinking:
         payload["thinking"] = thinking
     used = next((c for c in chunks if getattr(c, "prompt_tokens", None)), None)
     try:
-        rows = len(core.clean_history(store.history(data.get("persona_id", ""))))
+        rows = len(core.clean_history(store.history(data.get("persona_id", ""), chat_id)))
     except core.NoSuchPersona:
         return 200, payload  # deleted while the model was answering; the reply still counts
     return 200, _noticed(payload, rows, getattr(used, "prompt_tokens", None), getattr(used, "context", None),
@@ -75,6 +78,15 @@ def _chat_response(store, model_call, data, window_of):
 def _noticed(payload, *measures):
     notice = core.forget_notice(*measures)
     return {**payload, "notice": notice} if notice else payload
+
+
+def _new_chat(method, path, data, store):
+    """POST /api/chat/personas/{pid}/chats with {"action": "new"}. None for any other request."""
+    parts = path.strip("/").split("/")
+    if method == "POST" and parts[:3] == ["api", "chat", "personas"] and parts[4:] == ["chats"] \
+            and data.get("action") == "new":
+        return 201, {"chat": store.new_chat(parts[3])}
+    return None
 
 
 def _route(method, path, data, store, model_call, window_of):
@@ -92,9 +104,10 @@ def _route(method, path, data, store, model_call, window_of):
     if len(parts) == 4 and parts[:2] == ["api", "chat"] and parts[2] == "personas":
         pid = parts[3]
         if method == "GET":
-            history = core.clean_history(store.history(pid))
-            return 200, _noticed({"persona": store.get(pid), "history": history, "facts": store.facts(pid)},
-                                 len(history))
+            chat_id = store.active_chat(pid)  # the newest open chat is the one on screen after a reload
+            history = core.clean_history(store.history(pid, chat_id))
+            return 200, _noticed({"persona": store.get(pid), "chat_id": chat_id, "history": history,
+                                  "facts": store.facts(pid)}, len(history))
         if method == "POST" and data.get("action") == "delete":
             store.delete(pid)
             return 200, {"deleted": pid}

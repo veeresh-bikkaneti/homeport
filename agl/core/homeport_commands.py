@@ -112,7 +112,7 @@ def _switch(arg, facts):
         return _msg(f'"{arg}" isn\'t installed. Only models on this PC are listed. To download one, use get.')
     name = model["name"]
     if name == facts.get("loaded"):
-        return _msg(f"{name} is already loaded.")
+        return {**_msg(f"{name} is already loaded."), "switched": name}  # nothing to load, but chat follows (D2)
     if model.get("fit") == "too big":
         return _msg(f"{name} is too big for this PC, so Homeport won't load it.")
     if model.get("fit") == "split":

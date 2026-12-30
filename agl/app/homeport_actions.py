@@ -9,6 +9,7 @@ import threading
 
 from agl.core import flags
 from agl.core import homeport_commands as commands
+from agl.core import switched_model
 
 BUSY_MSG = "Another action is still running."
 KEEP_ALIVE = {"loaded": -1, "5m": "5m"}  # what Ollama's keep_alive gets for each `keep` word
@@ -27,6 +28,7 @@ def _switch(arg, ports, facts):
     mark = getattr(ports, "mark_loaded", None)
     if mark:
         mark(arg)  # Homeport loaded this one, so a clean stop may unload it
+    switched_model.note(arg)  # Home Chat answers with this one now (D2)
     return {"msg": f"{arg} is loading. The agents' next request uses it, with no restart."}
 
 
@@ -127,6 +129,8 @@ def _decide_and_act(name, arg, confirm, ports):
     facts = ports.facts()
     decision = commands.decide(name, arg, facts)
     if "msg" in decision:
+        if "switched" in decision:
+            switched_model.note(decision["switched"])
         return {"msg": decision["msg"]}
     if "ask" in decision and not confirm:
         return {key: decision[key] for key in ("ask", "raw", "alt") if key in decision}

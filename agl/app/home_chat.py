@@ -3,6 +3,7 @@
 The model port is a callable taking the request dict from agl.core.home_chat.build_chat_request
 (which never carries tools) and returning text, or an iterable of text chunks for streaming.
 """
+from agl.app.memory import VECTOR_SIM_FLOOR
 from agl.core import chat_stream
 from agl.core import home_chat as core
 
@@ -12,7 +13,7 @@ def _run(store, model_call, persona_id, message, window_of=None):
     message = core.validate_message(message)
     persona = store.get(persona_id)
     generation = store.generation(persona_id)
-    history = store.history(persona_id)
+    history = store.recall_rows(persona_id, message, VECTOR_SIM_FLOOR)
     request = core.build_chat_request(persona, history, message, facts=store.facts(persona_id),
                                       window=window_of(persona.get("model")) if window_of else None)
     return message, model_call(request), generation, core.left_out(history, request)

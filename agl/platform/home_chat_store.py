@@ -9,10 +9,12 @@ import threading
 import time
 from pathlib import Path
 
-from agl.core import home_chat as core
+from agl.core import home_chat as core, memory as core_memory
 from agl.platform import chat_db, userdata
 
 _ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+EMBEDS_PER_MESSAGE = 64  # older messages given a vector per question, so one reply is never held up by 600
+NEAR_ROWS = 4
 
 
 def default_dir():
@@ -32,8 +34,9 @@ def persona_models(root=None):
 class PersonaStore:
     """Personas, their chat history and their remembered facts, siloed per persona id."""
 
-    def __init__(self, root):
+    def __init__(self, root, embedder=None):
         self.root = Path(root)
+        self._embedder = embedder  # () -> an embedder or None
         self._gen = {}  # persona id -> bumps on hard reset and delete, so a late reply cannot undo them
         self._lock = threading.RLock()  # the page serves several requests at once; one writer at a time
 
@@ -132,6 +135,51 @@ class PersonaStore:
         with self._lock:
             self.get(persona_id)
             return chat_db.search(self._folder(persona_id), query)
+
+    def recall_rows(self, persona_id, message, floor):
+        """The history, with the rows that bear on `message` marked for recall().
+
+        "near": how close in meaning (at least `floor`). With no embedder, "found": the text search hit it."""
+        rows = self._rows(persona_id)
+        near = self._near(persona_id, rows, message, floor)
+        hits = set(self.search(persona_id, message)) if near is None else set()
+        for row in rows:
+            row_id = row.pop("id")
+            if near and row_id in near:
+                row["near"] = near[row_id]
+            if row_id in hits:
+                row["found"] = True
+        return rows
+
+    def _near(self, persona_id, rows, message, floor):
+        """{row id: similarity} for the closest rows, or None when meaning can't be compared."""
+        embedder = self._embedder() if self._embedder and rows else None
+        if not embedder:
+            return None
+        asked = self._vector(embedder, message)
+        if asked is None:
+            return None
+        folder = self._folder(persona_id)
+        generation = self.generation(persona_id)
+        known = chat_db.vectors(folder, embedder.mode)
+        made = {}
+        for row in [r for r in reversed(rows) if r["id"] not in known][:EMBEDS_PER_MESSAGE]:
+            vector = self._vector(embedder, row["content"])
+            if vector is None:
+                break
+            made[row["id"]] = vector
+        with self._lock:  # a Hard reset meanwhile must not get its database back
+            if made and self.generation(persona_id) == generation:
+                chat_db.add_vectors(folder, embedder.mode, made)
+        known.update(made)
+        scored = sorted(((core_memory.cosine_similarity(asked, vector), i) for i, vector in known.items()), reverse=True)
+        return {i: score for score, i in scored[:NEAR_ROWS] if score >= floor}
+
+    @staticmethod
+    def _vector(embedder, text):
+        embedder.fell_back = False
+        vector = embedder.embed_text(text)
+        return None if embedder.fell_back else vector  # a fallback vector compares with nothing stored
 
     def append_history(self, persona_id, role, content):
         with self._lock:

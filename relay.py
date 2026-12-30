@@ -28,8 +28,9 @@ def main(argv=None, out=print, wait=None):
     if args.window <= relay_trim.RESERVE:
         out(f"[relay] --window must be bigger than {relay_trim.RESERVE}.")
         return 2
+    ratios = relay_trim.Ratios()
     try:
-        server, port = relay_server.serve(args.port, args.upstream, args.window, trim=relay_trim.trim,
+        server, port = relay_server.serve(args.port, args.upstream, args.window, trim=ratios.trim, learn=ratios.learn,
                                           patch_show=relay_trim.patch_show, chat_paths=relay_trim.CHAT_PATHS,
                                           loopback_host=relay_trim.loopback_host, log=out, scan=SCAN)
     except OSError as exc:

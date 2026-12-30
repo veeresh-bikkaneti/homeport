@@ -27,6 +27,10 @@ import re
 # count sizes a markdown file against a target, and sharing this one would move its cap and the step budgets.
 CHARS_PER_TOKEN = 3
 RESERVE = 1024       # room left for the answer
+# Learned from Ollama's own prompt count (#393). The margin and the ceiling keep a lucky ratio from filling the window.
+RATIO_MARGIN = 0.9
+MOST_CHARS_PER_TOKEN = 4.0
+LEARN_FROM = 500     # tokens: below this the chat template's own words swamp the measurement
 KEEP_LAST = 6        # the latest messages are kept as long as the request fits
 CHAT_PATHS = ("/api/chat", "/v1/chat/completions")
 NOTE = "(To fit the {window}-token window, the relay {what}. Read .agl/checkpoint.md for the plan and what is done.)"
@@ -50,6 +54,40 @@ class Cut(int):
 def tokens(value):
     """A rough token count of a message list or a request body."""
     return len(json.dumps(value, ensure_ascii=False)) // CHARS_PER_TOKEN
+
+
+def _has_image(messages):
+    return any(isinstance(m, dict) and (m.get("images") or (isinstance(m.get("content"), list) and any(
+        not (isinstance(p, dict) and p.get("type") == "text") for p in m["content"]))) for m in messages)
+
+
+class Ratios:
+    """Characters per token for each model, in memory, from the last reply that could be measured."""
+
+    def __init__(self):
+        self._seen = {}
+
+    def trim(self, body, window):
+        model = body.get("model") if isinstance(body, dict) else None
+        per_token = self._seen.get(model, CHARS_PER_TOKEN) if isinstance(model, str) else CHARS_PER_TOKEN
+        return trim(body, window, per_token=per_token)
+
+    def learn(self, data, final):
+        """`data` is the request as it was sent, `final` the last JSON object of the reply."""
+        try:
+            body = json.loads(data.decode("utf-8"))
+        except ValueError:
+            return
+        if not isinstance(body, dict) or not isinstance(final, dict):
+            return
+        usage = final.get("usage")
+        count = usage.get("prompt_tokens") if isinstance(usage, dict) else final.get("prompt_eval_count")
+        model, messages = body.get("model"), body.get("messages")
+        if not (isinstance(model, str) and isinstance(messages, list) and isinstance(count, int)) \
+                or count < LEARN_FROM or _has_image(messages):
+            return
+        chars = len(json.dumps(body, ensure_ascii=False))
+        self._seen[model] = min(chars / count * RATIO_MARGIN, MOST_CHARS_PER_TOKEN)
 
 
 def describe(dropped, shortened, last=False):
@@ -296,13 +334,13 @@ def _squeeze(body, kept, limit):
     return kept, len(changed) + gone, last
 
 
-def trim(body, window, *, reserve=RESERVE):
+def trim(body, window, *, reserve=RESERVE, per_token=CHARS_PER_TOKEN):
     """(new_body, cut). `body` is a parsed chat request. `cut` is the number of messages dropped, with `.shortened`
     for the long ones that lost their middle (or their images) and `.last` for the latest user message cut as the
     last step. The body comes back as the same object when nothing was changed: that is how a caller tells. It is
     unchanged too when it fits or has no messages. A request is never refused for its size."""
     messages = body.get("messages") if isinstance(body, dict) else None
-    limit = window - reserve
+    limit = int((window - reserve) * per_token / CHARS_PER_TOKEN)  # in tokens() units
     if not isinstance(messages, list) or tokens(body) <= limit:
         return body, Cut()
     latest = max((i for i, m in enumerate(messages) if _is_user(m)), default=0)

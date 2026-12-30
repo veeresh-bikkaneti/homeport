@@ -1,7 +1,8 @@
-"""Home Chat storage: one folder per persona under a personas dir: JSON files, and the chat in SQLite (chat_db).
+"""Home Chat storage: one folder per persona under a personas dir: JSON files, and the chats in SQLite (chat_db).
 
 Layout: <root>/<persona-id>/{persona.json, chat.db, facts.json}. Every read and write is
 scoped to that one folder, so one persona can never read or change another persona's files.
+A chat's history and its recall come only from that chat. Facts belong to the persona.
 """
 import json
 import re
@@ -32,11 +33,14 @@ def persona_models(root=None):
 
 
 class PersonaStore:
-    """Personas, their chat history and their remembered facts, siloed per persona id."""
+    """Personas, their chats and their remembered facts, siloed per persona id.
 
-    def __init__(self, root, embedder=None):
+    `answer(model) -> model` (optional) picks the model that answers (D2). The persona file is never changed by it."""
+
+    def __init__(self, root, embedder=None, answer=None):
         self.root = Path(root)
         self._embedder = embedder  # () -> an embedder or None
+        self._answer = answer
         self._gen = {}  # persona id -> bumps on hard reset and delete, so a late reply cannot undo them
         self._lock = threading.RLock()  # the page serves several requests at once; one writer at a time
 
@@ -89,6 +93,12 @@ class PersonaStore:
             raise core.NoSuchPersona(persona_id)
         return self._read(path, {})
 
+    def answering(self, persona):
+        """The persona with the model that answers in its place (D2). The persona file is not changed."""
+        if self._answer is None:
+            return persona
+        return {**persona, "model": self._answer(persona.get("model", ""))}
+
     def list(self):
         if not self.root.is_dir():
             return []
@@ -119,30 +129,64 @@ class PersonaStore:
             folder.rmdir()
             self._bump(persona_id)
 
-    # -- history and facts --------------------------------------------------
-    def history(self, persona_id):
-        return [{"role": row["role"], "content": row["content"]} for row in self._rows(persona_id)]
-
-    def _rows(self, persona_id):
+    # -- chats ------------------------------------------------------------
+    def list_chats(self, persona_id):
         with self._lock:
             self.get(persona_id)
             folder = self._folder(persona_id)
             chat_db.migrate(folder)
-            return chat_db.rows(folder)
+            return chat_db.chats(folder)
 
-    def search(self, persona_id, query):
-        """Ids of this persona's messages that share a word with `query`."""
+    def new_chat(self, persona_id, title="New chat"):
         with self._lock:
             self.get(persona_id)
-            return chat_db.search(self._folder(persona_id), query)
+            folder = self._folder(persona_id)
+            chat_db.migrate(folder)  # older rows go into their own chat first
+            return chat_db.create_chat(folder, title)
 
-    def recall_rows(self, persona_id, message, floor):
-        """The history, with the rows that bear on `message` marked for recall().
+    def active_chat(self, persona_id, chat_id=None, make=False):
+        """The chat to use: `chat_id` when this persona has it, else the newest made open chat (created when `make`).
+
+        None when there is no such chat. A chat id this persona does not have raises NoSuchChat."""
+        with self._lock:
+            self.get(persona_id)
+            folder = self._folder(persona_id)
+            chat_db.migrate(folder)
+            if chat_id is not None:
+                if chat_db.chat(folder, chat_id) is None:
+                    raise core.NoSuchChat(chat_id)
+                return chat_id
+            found = chat_db.newest_open(folder)
+            if found is None and make:
+                found = chat_db.create_chat(folder, "New chat")["id"]
+            return found
+
+    # -- history and facts --------------------------------------------------
+    def history(self, persona_id, chat_id=None):
+        return [{"role": row["role"], "content": row["content"]} for row in self._rows(persona_id, chat_id)]
+
+    def _rows(self, persona_id, chat_id=None):
+        with self._lock:
+            self.get(persona_id)
+            folder = self._folder(persona_id)
+            chat_db.migrate(folder)
+            cid = self.active_chat(persona_id, chat_id)
+            return [] if cid is None else chat_db.rows(folder, cid)
+
+    def search(self, persona_id, query, chat_id=None):
+        """Ids of this chat's messages that share a word with `query`."""
+        with self._lock:
+            self.get(persona_id)
+            cid = self.active_chat(persona_id, chat_id)
+            return [] if cid is None else chat_db.search(self._folder(persona_id), query, cid)
+
+    def recall_rows(self, persona_id, message, floor, chat_id=None):
+        """The chat's history, with the rows that bear on `message` marked for recall().
 
         "near": how close in meaning (at least `floor`). With no embedder, "found": the text search hit it."""
-        rows = self._rows(persona_id)
+        rows = self._rows(persona_id, chat_id)
         near = self._near(persona_id, rows, message, floor)
-        hits = set(self.search(persona_id, message)) if near is None else set()
+        hits = set(self.search(persona_id, message, chat_id)) if near is None else set()
         for row in rows:
             row_id = row.pop("id")
             if near and row_id in near:
@@ -152,7 +196,7 @@ class PersonaStore:
         return rows
 
     def _near(self, persona_id, rows, message, floor):
-        """{row id: similarity} for the closest rows, or None when meaning can't be compared."""
+        """{row id: similarity} for the closest rows of this chat, or None when meaning can't be compared."""
         embedder = self._embedder() if self._embedder and rows else None
         if not embedder:
             return None
@@ -161,7 +205,8 @@ class PersonaStore:
             return None
         folder = self._folder(persona_id)
         generation = self.generation(persona_id)
-        known = chat_db.vectors(folder, embedder.mode)
+        mine = {row["id"] for row in rows}  # only this chat's messages are compared, never another chat's
+        known = {i: vec for i, vec in chat_db.vectors(folder, embedder.mode).items() if i in mine}
         made = {}
         for row in [r for r in reversed(rows) if r["id"] not in known][:EMBEDS_PER_MESSAGE]:
             vector = self._vector(embedder, row["content"])
@@ -181,15 +226,16 @@ class PersonaStore:
         vector = embedder.embed_text(text)
         return None if embedder.fell_back else vector  # a fallback vector compares with nothing stored
 
-    def append_history(self, persona_id, role, content):
+    def append_history(self, persona_id, role, content, chat_id=None):
         with self._lock:
-            self._append(persona_id, [{"role": role, "content": content}])
+            self._append(persona_id, [{"role": role, "content": content}], chat_id)
 
-    def _append(self, persona_id, rows):
+    def _append(self, persona_id, rows, chat_id=None):
         self.get(persona_id)
         folder = self._folder(persona_id)
         chat_db.migrate(folder)  # older rows go in first
-        chat_db.append(folder, rows)
+        cid = self.active_chat(persona_id, chat_id, make=True)
+        chat_db.append(folder, rows, cid)
 
     def generation(self, persona_id):
         """A counter that changes when this persona is reset or deleted. Read it before asking the model."""
@@ -200,8 +246,8 @@ class PersonaStore:
     def _bump(self, persona_id):
         self._gen[persona_id] = self._gen.get(persona_id, 0) + 1
 
-    def append_exchange(self, persona_id, user_text, reply, generation=None):
-        """Save one user message and its reply together, under one lock. True when saved.
+    def append_exchange(self, persona_id, user_text, reply, generation=None, chat_id=None):
+        """Save one user message and its reply together, under one lock, in one chat. True when saved.
 
         Nothing is saved when the persona is gone, or when it was reset or deleted since `generation` was
         read: a reply that lands after Hard reset must not bring the chat back.
@@ -213,7 +259,8 @@ class PersonaStore:
                 return False
             if generation is not None and self._gen.get(persona_id, 0) != generation:
                 return False
-            self._append(persona_id, [{"role": "user", "content": user_text}, {"role": "assistant", "content": reply}])
+            self._append(persona_id, [{"role": "user", "content": user_text}, {"role": "assistant", "content": reply}],
+                         chat_id)
             return True
 
     def facts(self, persona_id):

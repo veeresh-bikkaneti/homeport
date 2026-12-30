@@ -37,6 +37,8 @@ def handle(method, path, body, *, store, model_call, enabled=True, log=None, mod
         return _new_chat(method, clean, data, store) or _route(method, clean, data, store, model_call, window_of)
     except core.NoSuchPersona:
         return 404, {"error": "no such persona"}
+    except core.NoSuchChat:
+        return 404, {"error": "no such chat"}
     except core.ModelError as exc:
         return 502, {"error": str(exc)}
     except ValueError as exc:

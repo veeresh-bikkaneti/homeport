@@ -32,26 +32,38 @@ def _now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def _needs_chats(conn):
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'messages'").fetchone():
+        return False
+    return "chat_id" not in [row[1] for row in conn.execute("PRAGMA table_info(messages)")]
+
+
+def _back_up(folder):
+    """Copy the old database once. It gets its real name only when whole."""
+    backup = folder / BACKUP / NAME
+    if not backup.is_file():
+        backup.parent.mkdir(exist_ok=True)
+        part = backup.with_name(NAME + ".part")
+        shutil.copy2(folder / NAME, part)
+        part.replace(backup)
+
+
 def _upgrade(folder):
-    """Give a database from before chats its chats table, after a backup. Does nothing for other databases."""
+    """Give a database from before chats its chats table, after a backup. All of it happens, or none of it."""
     db = folder / NAME
     if not db.is_file():
         return
-    with contextlib.closing(sqlite3.connect(db, timeout=10)) as probe:
-        if not probe.execute("SELECT 1 FROM sqlite_master WHERE name = 'messages'").fetchone():
+    with contextlib.closing(sqlite3.connect(db, timeout=10, isolation_level=None)) as conn:
+        if not _needs_chats(conn):
             return
-        if "chat_id" in [row[1] for row in probe.execute("PRAGMA table_info(messages)")]:
-            return
-    backup = folder / BACKUP / NAME
-    if not backup.is_file():  # made once: a second upgrade attempt must not overwrite it
-        backup.parent.mkdir(exist_ok=True)
-        shutil.copy2(db, backup)
-    with contextlib.closing(sqlite3.connect(db, timeout=10)) as conn:
-        with conn:
+        conn.execute("BEGIN IMMEDIATE")  # one upgrader at a time; closing without COMMIT undoes everything
+        if _needs_chats(conn):
+            _back_up(folder)
             conn.execute(_CHATS)
             conn.execute("ALTER TABLE messages ADD COLUMN chat_id INTEGER")
             made = conn.execute("INSERT INTO chats(title, updated_at, archived) VALUES (?, ?, 0)", (EARLIER, _now()))
             conn.execute("UPDATE messages SET chat_id = ? WHERE chat_id IS NULL", (made.lastrowid,))
+        conn.execute("COMMIT")
 
 
 @contextlib.contextmanager

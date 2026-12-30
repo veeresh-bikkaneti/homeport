@@ -14,6 +14,7 @@ from agl.app import home_chat_http as http_layer
 from agl.core import home_chat as core
 from agl.core import relay_trim
 from agl.platform import homeport_server as hs
+from agl.platform import chat_db
 from agl.platform.home_chat_store import PersonaStore
 
 def _snapshot_tree(root):
@@ -97,8 +98,7 @@ class TestIdCollisionWithUnreadableFolders(unittest.TestCase):
             self.assertEqual(store.list(), [])  # the corrupt persona is not listed
             again = store.create("Gran")
             self.assertEqual(again["id"], "gran-2")
-            self.assertEqual(json.loads((Path(d) / "gran" / "history.json").read_text(encoding="utf-8")),
-                             [{"role": "user", "content": "precious"}])
+            self.assertEqual([row["content"] for row in chat_db.rows(Path(d) / "gran")], ["precious"])
             self.assertEqual(json.loads((Path(d) / "gran" / "facts.json").read_text(encoding="utf-8")), ["likes tea"])
 
     def test_a_folder_with_no_persona_file_at_all_is_taken_too(self):
@@ -322,6 +322,7 @@ class TestHttpErrorMapping(unittest.TestCase):
         seen = []
         body = json.dumps({"persona_id": self.a["id"], "message": "hi"}).encode()
         for bad in ('[1]', '[{"x": 1}]'):
+            self.store.hard_reset(self.a["id"], confirm=True)
             history.write_text(bad, encoding="utf-8")
             status, payload = http_layer.handle("POST", "/api/chat", body, store=self.store,
                                                 model_call=lambda r: seen.append(r) or "yo")
@@ -376,7 +377,7 @@ class TestUnexpectedFailuresAndHistoryRows(unittest.TestCase):
         import errno
         from unittest import mock
         body = json.dumps({"persona_id": self.a["id"], "message": "hi"}).encode()
-        with mock.patch.object(PersonaStore, "_write", side_effect=OSError(errno.ENOSPC, "No space left on device")):
+        with mock.patch.object(chat_db, "append", side_effect=OSError(errno.ENOSPC, "No space left on device")):
             status, payload = http_layer.handle("POST", "/api/chat", body, store=self.store, model_call=lambda r: "yo")
         self.assertEqual((status, payload), (500, {"error": "chat storage failed"}))
 

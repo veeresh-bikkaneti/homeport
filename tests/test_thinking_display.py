@@ -24,16 +24,22 @@ class _FakeStore:
     def generation(self, pid):
         return 1
 
-    def recall_rows(self, persona_id, message, floor):
+    def answering(self, persona):
+        return persona
+
+    def active_chat(self, pid, chat_id=None, make=False):
+        return 1
+
+    def recall_rows(self, persona_id, message, floor, chat_id=None):
         return self.history(persona_id)
 
-    def history(self, pid):
+    def history(self, pid, chat_id=None):
         return list(self.history_rows)
 
     def facts(self, pid):
         return []
 
-    def append_exchange(self, pid, user, reply, gen):
+    def append_exchange(self, pid, user, reply, gen, chat_id=None):
         self.saved.append((pid, user, reply, gen))
         self.history_rows.append({"role": "user", "content": user})
         self.history_rows.append({"role": "assistant", "content": reply})

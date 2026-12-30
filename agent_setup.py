@@ -57,7 +57,7 @@ def offer_vscode(result, model, base_url, workspace, input_fn=None, out=print):
 
 
 def offer_window_copy(model, target, input_fn=None, out=print):
-    return agent_install.offer_window_copy(model, target, create=ollama.create_copy, input_fn=input_fn, out=out)
+    return agent_install.offer_window_copy(model, target, create=ollama.create_copy, find=ollama.find, input_fn=input_fn, out=out)
 
 
 def offer_checkpoint(workspace, app, input_fn=None, out=print):

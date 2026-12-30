@@ -294,7 +294,8 @@ def context_check(interactive, ask=None, *, model=None, base_url=None, told=Fals
         out(f"  {line}")
     made = offer(model, target, out=out) if asks else None
     if made:
-        tokens, source = target, "model"
+        own, _ = live(made, base_url or "", env)  # a reused copy keeps its own window
+        tokens, source = own if isinstance(own, int) else target, "model"
     if asks and told:
         out(f"  The coding app we set up is told: {tokens:,}.")
     _shown = (tokens, source)

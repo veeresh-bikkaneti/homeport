@@ -193,7 +193,7 @@ class CtxCopyTemplate(unittest.TestCase):
             return SimpleNamespace(returncode=0, stdout="", stderr="")
 
         result = ollama.create_copy("qwen2.5-coder:14b", "qwen2.5-coder:14b-ctx32k", 32768, run=run,
-                                    show_fn=lambda tag: {"template": "TPL", "capabilities": ["tools"]})
+                                    show_fn=lambda tag: None if "-ctx" in tag else {"template": "TPL", "capabilities": ["tools"]})
         self.assertIsNone(result)
         self.assertIn("TEMPLATE", seen["mf"])
         self.assertIn("TPL", seen["mf"])

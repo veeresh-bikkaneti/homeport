@@ -244,6 +244,8 @@ def window_target(model, base_url, environ, *, base_default, ollama, live, hw):
     loaded_size = sum(r.get("size") or 0 for r in loaded_rows if isinstance(r.get("size"), int))
     if loaded and loaded_size:
         weight = min(weight, loaded_size) if weight else loaded_size
+    elif weight and not loaded:
+        weight -= window_fit.off_card_bytes(ollama.show(model, root, verbose=True))
     free, known = hw.get_free_vram_gb()
     trained = context_guard.trained_max(shown)
     per_token = window_fit.kv_bytes_per_token((shown or {}).get("model_info"), environ.get("OLLAMA_KV_CACHE_TYPE"))
@@ -263,9 +265,9 @@ def offer_vscode(result, model, base_url, workspace, *, base_default, ollama, vs
                       user_dirs=user_dirs, tools_of=tools_of, files=vscode_files, input_fn=input_fn, out=out)
 
 
-def offer_window_copy(model, target, *, create, input_fn=None, out=print):
+def offer_window_copy(model, target, *, create, find=None, input_fn=None, out=print):
     """Stage 4: offer a copy of the model with the target window (agl.app.window_offer). Returns the new tag or None."""
-    return window_offer.offer(model, target, create=create, input_fn=input_fn or input, out=out)
+    return window_offer.offer(model, target, create=create, find=find, input_fn=input_fn or input, out=out)
 
 
 def offer_checkpoint(workspace, app, *, files, input_fn=None, out=print):

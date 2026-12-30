@@ -105,7 +105,7 @@ class WireTests(unittest.TestCase):
                 {"model": "m1", "messages": [], "max_tokens": 9}, "http://127.0.0.1:11434", {}))
         self.assertEqual(opened.call_args.args[0], "http://127.0.0.1:11434/api/chat")
         self.assertEqual(json.loads(opened.call_args.kwargs["data"]),
-                         {"model": "m1", "messages": [], "stream": True, "options": {"num_predict": 9}})
+                         {"model": "m1", "messages": [], "stream": True, "options": {"num_predict": 9, "num_ctx": 4096}})
         self.assertEqual(got[-1], {"done": True, "context": 4096})
         self.assertTrue(reply.closed)
 

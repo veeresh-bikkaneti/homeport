@@ -71,6 +71,25 @@ def kv_gib_for(tag, shown, env_get):
     return menu_kv_gib((shown or {}).get("model_info"), tokens, source, env_get("OLLAMA_KV_CACHE_TYPE"))
 
 
+TENSOR_BYTES = {"F32": 4.0, "F16": 2.0, "BF16": 2.0, "Q8_0": 1.0625, "Q6_K": 0.8203, "Q5_K": 0.6875,
+                "Q4_K": 0.5625, "Q4_0": 0.5625, "Q3_K": 0.4297, "Q2_K": 0.3281}  # bytes per stored value
+
+
+def off_card_bytes(shown):
+    """Bytes of the model file that never go to the card, from /api/show's tensor list: the input embedding, which
+    llama.cpp reads from system memory. 0 when the model has no separate output tensor (tied embeddings are needed
+    on the card), when the type is unknown, or when there is no tensor list."""
+    rows = (shown or {}).get("tensors") or []
+    by_name = {t.get("name"): t for t in rows if isinstance(t, dict)}
+    embd = by_name.get("token_embd.weight")
+    if not embd or "output.weight" not in by_name:
+        return 0
+    values = 1
+    for n in embd.get("shape") or [0]:
+        values *= n
+    return int(values * TENSOR_BYTES.get(str(embd.get("type")).upper(), 0))
+
+
 def room_gib(free_gib, weight_bytes, loaded_vram_bytes=0):
     """GiB left for the KV cache.
 

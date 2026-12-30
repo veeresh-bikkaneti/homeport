@@ -11,6 +11,7 @@ import urllib.request
 from urllib.parse import urlsplit
 
 from agl.core import home_chat as core
+from agl.core import switched_model
 from agl.platform import config, embeddings, http, ollama
 
 log = logging.getLogger(__name__)
@@ -178,3 +179,20 @@ def _loaded_context(model):
     except (OSError, ValueError, HTTPException, LookupError, TypeError, AttributeError, StopIteration):
         return None
     return length if isinstance(length, int) else None
+
+
+def loaded_model():
+    """The model Ollama has loaded now (/api/ps), or None. Never fails the chat."""
+    base = config.ollama_api_base().rstrip("/")
+    if not is_loopback_base(base):
+        return None
+    try:
+        rows = http.get_json(f"{base}/api/ps", timeout=3, opener=_NO_PROXY.open)["models"]
+    except (OSError, ValueError, HTTPException, LookupError, TypeError, AttributeError):
+        return None
+    return next((row.get("name") for row in rows if isinstance(row, dict) and row.get("name")), None)
+
+
+def answering(persona_model):
+    """The model that answers this persona's chat (D2): switched on the page, then the persona's, then loaded, then env."""
+    return core.answering_model(switched_model.current(), persona_model, loaded_model(), _model_name(None, None))[0]

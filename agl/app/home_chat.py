@@ -3,6 +3,7 @@
 The model port is a callable taking the request dict from agl.core.home_chat.build_chat_request
 (which never carries tools) and returning text, or an iterable of text chunks for streaming.
 """
+from agl.app.memory import VECTOR_SIM_FLOOR
 from agl.core import chat_stream
 from agl.core import home_chat as core
 
@@ -12,7 +13,7 @@ def _run(store, model_call, persona_id, message, window_of=None):
     message = core.validate_message(message)
     persona = store.get(persona_id)
     generation = store.generation(persona_id)
-    history = store.history(persona_id)
+    history = store.recall_rows(persona_id, message, VECTOR_SIM_FLOOR)
     request = core.build_chat_request(persona, history, message, facts=store.facts(persona_id),
                                       window=window_of(persona.get("model")) if window_of else None)
     return message, model_call(request), generation, core.left_out(history, request)
@@ -100,7 +101,8 @@ def _frames(pieces, save, notice, offer, started, clock):
                 saved = True
                 save("".join(text))
                 yield _done(piece, "".join(thinking).strip(), notice(piece), offer, clock() - started,
-                            None if first_word is None else first_word - started)
+                            None if first_word is None else first_word - started,
+                            None if first is None else first - started)
                 return
         yield chat_stream.frame("error", error="the model stopped before it finished")
     except core.ModelError as exc:
@@ -113,7 +115,8 @@ def _frames(pieces, save, notice, offer, started, clock):
             save("".join(text))
 
 
-def _done(final, thinking, notice, offer, total_s, first_word_s):
+def _done(final, thinking, notice, offer, total_s, first_word_s, ttft_s):
     return chat_stream.frame("done", **chat_stream.timings(final), total_s=round(total_s, 1),
                              first_word_s=None if first_word_s is None else round(first_word_s, 1),
+                             ttft_s=None if ttft_s is None else round(ttft_s, 1),
                              thinking=thinking, notice=notice, remember=offer)

@@ -24,6 +24,9 @@ class _FakeStore:
     def generation(self, pid):
         return 1
 
+    def recall_rows(self, persona_id, message, floor):
+        return self.history(persona_id)
+
     def history(self, pid):
         return list(self.history_rows)
 

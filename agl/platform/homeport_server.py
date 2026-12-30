@@ -28,7 +28,8 @@ SECURITY = {
 ASSET_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript",
                ".css": "text/css", ".svg": "image/svg+xml",
                ".glb": "model/gltf-binary"}
-API_PATHS = {"/api/view": "view", "/api/snapshot": "snapshot"}
+API_PATHS = {"/api/view": "view", "/api/snapshot": "snapshot", "/api/telemetry": "telemetry"}
+SSE_TYPE = "text/event-stream"
 ALLOW = "GET, HEAD, POST"
 JSON_TYPE = "application/json"
 STREAM_TYPE = "application/x-ndjson; charset=utf-8"
@@ -157,9 +158,28 @@ def _post(path, host, headers, body, handlers, token):
 
 
 def _reply(status, ctype, payload, extra=None, head=False):
-    length = {} if ctype == STREAM_TYPE else {"Content-Length": str(len(payload))}
+    length = {} if ctype in (STREAM_TYPE, SSE_TYPE) else {"Content-Length": str(len(payload))}
     headers = {"Content-Type": ctype, **length, **SECURITY, **(extra or {})}
     return status, headers, (b"" if head else payload)
+
+
+def _events(view):
+    """The deck's view again and again, as server-sent events. It ends if a reading fails, and the page polls."""
+    while True:
+        try:
+            data = view()
+            text = json.dumps(data)
+        except Exception:  # noqa: BLE001 - headers are already sent; ending the stream is the only signal left
+            return
+        yield f"data: {text}\n\n"
+        time.sleep(max(0.5, float(data.get("refresh_s") or 1)))
+
+
+def _push(headers, host, handlers, token):
+    h = {k.lower(): v for k, v in headers.items()}
+    if "view" not in handlers or not _token_ok(h, token) or not _own_origin(h, host):
+        return 403, TEXT_TYPE, b"Forbidden."
+    return 200, SSE_TYPE, _events(handlers["view"])
 
 
 def _chat(method, path, host, headers, body, handlers, token):
@@ -196,6 +216,8 @@ def route(method, path, host, headers, body, *, handlers, assets, token, loopbac
         return _reply(*_post(clean, host, headers, body, handlers, token))
     if method not in ("GET", "HEAD"):
         return _reply(405, TEXT_TYPE, b"Method not allowed.", {"Allow": ALLOW})
+    if clean == "/api/events" and method == "GET":
+        return _reply(*_push(headers, host, handlers, token))
     status, ctype, payload = _get(clean, host, headers, handlers, assets, token)
     return _reply(status, ctype, payload, head=method == "HEAD")
 

@@ -1,6 +1,6 @@
 """What a Home Chat persona remembers beyond the newest messages. Pure, offline, no I/O.
 
-recall():  sentences from older messages that share words with the new one (the model no longer sees those messages).
+recall():  sentences from older messages that share words or meaning with the new one (the model no longer sees those).
 suggest(): one plain fact the user just stated, to offer as a fridge note. Saving it is the user's call.
 """
 import math
@@ -10,6 +10,7 @@ from agl.core import note_guard
 
 RECALL_CHARS = 1200  # about 400 tokens, so recall never crowds out the reply
 RECALL_LINES = 8
+NEAR_WEIGHT = 4
 MAX_LINE = 300  # characters of one recalled sentence
 MAX_SEARCHED = 2000  # characters read from each older message, so a pasted book does not hold up a reply
 MAX_OFFER_SOURCE = 1000  # a longer message is probably pasted text, not the user talking about themselves
@@ -45,7 +46,7 @@ def _sentences(text):
     return [part for part in parts if part and not part.endswith("?")]
 
 
-def _words(text):
+def words(text):
     found = re.findall(r"\w+", re.sub(r"['\u2019]", " ", text.lower()))
     return {w[:-1] if len(w) > 3 and w.endswith("s") else w for w in found if len(w) > 1 and w not in _STOP}
 
@@ -55,13 +56,18 @@ def recall(older, message):
 
     Rare shared words count most and the user's own words count more than a reply. A question about the user's name
     also finds "I'm Priya", which shares no word with it. Between equals the newer line wins."""
-    lines = [(row["role"] == "user", line) for row in older for line in _sentences(row["content"][:MAX_SEARCHED])]
-    asked, words = _words(message[:MAX_SEARCHED] + " " + message[-MAX_SEARCHED:]), [_words(line) for _, line in lines]
+    lines, near = [], []
+    for row in older:  # a text search hit is read whole: its word may sit far inside a long paste
+        said = _sentences(row["content"] if row.get("found") else row["content"][:MAX_SEARCHED])
+        lines += [(row["role"] == "user", line) for line in said]
+        near += [row.get("near", 0)] * len(said)
+    asked, found_in = words(message[:MAX_SEARCHED] + " " + message[-MAX_SEARCHED:]), [words(line) for _, line in lines]
     who = bool(_ABOUT_ME.search(message)) and (not asked or "name" in asked)
-    seen_in = {word: sum(word in found for found in words) for word in asked}
+    seen_in = {word: sum(word in found for found in found_in) for word in asked}
     scored = []
     for place, (mine, line) in enumerate(lines):
-        score = sum(math.log(1 + len(lines) / seen_in[word]) for word in asked & words[place]) * (1.5 if mine else 1)
+        score = sum(math.log(1 + len(lines) / seen_in[word]) for word in asked & found_in[place]) * (1.5 if mine else 1)
+        score += NEAR_WEIGHT * near[place]  # close in meaning, though it may share no word
         if who and mine:
             score += 10 if _NAMES.search(line) else 1.5 if _INTRODUCES.search(line) else 0
         if score:

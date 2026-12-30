@@ -11,7 +11,7 @@ import urllib.request
 from urllib.parse import urlsplit
 
 from agl.core import home_chat as core
-from agl.platform import config, http, ollama
+from agl.platform import config, embeddings, http, ollama
 
 log = logging.getLogger(__name__)
 
@@ -45,6 +45,23 @@ def relay_calls(resolved, read_state, pid):
 def _model_name(model, environ):
     env = os.environ if environ is None else environ
     return (model or env.get("LOCAL_LLM_MODEL") or "").strip()
+
+
+_embedders = {}
+
+
+def chat_embedder():
+    """The memory index's Ollama embedder, on this PC only, or None. Looked for again until one is installed."""
+    base = config.ollama_api_base().rstrip("/")
+    if not is_loopback_base(base):
+        return None
+    found = _embedders.get(base)
+    if found is None:
+        found = embeddings.EmbeddingProvider(base, opener=_NO_PROXY.open)
+        if not found.ollama_model:
+            return None
+        _embedders[base] = found
+    return found
 
 
 def loaded_window(model, environ=None):

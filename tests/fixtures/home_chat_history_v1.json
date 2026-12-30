@@ -1,0 +1,18 @@
+[
+ {
+  "role": "user",
+  "content": "My sister is called Meera."
+ },
+ {
+  "role": "assistant",
+  "content": "Lovely. I'll remember Meera. ☺"
+ },
+ {
+  "role": "user",
+  "content": "She lives in Zürich."
+ },
+ {
+  "role": "assistant",
+  "content": "Noted."
+ }
+]

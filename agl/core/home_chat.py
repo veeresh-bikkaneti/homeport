@@ -168,11 +168,13 @@ def _notes(facts):
 
 
 def clean_history(history):
-    """The well formed rows only ({role: user or assistant, content: text}). A hand-edited row is skipped."""
+    """The well formed rows only ({role: user or assistant, content: text}). A hand-edited row is skipped.
+
+    The "near" and "found" marks of PersonaStore.recall_rows stay on, for recall()."""
     rows = []
     for row in history:
         if isinstance(row, dict) and row.get("role") in ("user", "assistant") and isinstance(row.get("content"), str):
-            rows.append({"role": row["role"], "content": row["content"]})
+            rows.append({key: row[key] for key in ("role", "content", "near", "found") if key in row})
     return rows
 
 
@@ -249,7 +251,7 @@ def build_chat_request(persona, history, message, facts=(), window=None):
     if recalled:
         system.append("\n".join([chat_memory.FRAME] + [f"- {line}" for line in recalled]))
     messages = [{"role": "system", "content": "\n\n".join(system)}] if system else []
-    messages.extend(sent)
+    messages.extend({"role": row["role"], "content": row["content"]} for row in sent)
     messages.append({"role": "user", "content": message})
     return {"model": persona.get("model") or "", "messages": messages, "max_tokens": MAX_REPLY_TOKENS}
 

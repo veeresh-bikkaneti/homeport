@@ -13,7 +13,8 @@ from agl.core import memory as core_memory
 class EmbeddingProvider:
     """Provides vector embeddings via local Ollama or pure-Python TF-IDF fallback."""
 
-    def __init__(self, base_url: str = None):
+    def __init__(self, base_url: str = None, opener=None):
+        self.opener = opener  # Home Chat passes one that never uses a proxy
         self.base_url = (base_url if base_url is not None else config.OLLAMA_BASE_URL).rstrip("/")
         self.ollama_model = self._detect_ollama_embedding_model()
         self.mode = f"ollama ({self.ollama_model})" if self.ollama_model else "pure_python_tfidf"
@@ -24,7 +25,8 @@ class EmbeddingProvider:
         if os.getenv("LOCAL_LLM_BACKEND") == "openai":
             return None  # run.py found a non-Ollama server: there is no /api/tags to ask, so use the built-in vectors quietly
         try:
-            data = http.get_json(f"{self.base_url}/api/tags", timeout=1.5, headers={"User-Agent": "antigravity-memory"})
+            data = http.get_json(f"{self.base_url}/api/tags", timeout=1.5, headers={"User-Agent": "antigravity-memory"},
+                                 opener=self.opener)
             models = [m.get("name", "") for m in data.get("models", [])]
             # Look for common embedding models
             candidates = ["nomic-embed-text", "all-minilm", "bge-m3", "bge-small", "snowflake-arctic-embed"]
@@ -41,7 +43,7 @@ class EmbeddingProvider:
         if self.ollama_model:
             try:
                 payload = json.dumps({"model": self.ollama_model, "prompt": text[:2000]}).encode("utf-8")
-                data = http.get_json(f"{self.base_url}/api/embeddings", timeout=5, headers={"Content-Type": "application/json"}, data=payload)
+                data = http.get_json(f"{self.base_url}/api/embeddings", timeout=5, headers={"Content-Type": "application/json"}, data=payload, opener=self.opener)
                 emb = data.get("embedding")
                 if emb and isinstance(emb, list):
                     return emb

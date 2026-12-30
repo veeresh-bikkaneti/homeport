@@ -348,7 +348,7 @@ async function send() {
     } else if (data.type === "done") {
       finished = true;
       showStats(bubble(), [count(data.tokens, "tokens"), count(data.tok_s, "tok/s"),
-        seconds(data.total_s, ""), seconds(data.first_word_s, "first word ")]);
+        seconds(data.total_s, ""), seconds(data.ttft_s, "first token "), seconds(data.first_word_s, "first word ")]);
       addThought(data.thinking || "");
       offerFact(row, data.remember);
       showWindow(data.notice);

@@ -31,7 +31,7 @@ class NoticeStyleTests(unittest.TestCase):
 
 
 class AdapterTests(unittest.TestCase):
-    REPLY = {"choices": [{"message": {"content": "hi"}}], "usage": {"prompt_tokens": 8152}}
+    REPLY = {"message": {"content": "hi"}, "prompt_eval_count": 8152}
 
     def call(self, ps):
         with mock.patch.object(home_chat_model.ollama, "chat_json", return_value=self.REPLY), \

@@ -112,17 +112,28 @@ def _local_target(request, base_url, environ):
     return request, base
 
 
+def _native_body(request, environ, stream):
+    """The /api/chat body. It carries the window, which /v1 has no way to take."""
+    body = {"model": request["model"], "messages": request["messages"], "stream": stream,
+            "options": {"num_predict": request.get("max_tokens")}}
+    window = chat_window(request["model"], environ)
+    if window:
+        body["options"]["num_ctx"] = window
+    return body
+
+
 def ollama_model_call(request, base_url=None, environ=None):
     """Send the no-tools request dict and return the reply text ("" when the reply has no text).
 
     A persona with no model of its own uses LOCAL_LLM_MODEL, like the rest of the tool. With neither,
     Ollama would answer "model is required", so say what to do instead."""
     request, base = _local_target(request, base_url, environ)
+    body = _native_body(request, environ, stream=False)
     try:
-        data = ollama.chat_json(f"{base}/v1/chat/completions", request, timeout=TIMEOUT_S, opener=_NO_PROXY.open)
+        data = ollama.chat_json(f"{base}/api/chat", body, timeout=TIMEOUT_S, opener=_NO_PROXY.open)
     except (OSError, ValueError, HTTPException):
         raise core.ModelError(NO_ANSWER) from None
-    content, thinking = core.extract_reply(data)
+    content, thinking = core.extract_reply({"choices": [data]})  # /api/chat: the reply is one "message"
     if not content.strip():
         raise core.ModelError(EMPTY_REPLY)
     used = _prompt_tokens(data)
@@ -151,11 +162,7 @@ def ollama_stream_call(request, base_url=None, environ=None):
     The connection opens before this returns. Closing the iterator hangs up, which stops the model."""
     request, base = _local_target(request, base_url, environ)
     _check_fits(request)
-    body = {"model": request["model"], "messages": request["messages"], "stream": True,
-            "options": {"num_predict": request.get("max_tokens")}}
-    window = chat_window(request["model"], environ)
-    if window:
-        body["options"]["num_ctx"] = window
+    body = _native_body(request, environ, stream=True)
     try:
         resp = http.open_url(f"{base}/api/chat", timeout=TIMEOUT_S, method="POST", data=json.dumps(body).encode(),
                              headers={"Content-Type": "application/json"}, opener=_NO_PROXY.open)
@@ -183,8 +190,7 @@ def _pieces(resp, model):
 
 
 def _prompt_tokens(data):
-    usage = data.get("usage") if isinstance(data, dict) else None
-    used = usage.get("prompt_tokens") if isinstance(usage, dict) else None
+    used = data.get("prompt_eval_count") if isinstance(data, dict) else None
     return used if isinstance(used, int) else None
 
 

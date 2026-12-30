@@ -689,7 +689,7 @@ class TestModelAdapter(unittest.TestCase):
 
         def fake(url, body, **kw):
             sent.update(body)
-            return {"choices": [{"message": {"content": "hi"}}]}
+            return {"message": {"content": "hi"}}
 
         with mock.patch.object(home_chat_model.ollama, "chat_json", fake):
             req = {"model": "", "messages": [], "max_tokens": 5}
@@ -715,7 +715,7 @@ class TestModelAdapter(unittest.TestCase):
         for base in ("http://localhost:11434", "http://127.0.0.1:11434", "http://127.9.9.9:1", "http://[::1]:11434",
                      "http://LocalHost:11434/", "http://[::ffff:127.0.0.1]:11434"):
             with self.subTest(base=base), mock.patch.object(home_chat_model.ollama, "chat_json",
-                                                            return_value={"choices": [{"message": {"content": "ok"}}]}) as call:
+                                                            return_value={"message": {"content": "ok"}}) as call:
                 self.assertEqual(home_chat_model.ollama_model_call({"model": "m", "messages": []}, base, environ={}), "ok")
                 self.assertEqual(call.call_count, 1)
 
@@ -743,7 +743,7 @@ class TestModelAdapter(unittest.TestCase):
                 call.assert_not_called()
                 self.assertIn("not local", str(ctx.exception))
         with mock.patch.object(home_chat_model.ollama, "chat_json",
-                               return_value={"choices": [{"message": {"content": "ok"}}]}) as call:
+                               return_value={"message": {"content": "ok"}}) as call:
             self.assertEqual(home_chat_model.ollama_model_call(
                 {"model": "m", "messages": []}, "http://[::1]:11434", environ={}), "ok")
             call.assert_called_once()
@@ -768,7 +768,7 @@ class TestModelAdapter(unittest.TestCase):
         class Handler(BaseHTTPRequestHandler):
             def do_POST(self):
                 self.rfile.read(int(self.headers.get("Content-Length", 0)))
-                body = json.dumps({"choices": [{"message": {"content": "direct"}}]}).encode()
+                body = json.dumps({"message": {"content": "direct"}}).encode()
                 self.send_response(200)
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()

@@ -486,6 +486,10 @@ The context step says the window the model really runs with, in this order: the 
   Make a 16K copy now? It reuses your weights. No download. [y/N]
 ```
 
+If you already have that copy, Homeport says so and uses it. It asks before replacing it (only when the copy's window is smaller), and names what you would lose.
+
+Home Chat sends the window it trimmed to: the loaded model's window, or what Ollama would pick if the model is not loaded.
+
 On a yes it runs `ollama create <tag>-ctx16k` from a two-line Modelfile (`FROM <tag>` and `PARAMETER num_ctx`). The copy reuses the weights and never pulls. A yes switches the run to the copy and saves it as `LOCAL_LLM_MODEL`. A no, or end of input, changes nothing, and the offer comes back next start. It prints no restart command. After that it asks once (`[y/N]`) to add a VS Code Chat model entry, and only when the window was read from the loaded model. The question is `Make VS Code Chat plan for the real window? Adds one model entry to your VS Code chat models file. [y/N]`. Without a yes, nothing is written. It never changes Ollama.
 
 LEVEL CLEAR is the last frame. The title says `all done`, and every name on the strip is checked. The rows are Model, Agent, Context, Log, and Next. Context is printed only when the run read a window. Next is the ready text, and only when there is no terminal (`--yes`, piped input, or CI). That run never starts the agent. The box does not print `unknown` or `catalog`. Place words are `downloaded` after a pull and `on this PC` when the model was already installed.

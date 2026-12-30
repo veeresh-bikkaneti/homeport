@@ -10,8 +10,8 @@ import re
 import urllib.request
 from urllib.parse import urlsplit
 
-from agl.core import home_chat as core
-from agl.platform import config, embeddings, http, ollama
+from agl.core import context_guard, home_chat as core
+from agl.platform import config, embeddings, hardware, http, ollama
 
 log = logging.getLogger(__name__)
 
@@ -68,6 +68,26 @@ def loaded_window(model, environ=None):
     """The window, in tokens, of the model a persona's chat will use, or None when it is not loaded."""
     name = _model_name(model, environ)
     return _loaded_context(name) if name else None
+
+
+def chat_window(model, environ=None):
+    """The window, in tokens, a persona's chat is trimmed to and sent with, or None when Ollama can't say.
+
+    Loaded: exactly the loaded window, so nothing reloads. Not loaded: what Ollama would pick (the model's own
+    num_ctx, OLLAMA_CONTEXT_LENGTH, or its default for this card). Never bigger than that: a coding app loading
+    the same model at another size would reload it."""
+    name = _model_name(model, environ)
+    if not name:
+        return None
+    loaded = loaded_window(name, environ)
+    if loaded:
+        return loaded
+    env = os.environ if environ is None else environ
+    shown = ollama.show(name, config.ollama_api_base().rstrip("/"))
+    if shown is None:
+        return None
+    vram = hardware.get_hardware_profile()["vram_gb"]
+    return context_guard.real_window([], name, env.get("OLLAMA_CONTEXT_LENGTH"), vram, shown)[0]
 
 
 def _local_target(request, base_url, environ):
@@ -132,6 +152,9 @@ def ollama_stream_call(request, base_url=None, environ=None):
     _check_fits(request)
     body = {"model": request["model"], "messages": request["messages"], "stream": True,
             "options": {"num_predict": request.get("max_tokens")}}
+    window = chat_window(request["model"], environ)
+    if window:
+        body["options"]["num_ctx"] = window
     try:
         resp = http.open_url(f"{base}/api/chat", timeout=TIMEOUT_S, method="POST", data=json.dumps(body).encode(),
                              headers={"Content-Type": "application/json"}, opener=_NO_PROXY.open)

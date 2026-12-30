@@ -18,10 +18,6 @@ EMBEDS_PER_MESSAGE = 64  # older messages given a vector per question, so one re
 NEAR_ROWS = 4
 
 
-class NoSuchChat(LookupError):
-    """A chat id this persona does not have."""
-
-
 def default_dir():
     """The default personas folder, under the same user-data root as the rest of the tool."""
     return userdata.data_dir() / "personas"
@@ -144,7 +140,9 @@ class PersonaStore:
     def new_chat(self, persona_id, title="New chat"):
         with self._lock:
             self.get(persona_id)
-            return chat_db.create_chat(self._folder(persona_id), title)
+            folder = self._folder(persona_id)
+            chat_db.migrate(folder)  # older rows go into their own chat first
+            return chat_db.create_chat(folder, title)
 
     def active_chat(self, persona_id, chat_id=None, make=False):
         """The chat to use: `chat_id` when this persona has it, else the newest made open chat (created when `make`).
@@ -156,7 +154,7 @@ class PersonaStore:
             chat_db.migrate(folder)
             if chat_id is not None:
                 if chat_db.chat(folder, chat_id) is None:
-                    raise NoSuchChat(chat_id)
+                    raise core.NoSuchChat(chat_id)
                 return chat_id
             found = chat_db.newest_open(folder)
             if found is None and make:

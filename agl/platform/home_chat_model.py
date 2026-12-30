@@ -181,6 +181,14 @@ def _loaded_context(model):
     return length if isinstance(length, int) else None
 
 
+def _can_chat(row):
+    """False for embedding models: recall loads them, and they cannot answer."""
+    if not isinstance(row, dict) or not row.get("name"):
+        return False
+    family = str((row.get("details") or {}).get("family", ""))
+    return "embed" not in row["name"] and not family.endswith("bert")
+
+
 def loaded_model():
     """The model Ollama has loaded now (/api/ps), or None. Never fails the chat."""
     base = config.ollama_api_base().rstrip("/")
@@ -190,9 +198,11 @@ def loaded_model():
         rows = http.get_json(f"{base}/api/ps", timeout=3, opener=_NO_PROXY.open)["models"]
     except (OSError, ValueError, HTTPException, LookupError, TypeError, AttributeError):
         return None
-    return next((row.get("name") for row in rows if isinstance(row, dict) and row.get("name")), None)
+    return next((row["name"] for row in rows if _can_chat(row)), None)
 
 
 def answering(persona_model):
     """The model that answers this persona's chat (D2): switched on the page, then the persona's, then loaded, then env."""
-    return core.answering_model(switched_model.current(), persona_model, loaded_model(), _model_name(None, None))[0]
+    switched = switched_model.current()
+    loaded = None if switched or persona_model else loaded_model()  # ask Ollama only when it decides
+    return core.answering_model(switched, persona_model, loaded, _model_name(None, None))[0]

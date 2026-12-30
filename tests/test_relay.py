@@ -205,7 +205,19 @@ class Trim(unittest.TestCase):
         self.assertEqual(new["messages"][new["messages"].index(sent) + 1]["role"], "tool")
         self.assertGreater(cut.shortened, 0)
 
-    def test_an_ollama_object_argument_is_cut_and_becomes_a_string(self):
+    def test_cut_json_arguments_are_still_json_so_ollama_accepts_them(self):
+        # Ollama answers 400 "invalid tool call arguments" to anything it cannot parse (issue 385)
+        args = json.dumps({"path": "index.html", "content": "<p>\n" * 20000, "edits": [{"new": "y" * 20000}], "n": 3})
+        call = msg("assistant", 5, tool_calls=[{"id": "c1", "function": {"name": "write_to_file", "arguments": args}}])
+        for window in (4096, 8192, 16384):
+            new, cut = relay_trim.trim(chat(msg("user", 40), call, msg("tool", 20), tail=0), window)
+            self.fits(new, window)
+            got = json.loads(next(m for m in new["messages"] if m.get("tool_calls"))["tool_calls"][0]["function"]["arguments"])
+            self.assertEqual((got["path"], got["n"]), ("index.html", 3))
+            self.assertIn("cut by the relay", got["content"])
+            self.assertGreater(cut.shortened, 0)
+
+    def test_an_ollama_object_argument_is_cut_and_stays_an_object(self):
         args = {"path": "a.py", "content": "c" * 50000}
         call = msg("assistant", 5, tool_calls=[{"function": {"name": "write_file", "arguments": args}}])
         small = msg("assistant", 5, tool_calls=[{"function": {"name": "read", "arguments": {"path": "a.py"}}}])
@@ -214,8 +226,8 @@ class Trim(unittest.TestCase):
         self.fits(new)
         calls = [m["tool_calls"][0]["function"] for m in new["messages"] if m.get("tool_calls")]
         big = next(f for f in calls if f["name"] == "write_file")
-        self.assertIsInstance(big["arguments"], str)  # an object that had to be cut can only go on as text
-        self.assertTrue(big["arguments"].startswith('{"path": "a.py"'))
+        self.assertEqual(big["arguments"]["path"], "a.py")  # /api/chat refuses a string here (issue 385)
+        self.assertIn("cut by the relay", big["arguments"]["content"])
         self.assertEqual(next(f for f in calls if f["name"] == "read")["arguments"], {"path": "a.py"})
 
     def test_old_images_become_a_marker_and_the_latest_user_message_keeps_its_images(self):

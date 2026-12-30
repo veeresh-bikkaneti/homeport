@@ -11,7 +11,8 @@ When a chat request is bigger than the real window, the relay shrinks it until i
   4. images in messages older than the latest user message become a short marker before any of this; the images
      of the latest user message and later ones go only if the request still does not fit after every step.
 An assistant turn and the tool results after it go together, so a tool call is never left without its result,
-and a call keeps its name and id when its arguments are cut (an object argument becomes a cut string).
+and a call keeps its name and id when its arguments are cut. Arguments that are JSON stay JSON (only the long strings
+inside them are cut, and an object stays an object): Ollama refuses the whole request otherwise.
 System messages and `tools` are never cut, so a request whose system messages and tools alone are over the
 window goes out as small as it can get, not refused. The relay also reports the real window in
 /api/show, so the app budgets for the window that is loaded, not the model's trained maximum (inferred root
@@ -170,7 +171,10 @@ def _with_text(msg, part, text):
         return {**msg, "content": text}
     if isinstance(part, tuple):
         calls = list(msg["tool_calls"])
-        calls[part[1]] = {**calls[part[1]], "function": {**calls[part[1]]["function"], "arguments": text}}
+        fn = calls[part[1]]["function"]
+        if isinstance(fn.get("arguments"), (dict, list)):
+            text = json.loads(text)  # it came in as an object, so it goes out as one
+        calls[part[1]] = {**calls[part[1]], "function": {**fn, "arguments": text}}
         return {**msg, "tool_calls": calls}
     parts = list(msg["content"])
     parts[part] = {**parts[part], "text": text}
@@ -226,6 +230,32 @@ def _cut_text(text, over, floor):
     return text[:front] + mark + text[len(text) - keep // 2:]
 
 
+def _cut_strings(value, over, floor):
+    """(value, characters saved): the strings inside a parsed JSON value cut until `over` characters are gone."""
+    if isinstance(value, str):
+        cut = _cut_text(value, over, floor)
+        return (value, 0) if cut is None else (cut, len(value) - len(cut))
+    if not isinstance(value, (dict, list)):
+        return value, 0
+    out, saved = value.copy(), 0
+    for key, item in value.items() if isinstance(value, dict) else enumerate(value):
+        if saved >= over:
+            break
+        out[key], gained = _cut_strings(item, over - saved, floor)
+        saved += gained
+    return out, saved
+
+
+def _cut_arguments(text, over, floor):
+    """Like _cut_text for tool-call arguments, but JSON stays JSON. Text that never was JSON is cut as plain text."""
+    try:
+        value = json.loads(text)
+    except ValueError:
+        return _cut_text(text, over, floor)
+    value, saved = _cut_strings(value, over, floor)
+    return json.dumps(value, ensure_ascii=False) if saved else None
+
+
 def _slots(messages, group):
     """(index, part, text) of every text in this cut group, longest first."""
     latest = max((i for i, m in enumerate(messages) if _is_user(m)), default=None)
@@ -246,7 +276,8 @@ def _shorten(body, messages, limit):
                 over = tokens({**body, "messages": out}) - limit
                 if over <= 0:
                     return out, changed, last
-                new = _cut_text(text, over * CHARS_PER_TOKEN, floor)
+                cut = _cut_arguments if isinstance(part, tuple) else _cut_text
+                new = cut(text, over * CHARS_PER_TOKEN, floor)
                 if new is not None:
                     out[i] = _with_text(out[i], part, new)
                     changed.add(i)

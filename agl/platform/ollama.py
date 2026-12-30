@@ -137,10 +137,12 @@ def installed_details(base_url=config.OLLAMA_BASE_URL, opener=None, timeout=3):
     return details
 
 
-def show(tag, base_url=config.OLLAMA_BASE_URL, *, opener=None, timeout=3):
-    """The /api/show dict for one model, or None on any error. Same client as installed_details."""
+def show(tag, base_url=config.OLLAMA_BASE_URL, *, opener=None, timeout=3, verbose=False):
+    """The /api/show dict for one model, or None on any error. Same client as installed_details.
+    `verbose` adds the tensor list (and the whole vocabulary, so it takes longer)."""
+    body = {"model": tag, "verbose": True} if verbose else {"model": tag}
     try:
-        shown = get_json(opener, f"{base_url.rstrip('/')}/api/show", timeout, {"model": tag})
+        shown = get_json(opener, f"{base_url.rstrip('/')}/api/show", 30 if verbose else timeout, body)
     except Exception:
         return None
     return shown if isinstance(shown, dict) else None

@@ -141,5 +141,37 @@ class MeasuredCardTests(unittest.TestCase):
         self.assertEqual(fit.target_window(fit.room_gib(7.5, self.QWEN_FILE, 0), self.QWEN_PER_TOKEN, 32768), 0)
 
 
+def _tensors(*rows):
+    return {"tensors": [{"name": n, "type": t, "shape": s} for n, t, s in rows]}
+
+
+class OffCardWeightTests(unittest.TestCase):
+    """#382: before loading, the input embedding stays in system memory, so it takes no card room."""
+
+    FREE = 13.803
+    GPT_OSS = _tensors(("token_embd.weight", "BF16", [2880, 201088]), ("output.weight", "BF16", [2880, 201088]))
+    QWEN = _tensors(("token_embd.weight", "Q4_K", [5120, 152064]), ("output.weight", "Q6_K", [5120, 152064]))
+
+    def target(self, free, file_bytes, shown, per_token, trained):
+        room = fit.room_gib(free, file_bytes - fit.off_card_bytes(shown))
+        return fit.target_window(room, per_token, trained)
+
+    def test_gpt_oss_unloaded_gets_16k_on_the_measured_card(self):
+        self.assertEqual(self.target(self.FREE, 13_793_441_566, self.GPT_OSS, 49_152, 131072), 16384)
+
+    def test_qwen_stays_at_16k(self):
+        self.assertEqual(self.target(self.FREE, 8_988_124_069, self.QWEN, 196_608, 32768), 16384)
+
+    def test_an_8gb_card_gets_nothing_that_does_not_fit(self):
+        self.assertEqual(self.target(7.5, 13_793_441_566, self.GPT_OSS, 49_152, 131072), 0)
+        self.assertEqual(self.target(7.5, 8_988_124_069, self.QWEN, 196_608, 32768), 0)
+
+    def test_a_tied_embedding_or_an_unknown_type_takes_nothing_off(self):
+        tied = _tensors(("token_embd.weight", "Q4_K", [5120, 152064]))
+        odd = _tensors(("token_embd.weight", "NEW", [10, 10]), ("output.weight", "F16", [10, 10]))
+        for shown in (tied, odd, {}, None):
+            self.assertEqual(fit.off_card_bytes(shown), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

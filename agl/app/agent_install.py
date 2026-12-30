@@ -244,6 +244,8 @@ def window_target(model, base_url, environ, *, base_default, ollama, live, hw):
     loaded_size = sum(r.get("size") or 0 for r in loaded_rows if isinstance(r.get("size"), int))
     if loaded and loaded_size:
         weight = min(weight, loaded_size) if weight else loaded_size
+    elif weight and not loaded:
+        weight -= window_fit.off_card_bytes(ollama.show(model, root, verbose=True))
     free, known = hw.get_free_vram_gb()
     trained = context_guard.trained_max(shown)
     per_token = window_fit.kv_bytes_per_token((shown or {}).get("model_info"), environ.get("OLLAMA_KV_CACHE_TYPE"))

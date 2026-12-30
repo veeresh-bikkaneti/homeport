@@ -114,7 +114,7 @@ class CopyRecordTests(unittest.TestCase):
         run = lambda cmd, **k: types.SimpleNamespace(returncode=0, stdout="", stderr="")
         show = lambda tag: {"template": "t"} if tag in existing else {}
         with mock.patch("agl.platform.setup_record.record_setup", lambda *a, **k: seen.append(a)):
-            self.assertIsNone(ollama.create_copy("qwen2.5:14b", "qwen2.5:14b-ctx16k", 16384, run=run, show_fn=show))
+            self.assertIsNone(ollama.create_copy("qwen2.5:14b", "qwen2.5:14b-ctx16k", 16384, run=run, show_fn=show, replace=True))
         return seen
 
     def test_a_new_copy_is_recorded(self):

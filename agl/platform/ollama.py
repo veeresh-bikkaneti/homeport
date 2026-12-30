@@ -146,6 +146,16 @@ def show(tag, base_url=config.OLLAMA_BASE_URL, *, opener=None, timeout=3):
     return shown if isinstance(shown, dict) else None
 
 
+def find(tag, base_url=config.OLLAMA_BASE_URL, *, opener=None, timeout=30):
+    """The /api/show dict, or None when Ollama says there is no such model. Raises when it can't say."""
+    try:
+        return get_json(opener, f"{base_url.rstrip('/')}/api/show", timeout, {"model": tag})
+    except Exception as exc:
+        if getattr(exc, "code", None) == 404:
+            return None
+        raise
+
+
 def _param_lines(shown):
     params = shown.get("parameters") if isinstance(shown, dict) else None
     if isinstance(params, dict):
@@ -191,9 +201,11 @@ def build_modelfile(tag, num_ctx=None, *, num_gpu=None, shown=None):
     return "\n".join(lines) + "\n"
 
 
-def create_copy(tag, new_tag, num_ctx=None, *, num_gpu=None, run=None, timeout=600, show_fn=None):
+def create_copy(tag, new_tag, num_ctx=None, *, num_gpu=None, run=None, timeout=600, show_fn=None,
+                replace=False):
     """`ollama create new_tag -f <Modelfile>` from a model you already have (num_ctx and/or num_gpu).
-    The weights are reused; this never pulls. Returns None on success, else the error text."""
+    The weights are reused; this never pulls. An existing `new_tag` is the user's: it is overwritten only with
+    `replace=True`. Returns None on success, else the error text."""
     if run is None:
         from agl.platform import process
         run = process.run
@@ -203,9 +215,11 @@ def create_copy(tag, new_tag, num_ctx=None, *, num_gpu=None, run=None, timeout=6
     except Exception:
         shown = None  # no server answer: fall back to the plain Modelfile
     try:
-        had_copy = bool((show_fn or show)(new_tag))  # a copy the user already had is theirs, never recorded
+        had_copy = bool((show_fn or find)(new_tag))  # a copy the user already had is theirs, never recorded
     except Exception:
-        had_copy = False
+        return f"could not check whether {new_tag} exists"
+    if had_copy and not replace:
+        return f"{new_tag} already exists"
     fd, path = tempfile.mkstemp(suffix=".Modelfile", text=True)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:

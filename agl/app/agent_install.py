@@ -263,9 +263,9 @@ def offer_vscode(result, model, base_url, workspace, *, base_default, ollama, vs
                       user_dirs=user_dirs, tools_of=tools_of, files=vscode_files, input_fn=input_fn, out=out)
 
 
-def offer_window_copy(model, target, *, create, input_fn=None, out=print):
+def offer_window_copy(model, target, *, create, find=None, input_fn=None, out=print):
     """Stage 4: offer a copy of the model with the target window (agl.app.window_offer). Returns the new tag or None."""
-    return window_offer.offer(model, target, create=create, input_fn=input_fn or input, out=out)
+    return window_offer.offer(model, target, create=create, find=find, input_fn=input_fn or input, out=out)
 
 
 def offer_checkpoint(workspace, app, *, files, input_fn=None, out=print):

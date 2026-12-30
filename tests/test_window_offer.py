@@ -122,12 +122,96 @@ class CreateCopyTests(unittest.TestCase):
     def test_failure_returns_the_error_text(self):
         def run(cmd, **k):
             return SimpleNamespace(returncode=1, stdout="", stderr="Error: boom\n")
-        self.assertEqual(ollama.create_copy("a", "a-ctx16k", 16384, run=run), "Error: boom")
+        self.assertEqual(ollama.create_copy("a", "a-ctx16k", 16384, run=run, show_fn=lambda t: {}), "Error: boom")
 
     def test_a_missing_ollama_returns_text_not_a_crash(self):
         def run(cmd, **k):
             raise FileNotFoundError("ollama")
-        self.assertEqual(ollama.create_copy("a", "a-ctx16k", 16384, run=run), "ollama")
+        self.assertEqual(ollama.create_copy("a", "a-ctx16k", 16384, run=run, show_fn=lambda t: {}), "ollama")
+
+
+class ExistingCopyTests(unittest.TestCase):
+    """#386: a copy the user already has is reused, and replaced only on a yes that names the loss."""
+
+    BASE = {"parameters": 'stop "x"'}
+
+    def run_offer(self, copy, *replies):
+        out, made = [], []
+        input_fn, asked = answers(*replies)
+        models = {"m": self.BASE, "m-ctx16k": copy}
+        result = window_offer.offer("m", 16384, create=lambda *a, **k: made.append((a, k)),
+                                    find=models.get, input_fn=input_fn, out=out.append)
+        return result, "\n".join(out), asked, made
+
+    def test_a_big_enough_copy_is_reused_without_a_question(self):
+        result, out, asked, made = self.run_offer({"parameters": 'num_ctx 32768\ntemperature 0.123\nstop "x"'})
+        self.assertEqual((result, asked, made), ("m-ctx16k", [], []))
+        self.assertIn("You already have m-ctx16k, with a 32,768 token window. Using it.", out)
+        self.assertNotIn("Made", out)
+
+    def test_a_smaller_copy_is_kept_unless_the_user_says_yes_to_the_loss(self):
+        copy = {"parameters": 'num_ctx 4096\ntemperature 0.123\nstop "x"', "system": "Be brief."}
+        result, out, asked, made = self.run_offer(copy, "")
+        self.assertEqual((result, made), ("m-ctx16k", []))
+        self.assertIn("loses its 4,096 token window, temperature 0.123, system prompt.", asked[0])
+        self.assertNotIn("stop", asked[0])
+
+    def test_yes_replaces_it_and_never_says_made(self):
+        result, out, _, made = self.run_offer({"parameters": "num_ctx 4096"}, "y")
+        self.assertEqual(made, [(("m", "m-ctx16k", 16384), {"replace": True})])
+        self.assertIn("Replaced m-ctx16k.", out)
+        self.assertNotIn("Made", out)
+
+    def test_when_ollama_cannot_say_nothing_is_made(self):
+        def find(_tag):
+            raise TimeoutError("slow")
+
+        out, made = [], []
+        result = window_offer.offer("m", 16384, create=lambda *a: made.append(a), find=find,
+                                    input_fn=lambda _p: "y", out=out.append)
+        self.assertEqual((result, made), (None, []))
+
+
+class NoOverwriteTests(unittest.TestCase):
+    def create(self, show_fn, **kwargs):
+        ran = []
+
+        def run(cmd, **_k):
+            ran.append(cmd)
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+        with mock.patch("agl.platform.setup_record.record_setup", lambda *a, **k: None):
+            return ollama.create_copy("m", "m-ctx16k", 16384, run=run, show_fn=show_fn, **kwargs), ran
+
+    def test_an_existing_tag_is_not_overwritten(self):
+        error, ran = self.create(lambda tag: {"template": "t"})
+        self.assertEqual((error, ran), ("m-ctx16k already exists", []))
+
+    def test_replace_overwrites(self):
+        error, ran = self.create(lambda tag: {"template": "t"}, replace=True)
+        self.assertEqual((error, len(ran)), (None, 1))
+
+    def test_an_unanswered_lookup_creates_nothing(self):
+        def show_fn(tag):
+            if tag == "m-ctx16k":
+                raise TimeoutError("slow")
+            return {}
+
+        error, ran = self.create(show_fn)
+        self.assertEqual(ran, [])
+        self.assertIn("could not check", error)
+
+    def test_find_tells_missing_from_unanswered(self):
+        def opener_raising(exc):
+            def opener(*_a, **_k):
+                raise exc
+            return opener
+
+        missing = OSError("nope")
+        missing.code = 404
+        self.assertIsNone(ollama.find("m", opener=opener_raising(missing)))
+        with self.assertRaises(OSError):
+            ollama.find("m", opener=opener_raising(OSError("down")))
 
 
 class SwitchTests(unittest.TestCase):

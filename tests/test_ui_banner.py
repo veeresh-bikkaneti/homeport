@@ -144,6 +144,7 @@ class TestBanner(unittest.TestCase):
 
     def test_context_check_returns_the_copy_and_tells_the_new_window_last(self):
         ports, lines = self._offer_ports("qwen2.5:14b-ctx16k"), []
+        ports.agent_setup.live_window.side_effect = lambda m, *_: (16384, "model") if "-ctx" in m else (4096, "default")
         result = banner.context_check(True, model="qwen2.5:14b", told=True, ports=ports, out=lines.append)
         self.assertEqual(result, (16384, "model", "qwen2.5:14b-ctx16k"))
         self.assertEqual(lines, [

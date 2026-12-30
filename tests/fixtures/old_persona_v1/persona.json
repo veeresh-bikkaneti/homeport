@@ -1,0 +1,6 @@
+{
+ "id": "old-helper",
+ "name": "Old Helper",
+ "system_prompt": "Be kind.",
+ "model": "qwen2.5:7b"
+}

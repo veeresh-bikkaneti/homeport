@@ -117,6 +117,34 @@ function stamp() {
   $("clock").textContent = "Updated " + new Date().toLocaleTimeString();
 }
 
+function show(view) {
+  render(view);
+  setPage("live");
+  stamp();
+}
+
+// The server pushes each new view (server-sent events, read with fetch so the run token stays in a header).
+// If the stream can't be opened or ends, polling takes over.
+async function follow() {
+  try {
+    const res = await fetch("/api/events", { cache: "no-store", headers: { "X-Homeport-Token": token } });
+    if (!res.ok || !res.body) throw new Error("no stream");
+    const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += value;
+      const events = buffer.split("\n\n");
+      buffer = events.pop();
+      if (events.length) show(JSON.parse(events[events.length - 1].slice("data: ".length)));
+    }
+  } catch {
+    // poll() reports a real outage.
+  }
+  poll();
+}
+
 // One request at a time: the next poll starts only after this one ends.
 async function poll() {
   let delay = RETRY_MS;
@@ -127,9 +155,7 @@ async function poll() {
     if (state === "live") setPage("stale");
   }
   if (view) {
-    render(view);
-    setPage("live");
-    stamp();
+    show(view);
     const secs = Number(view.refresh_s) || 1;
     delay = Math.max(MIN_DELAY_MS, Math.round(secs * 1000));
   }
@@ -187,4 +213,4 @@ document.addEventListener("submit", (event) => {
 readToken();
 showConnecting();
 loadSnapshot();
-poll();
+follow();

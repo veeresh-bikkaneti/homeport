@@ -44,7 +44,9 @@ The pass-through sits between your agent and Ollama. Requests sent to it show up
 
 Home Chat and the built-in shell go through the pass-through on their own when Homeport is running, so their questions show on the Timeline too.
 
-Home Chat writes each reply as the model produces it. The small line under a reply counts tokens and tokens per second while it writes. When it finishes, it shows the count, the speed, the total time and the time to the first word, all from Ollama's own timings where Ollama gives them. **Stop** hangs up on the model and keeps what was already written. If you press it before the first word appears, the model stops as soon as that word is ready.
+The page gets new readings pushed from Homeport (server-sent events, using this run's token) and goes back to asking on a timer if that stream drops. `/api/telemetry` gives the same readings as JSON: hardware figures and each request's token counts and timings, never any prompt or reply text. A figure Homeport does not have is `null`.
+
+Home Chat writes each reply as the model produces it. The small line under a reply counts tokens and tokens per second while it writes. When it finishes, it shows the count, the speed, the total time, the time to the first token and, when a model thinks first, the time to the first word, all from Ollama's own timings where Ollama gives them. **Stop** hangs up on the model and keeps what was already written. If you press it before the first word appears, the model stops as soon as that word is ready.
 
 ## What `--once` prints
 
@@ -160,6 +162,8 @@ Home Chat is a family chat page with personas. It is on however Homeport starts:
 - Long messages are fine. One message can hold up to 100,000 characters, as long as it fits the window of the model that is loaded. If it doesn't, Home Chat refuses it and tells you both numbers: how long yours is and roughly how much fits next to the persona's instructions and notes. Nothing gets cut behind your back. (If the model isn't loaded yet, Homeport can't know its window, so that first message goes through unchecked, and in a very long chat the model may miss some older messages.)
 - Chat personas cannot edit files or run tools.
 - When a thinking model returns reasoning (`thinking`, `reasoning`, or `reasoning_content`), Home Chat shows it folded under the answer (closed by default). Thinking is display-only and is never saved to chat history or sent back to the model.
+- Chats are kept on this PC in one small SQLite database per persona (`chat.db`). Saving a reply only adds rows. A chat from an older version moves over the first time it is opened, and Hard reset deletes the database.
+- If an embedding model such as `nomic-embed-text` is installed in Ollama, Home Chat also looks back by meaning, so a question can find an earlier line that uses none of its words. Without one, it matches words.
 - Stop hangs up on the model, so it stops working too. Your question and whatever it had written so far stay in the chat, so if they should not, use Hard reset for that persona. If you press Hard reset while the model is still thinking, the late reply is dropped instead of bringing the chat back.
 - Home Chat answers on this PC only. There is no flag to open it to other devices in this version: the Homeport page carries the key to the run controls, so a wider address would need its own chat-only door first. The model has to be on this PC too: your saved facts go out with every message, so Home Chat refuses to talk to an `OLLAMA_API_BASE` that is not `localhost`, `127.0.0.1` or `::1`, and says so in the server log.
 

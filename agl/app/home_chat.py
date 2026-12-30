@@ -101,7 +101,8 @@ def _frames(pieces, save, notice, offer, started, clock):
                 saved = True
                 save("".join(text))
                 yield _done(piece, "".join(thinking).strip(), notice(piece), offer, clock() - started,
-                            None if first_word is None else first_word - started)
+                            None if first_word is None else first_word - started,
+                            None if first is None else first - started)
                 return
         yield chat_stream.frame("error", error="the model stopped before it finished")
     except core.ModelError as exc:
@@ -114,7 +115,8 @@ def _frames(pieces, save, notice, offer, started, clock):
             save("".join(text))
 
 
-def _done(final, thinking, notice, offer, total_s, first_word_s):
+def _done(final, thinking, notice, offer, total_s, first_word_s, ttft_s):
     return chat_stream.frame("done", **chat_stream.timings(final), total_s=round(total_s, 1),
                              first_word_s=None if first_word_s is None else round(first_word_s, 1),
+                             ttft_s=None if ttft_s is None else round(ttft_s, 1),
                              thinking=thinking, notice=notice, remember=offer)

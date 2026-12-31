@@ -11,6 +11,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import edit_eval_trial  # noqa: E402
 
+import agl.app.agent as agent_shell  # noqa: E402
 from agl.app import agent_code, recover, step_runner  # noqa: E402
 
 PARSE = "error parsing tool call: invalid character 'W' looking for beginning of value (500)"
@@ -70,6 +71,41 @@ def talk(fleet, env, turns=1):
 
     asyncio.run(main())
     return replies, said
+
+
+class BadToolCall(unittest.TestCase):
+    """The harness words the same dead end another way. Messages copied from real runs (gate #315)."""
+
+    REAL = (
+        "model output error: invalid tool call error (invalid_args) argument Overwrite not found",
+        "model output error: invalid tool call error (invalid_args) C:/w/test.txt does not exist",
+        "model output error: invalid tool call error (unknown_tool) unknown tool name: `search_file`",
+    )
+
+    def test_each_real_message_gets_a_fresh_agent_and_a_retry(self):
+        for error in self.REAL:
+            with self.subTest(error=error):
+                fleet = Fleet(1, error)
+                replies, said = talk(fleet, ON)
+                self.assertEqual(replies, ["done"])
+                self.assertEqual((fleet.opened, len(said)), (2, 1))
+
+
+class InteractiveShell(unittest.TestCase):
+    """The shell run.py opens, not code_agent.py's. It had no recovery at all (#398)."""
+
+    def test_a_bad_tool_call_is_retried_on_a_fresh_agent(self):
+        fleet, typed, printed = Fleet(1, BadToolCall.REAL[0]), ["task", "exit"], []
+        sdk = mock.Mock(Agent=lambda config: fleet())
+        with mock.patch.dict("sys.modules", {"google.antigravity": sdk}), mock.patch.dict("os.environ", clear=False) as env:
+            env.pop("AGL_TOOLCALL_RECOVER", None)
+            asyncio.run(agent_shell._run_shell("m", object(), {"left": False}, ports=mock.Mock(MAX_SHELL_FAILURES=3), input_fn=lambda _: typed.pop(0),
+                                               out=lambda text="", **_: printed.append(str(text))))
+        screen = "\n".join(printed)
+        self.assertIn(recover.notice(1, recover.LIMIT), screen)
+        self.assertIn("done", screen)
+        self.assertNotIn("Error during response", screen)
+        self.assertEqual(fleet.opened, 2)
 
 
 class Recover(unittest.TestCase):

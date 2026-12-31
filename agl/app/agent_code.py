@@ -148,7 +148,7 @@ def agent_config(sdk, base_url, model, workspace_dir, system=None):
     """The config for a chat agent. `system` is set only for step mode, which runs the run.py shell's prompt."""
     lookup = getattr(sdk, "capabilities_of", None)
     reported = lookup(model, base_url) if lookup else None
-    capabilities = sdk.CapabilitiesConfig(enabled_tools=[]) if core_capabilities.tools_off(model, reported) else None
+    capabilities = sdk.CapabilitiesConfig(enabled_tools=core_capabilities.shell_tools(model, reported))
     kwargs = {"model": model, "base_url": base_url, "workspaces": [workspace_dir],
               "policies": agent_policy.policies_for(sdk.policy, os.environ, warn=agent_policy.announce), "capabilities": capabilities}
     if system:

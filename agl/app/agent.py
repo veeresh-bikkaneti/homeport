@@ -361,6 +361,13 @@ def _shell_config(model, base_url, workspace_dir, policy, capabilities, ports, c
     return kwargs
 
 
+def _offered(capabilities, CapabilitiesConfig):
+    """What the SDK may offer the model: `capabilities` when tools are held back, else our named tools."""
+    if capabilities is not None or CapabilitiesConfig is None:
+        return capabilities
+    return CapabilitiesConfig(enabled_tools=list(core_capabilities.SHELL_TOOLS))
+
+
 def _custom_tools(capabilities, ports):
     """The tools we hand the SDK: none when capabilities are held back (Gemma under Ollama)."""
     return [bind_verify_claims(ports)] if capabilities is None else []
@@ -504,8 +511,9 @@ async def _run_agent_session(model, base_url, leave, *, ports, out, input_fn=Non
     endpoint = homeport_life.chat_endpoint(base_url, ports=ports)
 
     def make_config(with_tools):
-        return LocalOpenAIAgentConfig(**_shell_config(
-            model, endpoint, workspace_dir, policy, capabilities, ports, custom_tools=with_tools))
+        kwargs = _shell_config(
+            model, endpoint, workspace_dir, policy, capabilities, ports, custom_tools=with_tools)
+        return LocalOpenAIAgentConfig(**{**kwargs, "capabilities": _offered(capabilities, CapabilitiesConfig)})
 
     tools = _custom_tools(capabilities, ports)
     fixed = prompt_fit.fixed_tokens(MAIN_SYSTEM_PROMPT, tools)

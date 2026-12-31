@@ -2,6 +2,7 @@
 // Components import only ../ui/dom.js. The shell imports the components and mounts them.
 import * as status from "../components/status.js";
 import * as island from "../components/island.js";
+import * as story from "../components/story.js";
 import * as path from "../components/path.js";
 import * as budget from "../components/budget.js";
 import * as needs from "../components/needs.js";
@@ -23,6 +24,7 @@ const COMMANDS_READY = true;
 const SLOTS = [
   ["status", status],
   ["island", island],
+  ["story", story],
   ["path", path],
   ["budget", budget],
   ["needs", needs],

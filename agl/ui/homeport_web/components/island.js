@@ -1,8 +1,14 @@
-// Island scene and the story lines under it.
+// Island scene. The words about it live in story.js.
 // Layer: components. Imports only ../ui/dom.js.
-import { el, button } from "../ui/dom.js";
+import { el } from "../ui/dom.js";
 
-let refs = null;
+export function mount(root) {
+  root.textContent = "";
+  const box = el("section", "island");
+  box.setAttribute("aria-label", "Island");
+  box.append(scene());
+  root.append(box);
+}
 
 function scene() {
   const canvas = el("canvas", "scene");
@@ -12,26 +18,7 @@ function scene() {
   return canvas;
 }
 
-export function mount(root) {
-  root.textContent = "";
-  const box = el("section", "island");
-  box.setAttribute("aria-label", "Island");
-  const drawn = scene();
-  const list = el("ol", "story");
-  box.append(drawn, list);
-  root.append(box);
-  refs = { box, list };
-}
-
 export function update(view) {
-  if (!refs) return;
-  refs.box.setAttribute("data-state", view.state || "");
-  refs.list.textContent = "";
-  for (const line of view.lines || []) {
-    const item = el("li", "line");
-    item.setAttribute("data-tone", line.tone || "muted");
-    item.append(el("p", "line-plain", line.plain || ""), el("p", "line-raw", line.raw || ""));
-    if (line.action) item.append(button(line.action.label || "", line.action.cmd || ""));
-    refs.list.append(item);
-  }
+  const box = document.querySelector(".island");
+  if (box) box.setAttribute("data-state", view.state || "");
 }

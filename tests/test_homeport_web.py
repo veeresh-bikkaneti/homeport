@@ -24,6 +24,7 @@ EXPECTED_FILES = [
     "ui/dom.js",
     "components/status.js",
     "components/island.js",
+    "components/story.js",
     "scene/island-view.js",
     "components/path.js",
     "components/budget.js",
@@ -76,7 +77,7 @@ class HomeportWebTests(unittest.TestCase):
 
     def test_index_puts_the_live_pane_beside_the_screens(self):
         text = read(INDEX)
-        self.assertRegex(text, r'<aside class="pane"[^>]*data-slot="live"')
+        self.assertRegex(text, r'<aside class="pane"[^>]*>\s*<div data-slot="island"></div>\s*<div data-slot="live">')
         self.assertIn('<nav class="side"', text)
         self.assertIn('<header class="top">', text)
 

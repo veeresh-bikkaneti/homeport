@@ -203,7 +203,7 @@ async def _run_shell(model, agent_config, leave, *, ports, out, input_fn=None, w
                 if step_shell.is_steps(user_input):
                     await step_shell.handle(user_input, **steps_kw)
                     continue
-                held = await _send_turn(agent, user_input, model, steps_kw, window=window, fixed=fixed, history=history)
+                held = await _send_turn(agent, paths.relative_file_urls(user_input, workspace), model, steps_kw, window=window, fixed=fixed, history=history)
                 if held is None:
                     continue
                 history, failures = held, 0

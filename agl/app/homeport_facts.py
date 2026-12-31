@@ -132,7 +132,8 @@ def context_max(ports, loaded, gpu):
 def installed(ports, gb):
     shows = [window_fit.MAX_KV_SHOWS]
     return [{"name": d["name"], "fit": homeport_commands.fit_of(d.get("size_gb"), gb,
-                                                                kv_gb=_kv_gib(ports, d["name"], d.get("size_gb"), shows))}
+                                                                kv_gb=_kv_gib(ports, d["name"], d.get("size_gb"), shows)),
+             "size_gb": d.get("size_gb")}
             for d in ports.ollama.installed_details().values()]
 
 

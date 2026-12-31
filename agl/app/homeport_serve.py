@@ -7,6 +7,7 @@ sibling app modules and the standard library.
 
 import contextlib
 import functools
+import json
 import os
 import signal
 import time
@@ -26,6 +27,20 @@ def capture(meta, data):
     meta["id"] = redesign_seams.SESSION.new_id()
     source = redesign_seams.HOME_CHAT if meta.get("agent") == "home-chat" else redesign_seams.AGENT
     redesign_seams.SESSION.record(meta["id"], source, data)
+    if source == redesign_seams.HOME_CHAT:
+        meta.update(_split(data))
+
+
+def _split(data):
+    """About how many tokens of a Home Chat request are persona notes and how many are chat. Numbers only,
+    at four characters a token, which is why the page says "about"."""
+    try:
+        messages = json.loads(data.decode("utf-8"))["messages"]
+        sizes = [(m.get("role") == "system", len(str(m.get("content") or ""))) for m in messages]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return {}
+    return {"notes_tokens": sum(n for system, n in sizes if system) // 4,
+            "chat_tokens": sum(n for system, n in sizes if not system) // 4}
 
 
 def _keep_error(meta, final):

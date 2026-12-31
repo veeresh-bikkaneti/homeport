@@ -85,6 +85,7 @@ class Captured(unittest.TestCase):
         self.send(PROMPT, "homeport-home-chat")
         row = self.rows[-1]
         self.assertEqual(row["agent"], "home-chat")
+        self.assertEqual((row["notes_tokens"], row["chat_tokens"]), (0, len(PROMPT) // 4))
         self.assertEqual(self.session.exact(row["id"])["request"], Stub.seen[-1])
 
     def test_agent_requests_are_not_held_until_asked_and_are_dropped_when_switched_off(self):

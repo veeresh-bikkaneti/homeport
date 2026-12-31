@@ -48,7 +48,8 @@ def run_doctor(*, ports, out):
     except Exception:
         models = None
     if models:
-        out(f"Models installed: {', '.join(models[:3])}")
+        more = f" and {len(models) - 3} more" if len(models) > 6 else ""
+        out(f"Models installed: {', '.join(models[:3] if more else models)}{more}")
     elif models is None:
         out("Models installed: not reported")
     else:

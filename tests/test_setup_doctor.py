@@ -64,6 +64,13 @@ class Doctor(unittest.TestCase):
         self.assertIn("Models installed: qwen2.5:14b", text)
         self.assertIn("Next: python run.py", text)
 
+    def test_up_to_six_models_are_all_listed_and_more_are_counted(self):
+        for count, want in ((6, "Models installed: m1, m2, m3, m4, m5, m6"),
+                            (7, "Models installed: m1, m2, m3 and 4 more")):
+            lines = []
+            doctor.run_doctor(ports=_ports(loaded=[f"m{i}" for i in range(1, count + 1)]), out=lines.append)
+            self.assertEqual(_models_lines(lines), [want])
+
     def test_empty_version_reports_not_reported_without_crashing(self):
         lines = []
         code = doctor.run_doctor(ports=_ports(version=""), out=lines.append)

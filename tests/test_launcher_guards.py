@@ -71,6 +71,13 @@ def _fake_system_home(tmp, env_var="WINDIR"):
 @unittest.skipUnless(WIN, "the launchers and the guard are Windows-only")
 @real_tool
 class BatGuards(unittest.TestCase):
+    def test_a_refused_folder_gets_no_run_log(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_root, blocked = _fake_system_home(tmp)
+            proc = _run([sys.executable, "run.py"], blocked, {"WINDIR": str(fake_root), "HOMEPORT_NO_RUN_LOG": ""})
+            self.assertIn(PY_GUARD_TEXT, proc.stdout + proc.stderr)
+            self.assertFalse((blocked / "logs").exists())
+
     def test_run_bat_blocks_a_system_folder(self):
         with tempfile.TemporaryDirectory() as tmp:
             fake_root, blocked = _fake_system_home(tmp)

@@ -38,6 +38,18 @@ class FakeServer:
         self.shut = True
 
 
+class TestTelemetryToken(unittest.TestCase):
+    def _get(self, headers):
+        handlers = dict(HANDLERS, telemetry=lambda: {"requests": 0})
+        return hs.route("GET", "/api/telemetry", "127.0.0.1:11436", headers, None, handlers=handlers,
+                        assets=ASSETS, token=TOKEN, loopback_host=relay_trim.loopback_host)[0]
+
+    def test_needs_the_run_token(self):
+        self.assertEqual(self._get({}), 403)
+        self.assertEqual(self._get({"X-Homeport-Token": "wrong"}), 403)
+        self.assertEqual(self._get({"X-Homeport-Token": TOKEN}), 200)
+
+
 class TestHostAndMethods(unittest.TestCase):
     def test_foreign_host_is_403(self):
         status, _, _ = _call(host="evil.example")

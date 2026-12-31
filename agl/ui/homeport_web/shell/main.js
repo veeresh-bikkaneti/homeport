@@ -1,4 +1,4 @@
-// Shell: owns the page states, the poll loop, the clock and the command gate.
+// Shell: owns the page states, the poll loop, the clock, the command gate and the hash screens.
 // Components import only ../ui/dom.js. The shell imports the components and mounts them.
 import * as status from "../components/status.js";
 import * as island from "../components/island.js";
@@ -9,6 +9,7 @@ import * as timeline from "../components/timeline.js";
 import * as inspector from "../components/inspector.js";
 import * as commandBar from "../components/command-bar.js";
 import * as homeChat from "../components/home-chat.js";
+import * as live from "../components/live.js";
 import { say, ask, post } from "../ui/actions.js";
 import { $ } from "../ui/dom.js";
 import { playIsland } from "../scene/island-view.js";
@@ -26,7 +27,9 @@ const SLOTS = [
   ["inspector", inspector],
   ["command-bar", commandBar],
   ["home-chat", homeChat],
+  ["live", live],
 ];
+const SCREENS = ["chat", "monitor", "agents", "models", "log"];
 const MIN_DELAY_MS = 500;
 const RETRY_MS = 3000;
 const MOTION_VALUES = ["auto", "on", "off"];
@@ -46,6 +49,23 @@ function readToken() {
 
 function slotEl(name) {
   return document.querySelector(`[data-slot="${name}"]`);
+}
+
+// The hash picks one screen. Unknown or empty hashes show Chat.
+function currentScreen() {
+  const name = window.location.hash.slice(1);
+  return SCREENS.includes(name) ? name : "chat";
+}
+
+function showScreen() {
+  const active = currentScreen();
+  for (const section of document.querySelectorAll("[data-screen]")) {
+    section.hidden = section.getAttribute("data-screen") !== active;
+  }
+  for (const link of document.querySelectorAll("[data-screen-link]")) {
+    if (link.getAttribute("data-screen-link") === active) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
 }
 
 async function getJson(url) {
@@ -108,7 +128,8 @@ function applyGate() {
 function render(view) {
   if (!mounted) mountAll();
   lastView = view;
-  const shown = { ...view, picked };
+  // page tells the components whether the view is stale, so they add no new samples.
+  const shown = { ...view, picked, page: state };
   for (const [, comp] of SLOTS) comp.update(shown);
   applyGate();
 }
@@ -210,7 +231,9 @@ document.addEventListener("submit", (event) => {
   route(line);
 });
 
+window.addEventListener("hashchange", showScreen);
 readToken();
 showConnecting();
+showScreen();
 loadSnapshot();
 follow();

@@ -243,7 +243,8 @@ def page_handlers(ports, host, live, control, actions, chat=None):
     session = redesign_seams.SESSION
     snap = host.server.cached(lambda: dict(homeport_facts.extras(
         ports, host, snapshot(ports, live), control.project, live.port), sysload=host.sysload(),
-        held=session.held_ids(), errored=session.error_ids(), record_text=session.agent_capture()))
+        held=session.held_ids(), errored=session.error_ids(), record_text=session.agent_capture(),
+        switched_model=session.switched_model()))
     handlers = {"snapshot": snap,
                 "telemetry": lambda: telemetry.build(snap()),
                 "view": lambda: {**homeport_view.build(snap()), "login": homeport_facts.login_view(host)},

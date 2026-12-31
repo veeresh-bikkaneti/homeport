@@ -111,6 +111,26 @@ class Captured(unittest.TestCase):
         self.assertNotIn(FAULT, everything)
         self.assertTrue(view["screens"]["monitor"]["requests"][0]["has_exact"])
         self.assertTrue(view["screens"]["monitor"]["requests"][0]["has_error_text"])
+        new = {key: view["screens"]["monitor"]["requests"][0][key]
+               for key in ("first_word", "load", "settings", "split", "speed_note", "context_note")}
+        self.assertEqual(set(new), {"first_word", "load", "settings", "split", "speed_note", "context_note"})
+        spilled = json.dumps([new, view["screens"]["monitor"]["spill"], view["live"]["note"]])
+        self.assertNotIn(PROMPT, spilled)
+        self.assertNotIn(FAULT, spilled)
+
+    def test_the_settings_the_request_sent_are_kept_as_numbers_and_the_row_has_no_text(self):
+        body = json.dumps({"model": "m:1", "messages": [{"role": "user", "content": PROMPT}],
+                           "options": {"temperature": 0.3, "num_ctx": 4096, "stop": ["x"]}}).encode()
+        request = urllib.request.Request(self.url, data=body, headers={"User-Agent": "aider/1.0",
+                                                                       "Content-Type": "application/json"})
+        urllib.request.urlopen(request, timeout=10).read()
+        self.assertTrue(self.done.acquire(timeout=10))
+        row = self.rows[-1]
+        self.assertEqual(row["temperature"], 0.3)
+        self.assertEqual(row["num_ctx"], 4096)
+        self.assertNotIn("top_p", row)
+        self.assertGreaterEqual(row["first_word_s"], 0)
+        self.assertNotIn(PROMPT, json.dumps(row))
 
     def test_rows_from_an_earlier_run_offer_nothing_to_show(self):
         view = homeport_view.build({"requests": [{"model": "m:1", "status": "Done", "id": "old"}]})

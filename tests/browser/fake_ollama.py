@@ -115,6 +115,12 @@ class FakeOllama:
         with self._lock:
             return [row["body"] for row in self.requests if row["path"] == "/api/chat" and row["method"] == "POST"]
 
+    def saw(self, text):
+        """True when a request that arrived, on any route, carries `text` somewhere in its JSON body."""
+        with self._lock:
+            return any(text in json.dumps(row["body"], ensure_ascii=False)
+                       for row in self.requests if row["body"] is not None)
+
     def clear(self):
         with self._lock:
             self.requests.clear()

@@ -4,23 +4,29 @@ Ported from the mockup's check_mockup.py, but run against the REAL page: `python
 subprocess with OLLAMA_API_BASE pointing at tests/browser/fake_ollama.py (two models, every request kept).
 
 Run:    python tests/browser/check_redesign.py
-Output: one line per check: "PASS n name", "FAIL n name: why", or "SKIP n: why a script cannot do it".
+Output: one line per check: "PASS n name: evidence", "FAIL n name: cause" or "SKIP n: why a script cannot do it".
 Exit 1 when any check FAILs. A feature that is not built yet FAILs; it does not crash the run.
 
+Each check gets a new browser context and page, and runs its own setup, so one failure cannot leave the next
+check on a half-finished screen. The Homeport server is shared (it holds the saved personas), and the checks that
+need a clean server start their own copy in a folder of their own.
+
 Durable run folder (not deleted): .agl-run/redesign/home-d/run-<time>/ holds the HOMEPORT_HOME, the Homeport
-output log and the screenshots. Stop: `python homeport.py stop` with the same HOMEPORT_HOME (done for you).
+output log and the screenshots. The server is stopped for you at the end.
 """
 
 import hashlib
 import io
-import os
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
 import threading
 import time
+import urllib.error
+import urllib.request
 from datetime import datetime
 from pathlib import Path
 
@@ -35,6 +41,7 @@ from fake_ollama import MODEL_1, MODEL_2, FakeOllama  # noqa: E402
 WORKTREE = HERE.parents[1]
 REPO_ROOT = WORKTREE.parents[1]  # worktrees live in .worktrees/ under the homeport-e2e folder
 RUNS = REPO_ROOT / ".agl-run" / "redesign" / "home-d"
+FIXTURE = HERE.parent / "fixtures" / "old_persona_v1"  # a real old-format persona folder, never edited
 BASE_COMMIT = "2e68d04"  # the contract's base; the island model must match it
 PORT = 11520
 MENU = ["Chat", "Monitor", "Agents", "Models", "Log"]
@@ -42,7 +49,11 @@ LIVE_LABELS = ["Tokens per second", "Context used", "Graphics card load", "Graph
 MSG_FIRST = "Plan the week: three evenings SENTINEL-7f3a"
 NOTE_TEA = "I like tea"
 NOTE_KEEP = "Board game night is Friday"
-MOCKUP_CHAT_TITLE = "Plan the week"
+MOCKUP_CHAT_TITLE = "Plan the week five"  # check 5's own chat, so its title is unique in the run
+OLD_CHAT = f"{MOCKUP_CHAT_TITLE}: check five old chat"
+AGENT_MARK = "SENTINEL-9b2e agent request"  # sent only through the pass-through, never through Home Chat
+VIEWPORT = {"width": 1360, "height": 860}
+PANE = 'aside[aria-label="Live telemetry"]'  # the live pane (components/live.js, index.html)
 
 
 class CheckFail(Exception):
@@ -63,14 +74,15 @@ class Homeport:
         self.proc = None
         self.url = ""
         self.lines = []
+        self._log = None
 
     def start(self):
         self.home.mkdir(parents=True, exist_ok=True)
         self.proc = subprocess.Popen([sys.executable, "-u", "homeport.py", "--port", str(self.port)], cwd=WORKTREE,
                                      env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                      encoding="utf-8", errors="replace")
-        log = open(self.home / "homeport-output.log", "a", encoding="utf-8")  # noqa: SIM115 - closed in stop()
-        self._log = log
+        self._log = open(self.home / "homeport-output.log", "a", encoding="utf-8")  # noqa: SIM115 - closed in stop()
+        log = self._log
 
         def read():
             for line in self.proc.stdout:
@@ -91,6 +103,9 @@ class Homeport:
             time.sleep(0.2)
         raise RuntimeError("Homeport did not start: " + "".join(self.lines)[-300:])
 
+    def alive(self):
+        return self.proc is not None and self.proc.poll() is None
+
     def stop(self):
         subprocess.run([sys.executable, "homeport.py", "stop"], cwd=WORKTREE, env=self.env, timeout=90,
                        capture_output=True)
@@ -99,7 +114,7 @@ class Homeport:
                 self.proc.wait(timeout=30)
             except subprocess.TimeoutExpired:
                 self.proc.kill()
-        if getattr(self, "_log", None):
+        if self._log is not None:
             self._log.close()
             self._log = None
 
@@ -114,7 +129,7 @@ class Run:
         self.hp = Homeport(self.home, self.fake.base_url).start()
         self.pw = sync_playwright().start()
         self.browser = self.pw.chromium.launch(args=["--use-angle=d3d11", "--enable-gpu"])
-        self.context = self.browser.new_context(viewport={"width": 1360, "height": 860})
+        self.context = self.browser.new_context(viewport=VIEWPORT)
         self.page = self.open_page()
 
     def open_page(self):
@@ -124,7 +139,20 @@ class Run:
         page.wait_for_load_state("load")
         return page
 
+    def fresh_page(self):
+        """A new browser context and page for one check: no screen, cookies or emulation from the check before."""
+        if not self.hp.alive():
+            self.hp = Homeport(self.home, self.fake.base_url).start()
+        old = self.context
+        self.context = self.browser.new_context(viewport=VIEWPORT)
+        self.page = self.open_page()
+        try:
+            old.close()
+        except PlaywrightError:
+            pass
+
     def restart(self):
+        """Stop and start the server on the same folder (a real restart), then open a new page."""
         self.hp.stop()
         self.hp = Homeport(self.home, self.fake.base_url).start()
         self.page.close()
@@ -134,7 +162,7 @@ class Run:
         self.page.screenshot(path=str(self.shots / name), full_page=False)
 
     def close(self):
-        for step in (lambda: self.page.close(), lambda: self.browser.close(), lambda: self.pw.stop(),
+        for step in (lambda: self.context.close(), lambda: self.browser.close(), lambda: self.pw.stop(),
                      lambda: self.hp.stop(), lambda: self.fake.stop()):
             try:
                 step()
@@ -159,6 +187,10 @@ def need(locator, what, timeout=5000):
 
 def click(page, name, what=None):
     need(named(page, name), what or f"'{name}' control").click()
+
+
+def click_re(page, pattern):
+    need(page.get_by_role("button", name=pattern).first, f"button matching {pattern.pattern}").click()
 
 
 def send(page, text):
@@ -192,20 +224,25 @@ def name_field(page):
     return page.get_by_label("Name", exact=True).or_(page.get_by_label("New persona name", exact=True)).first
 
 
-def ensure_persona(r):
-    page = r.page
+def ensure_persona(page):
     if page.get_by_role("button", name=re.compile("Coding helper")).count() > 0:
         return
     click(page, "New persona", "'New persona' button")
     need(name_field(page), "persona name field").fill("Coding helper")
     page.get_by_label("Preferred model (optional)", exact=True).fill(MODEL_1)
     click(page, "Create persona", "'Create persona' button")
-    need(page.get_by_role("button", name=re.compile("Coding helper")), "persona 'Coding helper' in the list")
+    need(page.get_by_role("button", name=re.compile("Coding helper")).first, "persona 'Coding helper' in the list")
 
 
-def add_note(r, text):
+def open_fridge(page):
+    """The fridge is a drawer that starts shut; its one button opens it (and says 'What I know about you (n)')."""
+    if not page.get_by_label("New note", exact=True).is_visible():
+        click_re(page, re.compile(r"^What I know about you"))
+
+
+def add_note(page, text):
     """Stick a note on the fridge: type it, press Enter; if that did not save it, press 'Remember this'."""
-    page = r.page
+    open_fridge(page)
     field = page.get_by_label("New note", exact=True).or_(page.get_by_label("New fact", exact=True)).first
     need(field, "fridge note field ('New note')").fill(text)
     field.press("Enter")
@@ -215,14 +252,11 @@ def add_note(r, text):
         page.wait_for_timeout(300)
 
 
-def fridge_text(page):
-    return page.locator("body").inner_text()
-
-
-def ensure_note(r, text):
-    if text not in fridge_text(r.page):
-        add_note(r, text)
-    need(r.page.get_by_text(text).first, f"fridge note '{text}'")
+def ensure_note(page, text):
+    open_fridge(page)
+    if text not in page.locator("body").inner_text():
+        add_note(page, text)
+    need(page.get_by_text(text).first, f"fridge note '{text}'")
 
 
 def pick_model(page, model):
@@ -237,7 +271,7 @@ def pick_model(page, model):
         "button", name="Switch to this", exact=True).first.click()
 
 
-def tab_until(page, label, limit=90):
+def tab_until(page, label, limit=250):
     """Move focus with the Tab key only until the focused control's name is `label`."""
     for _ in range(limit):
         page.keyboard.press("Tab")
@@ -248,18 +282,36 @@ def tab_until(page, label, limit=90):
     raise CheckFail(f"Tab key could not reach '{label}' in {limit} presses")
 
 
-def readings_outside(page, width, height):
-    bad = []
+def live_readings(page, width, height):
+    """Each live reading must be on screen, judged from its bounding box inside the live pane (the aside)."""
+    pane = page.locator(PANE).first
+    if pane.count() == 0:
+        return ["no live pane (aside Live telemetry) on this screen"]
+    problems = []
     for label in LIVE_LABELS:
-        box = page.get_by_text(label, exact=True).first.bounding_box() if page.get_by_text(label, exact=True).count() else None
-        if box is None:
-            bad.append(f"'{label}' not on screen")
-        elif box["y"] < 0 or box["y"] + box["height"] > height or box["x"] < 0 or box["x"] + box["width"] > width:
-            bad.append(f"'{label}' is below the fold")
-    return bad
+        boxes = []
+        for found in (pane.get_by_text(label, exact=True), pane.locator(f'[aria-label^="{label}"]')):
+            for index in range(min(found.count(), 8)):
+                box = found.nth(index).bounding_box()
+                if box and box["width"] > 0 and box["height"] > 0:
+                    boxes.append(box)
+        if not boxes:
+            problems.append(f"'{label}' has no visible reading in the live pane")
+            continue
+        box = boxes[0]
+        if box["x"] < 0 or box["y"] < 0 or box["x"] + box["width"] > width or box["y"] + box["height"] > height:
+            problems.append(f"'{label}' is below the fold (y {round(box['y'])} of {height})")
+    return problems
 
 
-# ----- the checks: each takes the Run and returns None, or raises CheckFail / Skip -----------------------------
+def pass_through_url(r):
+    found = re.search(r"Pass-through on (http://[\d.]+:\d+)", "".join(r.hp.lines))
+    if not found:
+        raise CheckFail("the Homeport output names no pass-through address")
+    return found.group(1)
+
+
+# ----- the checks: each takes the Run and returns evidence text, or raises CheckFail / Skip ----------------------
 def check_01_layout(r):
     page = r.page
     problems = []
@@ -271,22 +323,22 @@ def check_01_layout(r):
             scroll = page.evaluate("() => document.documentElement.scrollHeight - window.innerHeight")
             if scroll > 1:
                 problems.append(f"{width}x{height} {screen}: the page scrolls {scroll}px")
-            problems += [f"{width}x{height} {screen}: {p}" for p in readings_outside(page, width, height)]
+            problems += [f"{width}x{height} {screen}: {p}" for p in live_readings(page, width, height)]
         click(page, "Chat")
         page.mouse.move(width * 0.4, height * 0.5)
         page.mouse.wheel(0, 600)
         page.wait_for_timeout(300)
-        problems += [f"{width}x{height} middle scrolled: {p}" for p in readings_outside(page, width, height)]
+        problems += [f"{width}x{height} middle scrolled: {p}" for p in live_readings(page, width, height)]
         page.mouse.wheel(0, -600)
         r.shot(f"layout-{width}.png")
-    page.set_viewport_size({"width": 1360, "height": 860})
+    page.set_viewport_size(VIEWPORT)
     if problems:
         raise CheckFail("; ".join(problems[:6]))
+    return "readings inside the viewport on 5 screens at 1360x860 and 1117x868, and after the middle scrolls"
 
 
 def check_02_click_and_keyboard(r):
     page = r.page
-    page.set_viewport_size({"width": 1360, "height": 860})
     problems = []
     for screen in MENU:
         click(page, screen)
@@ -302,8 +354,12 @@ def check_02_click_and_keyboard(r):
             problems.append(f"{screen} did not open by keyboard")
     tab_until(page, "Pause")
     page.keyboard.press("Enter")
-    need(page.get_by_role("button", name="Resume", exact=True), "'Resume' after Pause by keyboard")
-    page.get_by_role("button", name="Resume", exact=True).click()
+    try:
+        need(page.get_by_role("button", name="Resume", exact=True), "'Resume' after Pause by keyboard")
+    finally:
+        resume = page.get_by_role("button", name="Resume", exact=True)
+        if resume.count():
+            resume.first.click()  # leave the wave running for the checks after this one
     tab_until(page, "New persona")
     page.keyboard.press("Enter")
     if not name_field(page).is_visible():
@@ -311,14 +367,15 @@ def check_02_click_and_keyboard(r):
     page.keyboard.press("Escape")
     if problems:
         raise CheckFail("; ".join(problems))
+    return "5 menu items open by click and by Tab+Enter; Pause, Resume and New persona work by keyboard"
 
 
 def check_03_switch_model_keeps_chat(r):
     page = r.page
-    ensure_persona(r)
+    ensure_persona(page)
     send(page, MSG_FIRST)
     need(page.get_by_text(f"Sample reply from {MODEL_1}").first, "reply from the first model")
-    ensure_note(r, NOTE_TEA)
+    ensure_note(page, NOTE_TEA)
     mark = len(r.fake.chat_requests())
     click(page, "Switch model", "'Switch model' link")
     pick_model(page, MODEL_2)
@@ -335,18 +392,20 @@ def check_03_switch_model_keeps_chat(r):
     missing = [what for what in (MSG_FIRST, f"Sample reply from {MODEL_1}", NOTE_TEA) if what not in text]
     if missing:
         raise CheckFail(f"the request to {MODEL_2} lacks: {', '.join(missing)}")
+    return f"captured request went to {MODEL_2} with the chat so far and the fridge note"
 
 
 def check_04_fridge_note_in_request(r):
     page = r.page
-    ensure_persona(r)
-    ensure_note(r, NOTE_TEA)
-    ensure_note(r, NOTE_KEEP)
+    ensure_persona(page)
+    ensure_note(page, NOTE_TEA)
+    ensure_note(page, NOTE_KEEP)
     mark = len(r.fake.chat_requests())
     send(page, "Second question")
     body = last_body(wait_for_request(r, mark))
     if NOTE_TEA not in as_text(body):
         raise CheckFail(f"the fridge note '{NOTE_TEA}' is not in the captured request")
+    open_fridge(page)
     click(page, f"Take down: {NOTE_TEA}", f"'Take down: {NOTE_TEA}' button")
     page.wait_for_timeout(300)
     mark = len(r.fake.chat_requests())
@@ -354,66 +413,62 @@ def check_04_fridge_note_in_request(r):
     body = last_body(wait_for_request(r, mark))
     if NOTE_TEA in as_text(body):
         raise CheckFail(f"'{NOTE_TEA}' is still in the request after Take down")
+    return "note in the captured request; not in the request after Take down"
 
 
 def check_05_new_chat_and_archive(r):
     page = r.page
-    ensure_persona(r)
-    old_messages = [MSG_FIRST, "After the switch", "Second question", "Third question"]
+    ensure_persona(page)
+    send(page, OLD_CHAT)
+    need(page.get_by_text("Sample reply from").first, "reply to the old-chat message", timeout=12000)
     click(page, "New chat", "'New chat' button")
     mark = len(r.fake.chat_requests())
     send(page, "Fresh start")
     body = last_body(wait_for_request(r, mark))
-    sent = as_text(body.get("messages", []))
-    leaked = [m for m in old_messages if m in sent]
-    if leaked:
-        raise CheckFail(f"New chat sent old messages: {leaked}")
+    if OLD_CHAT in as_text(body.get("messages", [])):
+        raise CheckFail("New chat sent the old chat's message")
     need(page.get_by_role("button", name=re.compile(rf"^Archive: {MOCKUP_CHAT_TITLE}")),
-         f"chat list with 'Archive: {MOCKUP_CHAT_TITLE}'")
+         f"old chat 'Archive: {MOCKUP_CHAT_TITLE}' still in the list")
     click_re(page, re.compile(rf"^Archive: {MOCKUP_CHAT_TITLE}"))
     need(page.get_by_role("button", name="Archived (1)", exact=True), "'Archived (1)' after Archive")
     r.restart()
-    need(page.get_by_role("button", name="Archived (1)", exact=True), "'Archived (1)' after a restart")
-    click(page, "Archived (1)")
+    need(r.page.get_by_role("button", name="Archived (1)", exact=True), "'Archived (1)' after a restart")
+    click(r.page, "Archived (1)")
     click_re(r.page, re.compile(rf"^Bring back: {MOCKUP_CHAT_TITLE}"))
     r.restart()
     if r.page.get_by_role("button", name="Archived (1)", exact=True).count() > 0:
         raise CheckFail("'Bring back' did not survive a restart: still 'Archived (1)'")
-
-
-def click_re(page, pattern):
-    need(page.get_by_role("button", name=pattern).first, f"button matching {pattern.pattern}").click()
+    return "New chat request had none of the old message; Archive and Bring back survived a restart"
 
 
 def check_06_old_format_folder(r):
-    persona_files = list(r.home.rglob("persona.json"))
-    if not persona_files:
-        raise CheckFail("no persona folder in the run to copy")
-    root = persona_files[0].parent.parent
-    legacy = r.home.parent / f"{r.home.name}-legacy"
-    shutil.rmtree(legacy, ignore_errors=True)  # a copy from an earlier run of this check, never the run folder
-    shutil.copytree(root, legacy / root.relative_to(r.home))
+    """A copy of tests/fixtures/old_persona_v1 in a personas folder of its own, on a server of its own."""
+    legacy = r.home.parent / f"{r.home.name}-legacy-{time.time_ns()}"  # a new folder: nothing is deleted
+    shutil.copytree(FIXTURE, legacy / "personas" / "old-helper")
     r.hp.stop()
     try:
         hp = Homeport(legacy, r.fake.base_url).start()
+        page = r.context.new_page()
+        page.set_default_timeout(6000)
         try:
-            page = r.context.new_page()
-            page.set_default_timeout(6000)
             page.goto(hp.url)
             page.wait_for_load_state("load")
-            click_re(page, re.compile("Coding helper"))
+            need(page.get_by_role("button", name=re.compile("Old Helper")).first,
+                 "persona 'Old Helper' from the copied old-format folder")
+            click_re(page, re.compile("Old Helper"))
+            open_fridge(page)  # the facts are in the fridge drawer
             body = page.locator("body").inner_text()
-            needed = [MSG_FIRST, "Sample reply from", "After the switch", "Second question", NOTE_TEA, NOTE_KEEP]
+            needed = [f"question {i}" for i in range(3)] + [f"answer {i}" for i in range(3)] + [
+                "The user lives in Leeds.", "The user has a cat called Miso."]  # what the fixture holds
             lost = [what for what in needed if what not in body]
-            page.close()
             if lost:
                 raise CheckFail(f"the old-format folder lost or hid: {', '.join(lost)}")
         finally:
+            page.close()
             hp.stop()
     finally:
         r.hp = Homeport(r.home, r.fake.base_url).start()
-        r.page.close()
-        r.page = r.open_page()
+    return "all 6 fixture messages and both fixture facts show"
 
 
 def flat(path_d):
@@ -421,29 +476,32 @@ def flat(path_d):
     return len(set(numbers[1::2])) <= 1
 
 
+def wave_shape(wave):
+    return wave.evaluate("e => [...e.querySelectorAll('path,polyline')].map(p => p.getAttribute('d') || "
+                         "p.getAttribute('points') || '').join(' ')")
+
+
 def check_07_waves(r):
-    """Its own fresh Homeport, so the wave has no history: idle is flat, a known reply draws a line."""
+    """Its own fresh server: idle is flat and says 'not reported'; a reply with a known speed draws a peak."""
     r.hp.stop()
-    fresh = Homeport(r.home.parent / f"{r.home.name}-waves", r.fake.base_url).start()
+    fresh = Homeport(r.home.parent / f"{r.home.name}-waves-{time.time_ns()}", r.fake.base_url).start()
     page = r.context.new_page()
     try:
         page.set_default_timeout(6000)
         page.goto(fresh.url)
         page.wait_for_load_state("load")
+        ensure_persona(page)
         page.wait_for_timeout(1500)
-        wave = page.locator('svg[aria-label^="Tokens per second"]').first
-        need(wave, "tokens-per-second wave")
-        idle_d = wave.evaluate("e => [...e.querySelectorAll('path,polyline')].map(p => p.getAttribute('d') || p.getAttribute('points') || '').join(' ')")
+        wave = page.locator(f'{PANE} svg[aria-label^="Tokens per second"]').first
+        need(wave, "tokens-per-second wave in the live pane")
         problems = []
-        if not flat(idle_d):
+        if not flat(wave_shape(wave)):
             problems.append("idle wave is not flat")
-        if "Not reported" not in page.locator('svg[aria-label^="Tokens per second"]').first.get_attribute("aria-label"):
-            problems.append("a missing speed reading does not say 'Not reported'")
-        page.get_by_label("Message", exact=True).fill("Peaks please")
-        page.get_by_role("button", name="Send", exact=True).click()
-        need(page.get_by_text("10 tok/s").first, "known speed '10 tok/s' from the fixture reply", timeout=12000)
-        busy_d = wave.evaluate("e => [...e.querySelectorAll('path,polyline')].map(p => p.getAttribute('d') || p.getAttribute('points') || '').join(' ')")
-        if flat(busy_d):
+        if "not reported" not in (wave.get_attribute("aria-label") or "").lower():
+            problems.append("a missing speed reading does not say 'not reported'")
+        send(page, "Peaks please")
+        need(page.get_by_text("10 tok/s").first, "known speed '10 tok/s' from the fake's reply", timeout=12000)
+        if flat(wave_shape(wave)):
             problems.append("the wave after a known reply is flat: no peak was drawn")
         if problems:
             raise CheckFail("; ".join(problems))
@@ -451,8 +509,7 @@ def check_07_waves(r):
         page.close()
         fresh.stop()
         r.hp = Homeport(r.home, r.fake.base_url).start()
-        r.page.close()
-        r.page = r.open_page()
+    return "idle wave flat; 'not reported' shown; the 10 tok/s reply drew a peak"
 
 
 MONITOR_WORDS = ["Tokens per second", "Context used", "spill", "Settings", "health", "Recent requests", "split"]
@@ -460,6 +517,9 @@ MONITOR_WORDS = ["Tokens per second", "Context used", "spill", "Settings", "heal
 
 def check_08_monitor(r):
     page = r.page
+    ensure_persona(page)
+    send(page, "Monitor check")
+    need(page.get_by_text("Sample reply from").first, "reply so Monitor has a request", timeout=12000)
     click(page, "Monitor")
     page.wait_for_timeout(300)
     body = page.locator("body").inner_text().lower()
@@ -470,28 +530,51 @@ def check_08_monitor(r):
     if pickers.count() == 0:
         raise CheckFail("no request button named by its time (like 10:06) to pick")
     before = page.locator("body").inner_text()
-    pickers.first.click()
-    page.wait_for_timeout(300)
-    if page.locator("body").inner_text() == before:
-        raise CheckFail("picking a request did not change the panels")
+    for index in range(min(pickers.count(), 5)):
+        pickers.nth(index).click()
+        page.wait_for_timeout(300)
+        after = page.locator("body").inner_text()
+        if after != before:
+            return f"all {len(MONITOR_WORDS)} Monitor words shown; picking request {index + 1} changed the panels"
+    raise CheckFail("picking a request did not change the panels (tried the first 5)")
+
+
+AGENT_BOX = re.compile("Keep what my coding apps send", re.I)
 
 
 def check_09_agent_text_off_and_no_logs(r):
     page = r.page
     click(page, "Agents")
-    box = page.get_by_role("checkbox", name=re.compile("Keep what my coding apps send", re.I))
+    box = page.get_by_role("checkbox", name=AGENT_BOX)
     need(box, "'Keep what my coding apps send' checkbox")
     if box.is_checked():
         raise CheckFail("agent request text is on by default")
-    sentinel = "SENTINEL-7f3a"
+    payload = json.dumps({"model": MODEL_1, "stream": False,
+                          "messages": [{"role": "user", "content": AGENT_MARK}]}).encode()
+    request = urllib.request.Request(pass_through_url(r) + "/api/chat", data=payload, method="POST",
+                                     headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=30) as answer:
+            answer.read()
+    except (urllib.error.URLError, OSError) as error:
+        raise CheckFail(f"the pass-through did not answer the coding-app request: {error}") from None
+    time.sleep(0.5)
+    if not r.fake.saw(AGENT_MARK):
+        raise CheckFail("the marker never reached the fake Ollama, so the file scan proves nothing")
+    time.sleep(1)  # let the output-log reader write the last lines
     hits = []
-    for path in r.home.rglob("*"):
-        if not path.is_file() or path.suffix.lower() in (".db", ".sqlite", ".rvf") or "screens" in path.parts:
+    for path in sorted(r.home.rglob("*")):
+        if not path.is_file():
             continue
-        if sentinel.encode() in path.read_bytes():
-            hits.append(str(path.relative_to(r.home)))
+        rel = path.relative_to(r.home)
+        # Home Chat's own history store (personas/<id>/chat.db and its SQLite side files) is the one allowed place.
+        if rel.parts[:1] == ("personas",) and len(rel.parts) == 3 and rel.name.startswith("chat.db"):
+            continue
+        if AGENT_MARK.encode() in path.read_bytes():
+            hits.append(str(rel))
     if hits:
         raise CheckFail(f"prompt text found in: {', '.join(hits[:5])}")
+    return "marker reached the fake; it is in no file under HOMEPORT_HOME (Home Chat history excepted)"
 
 
 def check_10_island(r):
@@ -535,6 +618,7 @@ def check_10_island(r):
         page.evaluate(f"() => {{ {show} }}")
     if hidden_a != hidden_b:
         raise CheckFail("the island keeps drawing while the page is hidden (visibility emulated in the page)")
+    return "model hash matches the base; the island moves; it stops drawing while hidden (emulated)"
 
 
 def gpu_samples(count):
@@ -555,9 +639,9 @@ def check_11_idle_gpu(r):
     open_avg = gpu_samples(12)
     r.page.close()
     closed_avg = gpu_samples(12)
-    r.page = r.open_page()
     if open_avg - closed_avg > 5:
         raise CheckFail(f"idle GPU load {open_avg:.1f}% with the page open, {closed_avg:.1f}% closed (over 5 points)")
+    return f"idle GPU {open_avg:.1f}% open, {closed_avg:.1f}% closed"
 
 
 WCAG_NAMES_JS = """() => {
@@ -604,7 +688,7 @@ WCAG_CONTRAST_JS = """() => {
 def check_12_wcag(r):
     page = r.page
     problems = []
-    page.set_viewport_size({"width": 1360, "height": 860})
+    page.set_viewport_size(VIEWPORT)
     page.reload()
     page.wait_for_load_state("load")
     names_and_targets = page.evaluate(WCAG_NAMES_JS)
@@ -624,7 +708,7 @@ def check_12_wcag(r):
     page.emulate_media(color_scheme="light", reduced_motion="reduce")
     page.wait_for_timeout(300)
     click(page, "Chat")
-    wave = page.locator('svg[aria-label^="Tokens per second"]').first
+    wave = page.locator(f'{PANE} svg[aria-label^="Tokens per second"]').first
     need(page.get_by_role("button", name="Pause", exact=True), "'Pause' control (WCAG 2.2.2)")
     page.get_by_role("button", name="Pause", exact=True).click()
     frozen_a = wave.evaluate("e => e.innerHTML")
@@ -638,9 +722,10 @@ def check_12_wcag(r):
     scroll_w = page.evaluate("document.documentElement.scrollWidth")
     if scroll_w > 390:
         problems.append(f"sideways scroll at 390px: {scroll_w}px wide")
-    page.set_viewport_size({"width": 1360, "height": 860})
+    page.set_viewport_size(VIEWPORT)
     if problems:
         raise CheckFail("; ".join(problems))
+    return "names and 24px targets OK; focus visible; contrast OK in light and dark; Pause works; no 390px scroll"
 
 
 def check_13_suite_and_arch(r):
@@ -651,13 +736,13 @@ def check_13_suite_and_arch(r):
                              env={**os.environ, "PYTHONUTF8": "1"})
         if out.returncode != 0:
             raise CheckFail(f"{script} exit {out.returncode}: {(out.stdout + out.stderr).strip()[-160:]}")
-    raise Skip("the full suite and CI are the coordinator's; check_arch.py and check_root_imports.py pass")
+    raise Skip("the two scripts pass; the full suite and CI are the coordinator's to run, not this script's")
 
 
 def check_14_reviewer_accepts(r):
     del r
-    raise Skip("a fresh reviewer compares screenshots with mockup/screens; this script only saves them "
-               "(see the run folder's screens/ subfolder)")
+    raise Skip("needs a fresh reviewer to compare screenshots with mockup/screens; this script only saves them "
+               "in the run folder's screens/ subfolder")
 
 
 CHECKS = [
@@ -667,7 +752,7 @@ CHECKS = [
     (4, "fridge note is in the captured request, gone after Take down", check_04_fridge_note_in_request),
     (5, "New chat sends no old messages; archive and bring back survive restart", check_05_new_chat_and_archive),
     (6, "old-format persona folder opens with every message and fact", check_06_old_format_folder),
-    (7, "waves: known peak drawn, idle flat, missing reading 'Not reported'", check_07_waves),
+    (7, "waves: known peak drawn, idle flat, missing reading 'not reported'", check_07_waves),
     (8, "Monitor shows speed, context, time split, spill, settings, health, requests", check_08_monitor),
     (9, "agent request text off by default; no prompt text in logs or files", check_09_agent_text_off_and_no_logs),
     (10, "island: model hash unchanged, renders, moves, stops drawing when hidden", check_10_island),
@@ -678,17 +763,23 @@ CHECKS = [
 ]
 
 
+def first_line(error, limit=200):
+    return (str(error).splitlines() or [""])[0][:limit]
+
+
 def report(number, name, check, run):
     try:
-        check(run)
-        return f"PASS {number} {name}"
+        run.fresh_page()
+    except (PlaywrightError, PlaywrightTimeout, RuntimeError, OSError) as error:
+        return f"FAIL {number} {name}: no fresh page for this check: {first_line(error, 160)}"
+    try:
+        return f"PASS {number} {name}: {check(run)}"
     except Skip as skipped:
-        return f"SKIP {number}: {skipped}"
+        return f"SKIP {number} {name}: {skipped}"
     except CheckFail as failed:
         return f"FAIL {number} {name}: {failed}"
     except (PlaywrightError, PlaywrightTimeout, RuntimeError, OSError, ValueError, KeyError, TypeError) as error:
-        first = (str(error).splitlines() or [""])[0][:200]
-        return f"FAIL {number} {name}: {type(error).__name__}: {first}"
+        return f"FAIL {number} {name}: {type(error).__name__}: {first_line(error)}"
 
 
 def main():
@@ -697,7 +788,7 @@ def main():
         run = Run()
     except (RuntimeError, OSError, PlaywrightError) as error:
         for number, name, _check in CHECKS:
-            lines.append(f"FAIL {number} {name}: the run could not start: {str(error).splitlines()[0][:160]}")
+            lines.append(f"FAIL {number} {name}: the run could not start: {first_line(error, 160)}")
         for line in lines:
             print(line, flush=True)
         return 1

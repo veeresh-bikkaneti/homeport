@@ -202,7 +202,7 @@ stateDiagram-v2
     Terminate --> [*]: Exit session cleanly
 ```
 
-**Unreadable tool calls.** When the model sends a tool call Ollama can't read, normal chat starts a fresh agent and tries again, up to twice, showing "The model sent a tool call Ollama couldn't read. Trying again (1 of 2)." The fresh agent doesn't remember the earlier turns of your chat. If the third try fails too, you see the error. `AGL_TOOLCALL_RECOVER=0` turns retrying off. `/steps` doesn't retry unless you set `AGL_TOOLCALL_RECOVER=1`.
+**Unreadable tool calls.** When the model sends a tool call that Ollama can't read, or that can't be run (a missing argument, a tool that doesn't exist), normal chat starts a fresh agent and tries again, up to twice, showing "The model sent a tool call Ollama couldn't read. Trying again (1 of 2)." The fresh agent doesn't remember the earlier turns of your chat. If the third try fails too, you see the error. `AGL_TOOLCALL_RECOVER=0` turns retrying off. `/steps` doesn't retry unless you set `AGL_TOOLCALL_RECOVER=1`.
 
 ---
 

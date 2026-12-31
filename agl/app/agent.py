@@ -12,7 +12,7 @@ import logging
 import os
 import re
 
-from agl.app import agent_code, agent_policy, agent_state, app_choice, big_prompt, homeport_life, step_shell
+from agl.app import agent_code, agent_policy, agent_state, app_choice, big_prompt, homeport_life, recover, step_shell
 from agl.app.verifier import bind_verify_claims
 from agl.core import capabilities as core_capabilities
 from agl.core import checkpoint, flags, paths, prompt_fit, shell_detect, tool_prompts
@@ -203,7 +203,7 @@ async def _run_shell(model, agent_config, leave, *, ports, out, input_fn=None, w
                 if step_shell.is_steps(user_input):
                     await step_shell.handle(user_input, **steps_kw)
                     continue
-                held = await _send_turn(agent, user_input, model, steps_kw, window=window, fixed=fixed, history=history)
+                held = await _send_turn(agent, paths.relative_file_urls(user_input, workspace), model, steps_kw, window=window, fixed=fixed, history=history)
                 if held is None:
                     continue
                 history, failures = held, 0
@@ -291,7 +291,7 @@ async def _open_shell_session(stack, Agent, agent_config, *, ports, out):
     had its tools stripped by that open's fallback), so there is no second retry: a failure here
     is explained in plain words, the trace goes to logs/, and None ends the run quietly."""
     try:
-        return await stack.enter_async_context(Agent(agent_config))
+        return await stack.enter_async_context(recover.LiveAgent(lambda: Agent(agent_config)))
     except Exception as exc:
         if _is_harness_error(exc):
             raise  # run_agent explains backend errors
@@ -309,7 +309,10 @@ async def _send_turn(agent, user_input, model, steps_kw, *, window, fixed, histo
         await step_shell.handle(f"{step_shell.COMMAND} {user_input}", **steps_kw)
     if choice != big_prompt.SEND:
         return None
-    reply = await _stream_reply(agent, user_input, model, out=steps_kw["out"])
+    out = steps_kw["out"]
+    reply = await recover.send(agent, user_input, lambda live, message: _stream_reply(live, message, model, out=out),
+                               environ=os.environ, default_on=True,
+                               say=lambda n, limit: out(f"\n  {recover.notice(n, limit)}"))
     return history + checkpoint.tokens(user_input) + checkpoint.tokens(reply)
 
 

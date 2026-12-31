@@ -328,6 +328,8 @@ class _LoopbackServer(ThreadingHTTPServer):
     # On Windows SO_REUSEADDR lets a second socket bind a port that is already taken, so the scan
     # would never skip it. Off there; on elsewhere it lets a restart reuse a port in TIME_WAIT.
     allow_reuse_address = os.name != "nt"
+    # A reload asks for dozens of files at once. The default line of 5 turned the rest away: a blank page.
+    request_queue_size = 128
 
     def server_bind(self):
         # Windows also lets 127.0.0.1 bind a port another program holds on all interfaces; ask first.

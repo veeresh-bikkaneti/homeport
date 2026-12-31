@@ -11,6 +11,7 @@ read the disk. They live here, not in app or platform, so every layer shares the
 """
 import hashlib
 import os
+import re
 import stat
 
 _REPARSE_POINT = 0x400  # FILE_ATTRIBUTE_REPARSE_POINT: a Windows symlink or junction
@@ -97,6 +98,20 @@ def from_file_url(value):
     ):
         raw = raw[1:]
     return raw or None
+
+
+def relative_file_urls(text, workspace):
+    """`text` with each `file://` address inside `workspace` swapped for its name there. Small models lose
+    their way with the long form. Anything outside the folder stays as typed, for the boundary to judge."""
+    def swap(match):
+        url = match.group(0).rstrip(".,;:!?)]}")
+        plain = from_file_url(url)
+        if not workspace or not plain or not is_under(plain, os.path.abspath(workspace)):
+            return match.group(0)
+        name = os.path.relpath(plain, os.path.abspath(workspace)).replace("\\", "/")
+        return name + match.group(0)[len(url):]
+
+    return re.sub(r"file://[^\s\"'<>`]+", swap, text, flags=re.IGNORECASE)
 
 
 def is_link(path):

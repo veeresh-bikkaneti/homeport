@@ -83,7 +83,12 @@ const history = (id) => (id === 1 ? [{ role: "user", content: "old history" }] :
 globalThis.fetch = async (path, options) => {
   const body = options.body ? JSON.parse(options.body) : null;
   if (path === "/api/chat/stream") return stream(body, options.signal);
-  if (path === "/api/chat/personas") return json({ personas: [{ id: "p", name: "Pat" }] });
+  const people = [{ id: "p", name: "Pat" }];
+  if (scenario === "switch_persona") people.push({ id: "q", name: "Quinn" });
+  if (path === "/api/chat/personas") return json({ personas: people });
+  if (path === "/api/chat/personas/q") {
+    return json({ persona: { id: "q" }, chat_id: 5, chats: [{ id: 5, title: "Quinn's chat", archived: false }], history: [], facts: [] });
+  }
   const one = path.match(/^\/api\/chat\/personas\/p\/chats\/(\d+)$/);
   if (one) {
     const id = Number(one[1]);
@@ -142,6 +147,12 @@ const tabTitles = () => root.querySelectorAll(".chat-tab-title").map((n) => n.te
 const labelled = async (label) => { root.all().find((n) => n.attrs["aria-label"] === label).on.click(); await drain(); };
 
 const scenarios = {
+  async switch_persona() {
+    await enter("first");
+    await labelled("Quinn");
+    await finish(streams[0]);  // Pat's reply ends while Quinn is on screen
+    return { tabs: tabTitles() };
+  },
   async switch_during_reply() {
     await switched("");  // the first view only sets the baseline
     await enter("first");

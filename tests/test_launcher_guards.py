@@ -231,6 +231,9 @@ class NewChatPageTests(unittest.TestCase):
         self.assertIn("Now using b:7b.", seen["afterOld"][0])
         self.assertEqual(seen["afterNew"], seen["afterOld"])
 
+    def test_a_reply_that_ends_after_the_persona_changed_leaves_the_tabs_alone(self):
+        self.assertEqual(self.run_page("switch_persona")["tabs"], ["Quinn's chat"])
+
     def test_a_new_chat_gets_its_tab_and_an_empty_page(self):
         seen = self.run_page("new_chat_tab")
         self.assertEqual(seen["tabs"], ["Old", "New chat"])

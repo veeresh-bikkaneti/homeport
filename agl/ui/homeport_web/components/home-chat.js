@@ -324,7 +324,8 @@ async function loadTabs(who) {
   const seen = epoch;
   try {
     const data = await call("GET", "/api/chat/personas/" + encodeURIComponent(who));
-    if (seen === epoch) { chats = data.chats || []; renderTabs(); }  // a list asked for before a move is old
+    // Dropped when another persona is on screen, or the list was asked for before the chat moved.
+    if (who === current && seen === epoch) { chats = data.chats || []; renderTabs(); }
   } catch { /* the tabs keep what they had */ }
 }
 

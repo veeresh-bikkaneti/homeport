@@ -150,6 +150,9 @@ sees the upstream reply records it: the relay (lane A), or `home_chat_model` whe
   forwarding, and adds `("homeport-home-chat", "home-chat")` to `requests.AGENTS`.
 - Direct (no pass-through), lane B records in `home_chat_model` under the same kind of id.
 
+**As built:** the relay mints the id and records through its `on_sent` hook, so no `X-Homeport-Request` header is
+used. Home Chat without a pass-through is not captured (it has no Monitor row to open it from).
+
 ## 7. CPU load and RAM in use (no new dependency, no extra process)
 
 Stdlib `ctypes` or a file read, in a new `agl/platform/sysload.py`:

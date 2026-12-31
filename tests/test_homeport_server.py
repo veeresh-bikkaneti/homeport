@@ -22,7 +22,7 @@ ASSETS = {"app.js": (b"console.log(1)", "text/javascript"),
 
 
 def _call(method="GET", path="/", host="127.0.0.1:11436", assets=None):
-    return hs.route(method, path, host, {}, None, handlers=HANDLERS,
+    return hs.route(method, path, host, {"X-Homeport-Token": TOKEN}, None, handlers=HANDLERS,
                     assets=ASSETS if assets is None else assets, token=TOKEN,
                     loopback_host=relay_trim.loopback_host)
 

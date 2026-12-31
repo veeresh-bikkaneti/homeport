@@ -244,7 +244,7 @@ This is the full list. If a list isn't named here, nobody has checked Homeport a
 
 - Every server binds `127.0.0.1`. That address is not a setting, so other machines on your network can't reach it.
 - Commands from the page carry a random token made fresh for each run. A request without it, or from another origin, gets refused.
-- GET and HEAD calls to `/api/view`, `/api/snapshot`, and `/api/chat*` also refuse a foreign `Origin` header or `Sec-Fetch-Site: cross-site` with `403 Forbidden.` (requests without an `Origin` header, such as local CLI calls, still work; `/api/chat*` always requires the per-run token).
+- GET and HEAD calls to `/api/view`, `/api/snapshot`, and `/api/chat*` also refuse a foreign `Origin` header or `Sec-Fetch-Site: cross-site` with `403 Forbidden.` `/api/view`, `/api/snapshot`, `/api/telemetry`, `/api/events` and `/api/chat*` also require the per-run token, so a local script without it gets `403` too.
 - Offline mode (`--offline` / `HOMEPORT_OFFLINE=1`) is opt-in and off by default. When on, it skips runtime network lookups, model downloads, and coding-app installers (`npm install -g ...` and the Claude Code install script), printing the manual command instead. Initial venv bootstrap still installs Python packages if no venv exists yet.
 - CPU mode (`--cpu` / `HOMEPORT_CPU_ONLY=1`) fits models to RAM in the model menu (shown as `CPU only`), adds `options.num_gpu: 0` to requests that pass through Homeport's relay to Ollama's own API (`/api/chat`, `/api/generate`), and before the coding shell starts (from `run.bat --cpu` or `code_agent.py --cpu`) offers a `-cpu` model copy whose Modelfile sets `PARAMETER num_gpu 0` (reusing existing weights, 0 downloads, recorded for uninstall) so the coding shell's `/v1` calls also stay on CPU.
 - Prompts and answers are never written to disk by Homeport's request log. `record_prompts` stays `off`. To see what was sent, read the next section: it lives in memory only.
@@ -275,7 +275,7 @@ To compare Homeport's telemetry with Ollama's own counters for one request:
 1. Start Homeport and note its `page_port` and `pass_port` (from `homeport-state.json` or the startup line).
 2. Send one non-streaming request through the relay, e.g. `POST http://127.0.0.1:<pass_port>/api/generate` with `{"model":"<tag>","prompt":"Count from 1 to 10 in words, separated by commas.","stream":false,"options":{"num_predict":32}}`.
 3. Read `prompt_eval_count`, `eval_count`, and `eval_duration` from Ollama's JSON reply, and compute `eval_count / (eval_duration / 1e9)`.
-4. Fetch `http://127.0.0.1:<page_port>/api/view` (and `/api/snapshot`) and compare `requests.rows[0]` (`prompt`, `answer`, `write_s`, `speed`).
+4. Fetch `http://127.0.0.1:<page_port>/api/view` (and `/api/snapshot`), sending the `X-Homeport-Token` header with the value of the page's `homeport-token` meta tag, and compare `requests.rows[0]` (`prompt`, `answer`, `write_s`, `speed`).
 
 Expected result: `prompt` matches `prompt_eval_count`, `answer` matches `eval_count`, and `write_s` matches `round(eval_duration / 1e9, 3)`. `speed` can differ by up to `0.1 tok/s` because `agl/core/requests.py` rounds `write_s` to 3 decimal places before dividing `answer / write_s`.
 

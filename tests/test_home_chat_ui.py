@@ -44,7 +44,7 @@ class TestFridgeUi(unittest.TestCase):
     def test_the_stop_button_starts_off_and_send_is_off_while_a_reply_is_on_its_way(self):
         js = _js()
         self.assertIn("stopBtn.disabled = true;", js)
-        self.assertIn("refs.send.disabled = on;", js)
+        self.assertIn("refs.send.disabled = busy || loading || starting;", js)
         self.assertIn("refs.stop.disabled = !on;", js)
         self.assertIn("if (busy) return;", js)
 
@@ -64,7 +64,7 @@ class TestFridgeUi(unittest.TestCase):
     def test_a_saved_chat_is_shown_when_a_persona_is_picked_and_only_for_the_one_still_picked(self):
         js = _js()
         detail = js.split("async function loadDetail() {", 1)[1].split("\n}\n", 1)[0]
-        self.assertIn("if (mine !== current) return;", detail)
+        self.assertIn("if (seen !== epoch) return;", detail)
         self.assertIn("for (const row of data.history || []) addLine(", detail)
 
     def test_cards_and_notes_are_drawn_as_text(self):
@@ -138,7 +138,7 @@ class TestOneOwnerOfTheCurrentPersona(unittest.TestCase):
     def test_nothing_draws_after_an_await_without_checking_who_is_still_picked(self):
         for name in ("rememberFact", "forgetFact"):
             self.assertIn("if (who !== current)", _body(name), name)
-        self.assertIn("if (mine !== current) return;", _body("loadDetail"))
+        self.assertIn("if (seen !== epoch) return;", _body("loadDetail"))
         self.assertIn("who !== current", _body("hardReset"))
 
 
@@ -212,18 +212,16 @@ class TestChatTabs(unittest.TestCase):
 
     def test_send_passes_the_chat_it_was_typed_into_and_adopts_the_one_the_server_used(self):
         send = _body("send")
-        self.assertIn("body.chat_id = chatId", send)
+        self.assertIn("chat_id: chatId, message: text", send)
         self.assertIn("chatId = data.chat_id", send)
 
     def test_switching_and_archiving_are_refused_while_a_reply_or_a_new_chat_is_on_its_way(self):
         for name in ("openChat", "setArchived"):
-            self.assertIn("if (!current || busy) return;", _body(name), name)
-            self.assertIn("if (starting) return;", _body(name), name)
+            self.assertIn("if (!current || busy || loading || starting) return;", _body(name), name)
 
-    def test_a_chat_that_is_read_or_changed_is_checked_against_the_persona_still_picked(self):
+    def test_a_chat_that_is_read_or_changed_is_checked_against_what_is_still_on_screen(self):
         for name in ("openChat", "setArchived"):
-            self.assertIn("if (who !== current) return;", _body(name), name)
-        self.assertIn("if (starting !== mine) return;", _body("startNewChat"))  # select() clears `starting`
+            self.assertIn("if (seen !== epoch) return;", _body(name), name)  # select() moves `epoch`
 
     def test_the_empty_chat_says_what_to_type_and_a_sent_line_removes_it(self):
         self.assertIn("What are you working on?", _js())

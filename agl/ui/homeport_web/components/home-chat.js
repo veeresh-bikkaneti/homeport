@@ -14,8 +14,11 @@ let current = null;
 let people = [];
 let controller = null;
 let busy = false;
-let starting = null;      // a New chat still on its way: resolves true once it is on screen, false if it never got there
-let chatId = null;        // the chat on screen (its id), or null when the persona has no open chat yet
+let chatId = null;       // the chat on screen, sent with every message; null when the persona has no open chat yet
+let loading = false;     // the chat on screen is not known yet: the persona's page, or a tab, is still on its way
+let starting = false;    // New chat has been asked for and has not returned
+let epoch = 0;           // moves when the chat on screen changes; an answer from before the move is dropped
+const WAIT = "Wait for this reply to finish, or press Stop.";
 let chats = [];           // this persona's chat list, as the server gives it (open and archived)
 let showArchived = false; // the "Archived (n)" list is open
 let answerer = null;      // the model that answered this persona last, so a change can be named
@@ -82,10 +85,35 @@ function addThought(thought) {
 
 function setBusy(on) {
   busy = on;
-  refs.send.disabled = on;
+  updateSend();
   refs.stop.disabled = !on;
   refs.thinking.hidden = !on;
   refs.thinking.textContent = (personaName() || "The persona").toUpperCase() + " IS THINKING";
+}
+
+// Send is off while a reply writes, and until the chat a message would land in is known.
+function updateSend() { refs.send.disabled = busy || loading || starting; }
+
+function setStarting(on) { starting = on; updateSend(); }
+
+// Asks for a new chat and makes it the page's chat. False when it failed, or the persona changed meanwhile.
+async function newChat() {
+  const who = current;
+  const seen = epoch;
+  setStarting(true);
+  try {
+    const data = await call("POST", "/api/chat/personas/" + encodeURIComponent(who) + "/chats", { action: "new" });
+    if (seen !== epoch) return false;
+    epoch += 1;
+    chatId = data.chat.id;
+    setStarting(false);
+    return true;
+  } catch (err) {
+    if (seen !== epoch) return false;
+    setStarting(false);
+    note(err && err.message ? err.message : "Could not start a new chat.");
+    return false;
+  }
 }
 
 // The persona cards: who you are talking to, and what it was told to be.
@@ -154,11 +182,13 @@ async function readFrames(res, onFrame) {
 // It aborts nothing: a reply still on its way is only disowned (controller = null), and send() then drops it.
 function select(id) {
   current = id;
+  epoch += 1;
   chatId = null;
+  starting = false;
+  loading = !!id;
   chats = [];
   answerer = null;
   controller = null;
-  starting = null;
   setBusy(false);
   refs.confirm.hidden = true;
   refs.log.textContent = "";
@@ -219,16 +249,17 @@ function setFridgeOpen(open) {
 // One persona's saved page: its chat so far and its notes. Only the persona that is still selected draws.
 async function loadDetail() {
   if (!current) { renderFacts([]); renderTabs(); return; }
+  const seen = epoch;
   const mine = current;
   try {
     const data = await call("GET", "/api/chat/personas/" + encodeURIComponent(mine));
-    if (mine !== current) return;
+    if (seen !== epoch) return;
     chats = data.chats || [];
     // The chat already on screen stays, while it is still open; otherwise the server's newest open chat is shown.
     if (!(chatId !== null && chats.some((c) => c.id === chatId && !c.archived))) chatId = data.chat_id ?? null;
     if (chatId !== (data.chat_id ?? null)) {
       data.history = (await call("GET", "/api/chat/personas/" + encodeURIComponent(mine) + "/chats/" + chatId)).history || [];
-      if (mine !== current) return;
+      if (seen !== epoch) return;
     }
     answerer = data.answering ? data.answering.model : null;
     refs.log.textContent = "";
@@ -237,7 +268,8 @@ async function loadDetail() {
     renderFacts(data.facts || []);
     showWindow(data.notice);
     renderTabs();
-  } catch (err) { if (mine === current) note(err && err.message ? err.message : "Could not load that persona."); }
+  } catch (err) { if (seen === epoch) note(err && err.message ? err.message : "Could not load that persona."); }
+  if (seen === epoch) { loading = false; updateSend(); }
 }
 
 // The chat tabs: one per open chat (its Archive button named for it), then "Archived (n)" for the ones put away.
@@ -289,67 +321,51 @@ function renderTabs() {
 
 // The tab list again, without redrawing the chat: titles can change after a reply.
 async function loadTabs(who) {
+  const seen = epoch;
   try {
     const data = await call("GET", "/api/chat/personas/" + encodeURIComponent(who));
-    if (who === current) { chats = data.chats || []; renderTabs(); }
+    if (seen === epoch) { chats = data.chats || []; renderTabs(); }  // a list asked for before a move is old
   } catch { /* the tabs keep what they had */ }
 }
 
 // A tab was picked: read that chat (its history only) and show it. Nothing changes while a reply is on its way.
 async function openChat(cid) {
-  if (!current || busy) return;
-  if (starting) return;
+  if (!current || busy || loading || starting) return;
   if (cid === chatId) return;
   const who = current;
+  const seen = ++epoch;
+  loading = true;  // until it is here, a message would land in the chat being left
+  updateSend();
   try {
     const data = await call("GET", "/api/chat/personas/" + encodeURIComponent(who) + "/chats/" + cid);
-    if (who !== current) return;
+    if (seen !== epoch) return;
     chatId = cid;
     refs.log.textContent = "";
     for (const row of data.history || []) addLine(row.role === "user" ? "You" : "Model", String(row.content));
     if (!(data.history || []).length) refs.log.append(el("p", "muted chat-empty", "What are you working on?"));
     renderTabs();
-  } catch (err) { if (who === current) note(err && err.message ? err.message : "Could not open that chat."); }
+  } catch (err) { if (seen === epoch) note(err && err.message ? err.message : "Could not open that chat."); }
+  if (seen === epoch) { loading = false; updateSend(); }
 }
 
 // Archive puts a chat away and deletes nothing; Bring back opens it again.
 async function setArchived(cid, archive) {
-  if (!current || busy) return;
-  if (starting) return;
+  if (!current || busy || loading || starting) return;
   const who = current;
+  const seen = ++epoch;
+  loading = true;  // the chat on screen may be about to change
+  updateSend();
   try {
     await call("POST", "/api/chat/personas/" + encodeURIComponent(who) + "/chats/" + cid, { action: archive ? "archive" : "restore" });
-    if (who !== current) return;
+    if (seen !== epoch) return;
     if (archive && cid === chatId) chatId = null;  // the newest open chat is shown next
     if (!archive) chatId = cid;                    // a restored chat opens
-    await loadDetail();
-  } catch (err) { if (who === current) note(err && err.message ? err.message : "Could not change that chat."); }
-}
-
-// New chat works while a reply is still writing: once the new chat exists, that reply is stopped. Until it is on
-// screen, send() waits, so nothing typed after the click can land in the old chat.
-async function startNewChat() {
-  if (!current || starting) return;
-  const who = current;
-  let settle;
-  const mine = new Promise((resolve) => { settle = resolve; });
-  starting = mine;
-  try {
-    const data = await call("POST", "/api/chat/personas/" + encodeURIComponent(who) + "/chats", { action: "new" });
-    if (starting !== mine) return;  // another persona was picked, or this one was reset
-    chatId = data.chat.id;
-    const reply = controller;
-    controller = null;  // disown it before stopping it, so its late frames change nothing
-    setBusy(false);
-    if (reply) reply.abort();
-    await loadDetail();
-    if (starting !== mine) return;
-    settle(true);
-    refs.msg.focus();
-  } catch (err) { if (starting === mine) note(err && err.message ? err.message : "Could not start a new chat."); }
-  finally {
-    settle(false);  // does nothing once it has resolved true
-    if (starting === mine) starting = null;
+    await loadDetail();  // turns Send back on
+  } catch (err) {
+    if (seen !== epoch) return;
+    loading = false;
+    updateSend();
+    note(err && err.message ? err.message : "Could not change that chat.");
   }
 }
 
@@ -485,10 +501,12 @@ async function create() {
 }
 
 async function send() {
-  if (starting && !(await starting)) return;  // the text stays in the box
-  const text = refs.msg.value.trim();
-  if (!text || !current) { note("Pick or create a persona first."); return; }
+  if (loading || starting) return;  // the text stays in the box
+  if (!refs.msg.value.trim() || !current) { note("Pick or create a persona first."); return; }
   if (busy) return;
+  if (chatId === null && !(await newChat())) return;
+  const text = refs.msg.value.trim();
+  if (!text || busy) return;
   addLine("You", text);
   refs.msg.value = "";
   const mine = new AbortController();
@@ -526,9 +544,7 @@ async function send() {
     refs.log.scrollTop = refs.log.scrollHeight;
   };
   try {
-    const body = { persona_id: who, message: text };
-    if (chatId !== null) body.chat_id = chatId;  // the reply goes into the chat on screen, not the newest one
-    const res = await call("POST", "/api/chat/stream", body, mine.signal);
+    const res = await call("POST", "/api/chat/stream", { persona_id: who, chat_id: chatId, message: text }, mine.signal);
     bubble();
     await readFrames(res, onFrame);
     loadTabs(who);
@@ -543,6 +559,7 @@ async function send() {
     if (line) line.remove();  // cut off or failed: nothing is being written any more
   }
   if (controller === mine) { controller = null; setBusy(false); }
+  if (!busy && refs.note.textContent === WAIT) note("");
 }
 
 // Hard reset asks first, right on the page: the question names the persona, and nothing is deleted until Yes.
@@ -625,7 +642,16 @@ export function mount(root) {
   stopBtn.disabled = true;
   stopBtn.addEventListener("click", () => { if (controller) controller.abort(); });
   const newBtn = el("button", "act", "New chat"); newBtn.setAttribute("type", "button");
-  newBtn.addEventListener("click", startNewChat);
+  newBtn.addEventListener("click", async () => {
+    if (!current || loading || starting) return;
+    if (busy) { note(WAIT); return; }
+    if (!(await newChat())) return;
+    log.textContent = "";
+    log.append(el("p", "muted chat-empty", "What are you working on?"));
+    showWindow("");
+    note("");
+    loadTabs(current);  // the new chat gets its tab
+  });
   const tabs = el("div", "chat-tabs");
   const tabbar = el("div", "chat-tabbar");
   tabbar.append(newBtn, tabs);

@@ -495,6 +495,7 @@ async function send() {
   controller = mine;
   setBusy(true);
   const who = current;
+  const before = answerer;
   // The reader may switch persona, or reset this one, while it writes: select() disowns the reply then.
   const ours = () => who === current && controller === mine;
   let row = null, tokens = 0, finished = false;
@@ -511,8 +512,11 @@ async function send() {
     } else if (data.type === "done") {
       finished = true;
       if (data.chat_id) chatId = data.chat_id;
-      if (data.answering && answerer !== null && data.answering.model !== answerer) modelLine(data.answering.model, data.carried, bubble());
-      if (data.answering) answerer = data.answering.model;
+      // A switch made while this was writing has already named the new model; this reply's model is the old one.
+      if (data.answering && answerer === before) {
+        if (before !== null && data.answering.model !== before) modelLine(data.answering.model, data.carried, bubble());
+        answerer = data.answering.model;
+      }
       showStats(bubble(), [count(data.tokens, "tokens"), count(data.tok_s, "tok/s"),
         seconds(data.total_s, ""), seconds(data.ttft_s, "first token "), seconds(data.first_word_s, "first word ")]);
       addThought(data.thinking || "");

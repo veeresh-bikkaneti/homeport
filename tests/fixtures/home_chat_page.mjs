@@ -76,12 +76,12 @@ globalThis.fetch = async (path, options) => {
     return new Promise((resolve) => { answerNewChat = (ok) => resolve(ok ? make() : json({ error: "chat storage failed" }, 500)); });
   }
   if (path === "/api/chat/personas/p") {
-    return json({ persona: { id: "p" }, chat_id: chats.at(-1).id, chats: [...chats], history: [], facts: [] });
+    return json({ persona: { id: "p" }, chat_id: chats.at(-1).id, chats: [...chats], history: [], facts: [], answering: { model: "a:7b" } });
   }
   throw new Error("unexpected request " + path);
 };
 
-const { mount } = await import("./components/home-chat.js");
+const { mount, update } = await import("./components/home-chat.js");
 const root = new Node("div");
 mount(root);
 await drain();
@@ -94,7 +94,24 @@ const sent = () => streams.map((s) => ({ message: s.body.message, chat_id: s.bod
 const onScreen = () => root.querySelectorAll(".chat-line").map((n) => n.textContent);
 const finish = async (s, chat_id) => { s.frame({ type: "done", chat_id }); s.end(); await drain(); };
 
+const switched = async (model) => {
+  update({ screens: { chat: { switched_model: model ? { value: model } : { not_reported: "none" } } } });
+  await drain();
+};
+const switchLines = () => root.querySelectorAll(".chat-switch").map((n) => n.textContent);
+const answer = async (s, model) => { s.frame({ type: "done", chat_id: 1, answering: { model } }); s.end(); await drain(); };
+
 const scenarios = {
+  async switch_during_reply() {
+    await switched("");  // the first view only sets the baseline
+    await enter("first");
+    await switched("b:7b");
+    await answer(streams[0], "a:7b");  // the reply already on its way was written by the old model
+    const afterOld = switchLines();
+    await enter("second");
+    await answer(streams[1], "b:7b");
+    return { afterOld, afterNew: switchLines() };
+  },
   async during_reply() {
     await enter("old secret");
     await click("New chat");

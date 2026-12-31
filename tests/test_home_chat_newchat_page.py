@@ -55,6 +55,12 @@ class NewChatPageTests(unittest.TestCase):
         self.assertEqual(seen["box"], "fresh start")
         self.assertFalse(seen["sendDisabled"])
 
+    def test_a_switch_while_a_reply_is_writing_names_only_the_new_model(self):
+        seen = self.run_page("switch_during_reply")
+        self.assertEqual(len(seen["afterOld"]), 1, seen["afterOld"])
+        self.assertIn("Now using b:7b.", seen["afterOld"][0])
+        self.assertEqual(seen["afterNew"], seen["afterOld"])
+
 
 if __name__ == "__main__":
     unittest.main()

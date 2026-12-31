@@ -308,6 +308,17 @@ async def _open_shell_session(stack, Agent, agent_config, *, ports, out):
         return None
 
 
+async def _send_once(agent, task, message, model, *, workspace, out):
+    """Send `message` and return the reply, keeping the work done if a bad tool call forces a fresh agent."""
+    async def ask(text):
+        return await recover.send(agent, task, lambda live, t: _stream_reply(live, t, model, out=out),
+                                  environ=os.environ, default_on=True, first=text,
+                                  progress=(lambda: recover.snapshot(workspace)) if workspace else None,
+                                  say=lambda n, limit: out(f"\n  {recover.notice(n, limit)}"))
+
+    return await ask(message)
+
+
 async def _send_turn(agent, user_input, model, steps_kw, *, window, fixed, history):
     """Send one typed prompt to the chat. Over the window the shell asks first (big_prompt.ask).
     Returns the tokens the chat holds afterwards, or None when nothing was sent."""
@@ -320,9 +331,7 @@ async def _send_turn(agent, user_input, model, steps_kw, *, window, fixed, histo
     out = steps_kw["out"]
     message = user_input
     for asked in range(MAX_REASKS + 1):
-        reply = await recover.send(agent, message, lambda live, text: _stream_reply(live, text, model, out=out),
-                                   environ=os.environ, default_on=True,
-                                   say=lambda n, limit: out(f"\n  {recover.notice(n, limit)}"))
+        reply = await _send_once(agent, user_input, message, model, workspace=steps_kw.get("workspace"), out=out)
         history += checkpoint.tokens(message) + checkpoint.tokens(reply)
         raw_name = raw_tool_call_name(reply)
         if not raw_name:

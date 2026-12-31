@@ -1,5 +1,7 @@
 """Recovery from a tool call Ollama can't parse. No real Ollama in here."""
 import asyncio
+import pathlib
+import tempfile
 import sys
 import unittest
 from pathlib import Path
@@ -218,6 +220,59 @@ class Switches(unittest.TestCase):
         self.assertEqual(child.get("AGL_TOOLCALL_RECOVER"), "0")
         self.assertNotIn("AGL_OTHER", child)
 
+
+
+class KeepsProgress(unittest.TestCase):
+    """PR 409's long refactor: each fresh agent redid finished files until the retries ran out."""
+
+    SAVED = ('HTTP request failed with status 500: {"error":{"message":"error parsing tool call: '
+             "invalid character 'W' looking for beginning of value" '","type":"api_error"}}')
+
+    def run_task(self, writes):
+        """One send where try N writes `writes[N]` (name, text), then fails; past the list it answers."""
+        sent, said = [], []
+        with tempfile.TemporaryDirectory() as folder:
+            class Agent:
+                async def renew(self):
+                    pass
+
+            async def turn(agent, message):
+                sent.append(message)
+                if len(sent) > len(writes):
+                    return "done"
+                if writes[len(sent) - 1]:
+                    name, text = writes[len(sent) - 1]
+                    pathlib.Path(folder, name).write_text(text, encoding="utf-8")
+                raise RuntimeError(self.SAVED)
+
+            try:
+                reply = asyncio.run(recover.send(Agent(), "task", turn, environ=ON, progress=lambda: recover.snapshot(folder),
+                                                 say=lambda n, limit: said.append((n, limit))))
+            except RuntimeError as exc:
+                reply = exc
+        return reply, sent, said
+
+    def test_the_fresh_agent_is_told_what_changed(self):
+        _, sent, _ = self.run_task([("numbers_util.py", "a\nb\n"), ("text_util.py", "")])
+        self.assertIn("numbers_util.py (2 lines)", sent[1])
+        self.assertIn("text_util.py (empty)", sent[2])
+
+    def test_progress_does_not_use_up_the_limit(self):
+        reply, _, said = self.run_task([(f"f{n}.py", "x\n") for n in range(4)])
+        self.assertEqual(reply, "done")
+        self.assertEqual(said[-1], (4, recover.CEILING))
+
+    def test_progress_still_stops_at_the_ceiling(self):
+        reply, sent, _ = self.run_task([(f"f{n}.py", "x\n") for n in range(9)])
+        self.assertIsInstance(reply, RuntimeError)
+        self.assertEqual(len(sent), recover.CEILING + 1)
+
+    def test_rewriting_the_same_file_or_an_empty_one_is_not_progress(self):
+        for writes in ([("a.py", "x\n")] * 9, [(f"e{n}.py", "") for n in range(9)]):
+            with self.subTest(first=writes[0]):
+                reply, sent, _ = self.run_task(writes)
+                self.assertIsInstance(reply, RuntimeError)
+                self.assertLessEqual(len(sent), recover.LIMIT + 2)
 
 if __name__ == "__main__":
     unittest.main()

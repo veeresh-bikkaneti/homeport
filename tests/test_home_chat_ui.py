@@ -81,7 +81,7 @@ class TestFridgeUi(unittest.TestCase):
 
     def test_every_control_has_a_name_a_screen_reader_can_read(self):
         js = _js()
-        for label in ('"Message"', '"New fact"', '"Forget this note"', "New persona name",
+        for label in ('"Message"', '"New note"', "New persona name",
                       "Instructions for this persona", "Preferred model (optional)"):
             self.assertIn(label, js)
         self.assertIn('log.setAttribute("role", "log");', js)
@@ -226,6 +226,31 @@ class TestChatTabs(unittest.TestCase):
     def test_the_empty_chat_says_what_to_type_and_a_sent_line_removes_it(self):
         self.assertIn("What are you working on?", _js())
         self.assertIn('refs.log.querySelector(".chat-empty")', _js())
+
+
+class TestFridgeDrawer(unittest.TestCase):
+    def test_the_fridge_starts_closed_and_its_button_names_the_count(self):
+        mount = _js().split("export function mount(root) {", 1)[1]
+        self.assertIn("fridge.hidden = true;", mount)
+        self.assertIn('"What I know about you (" + ', _js())
+        self.assertIn('"Close the fridge"', _js())
+        self.assertIn("aria-expanded", _js())
+
+    def test_each_note_has_a_take_down_button_named_for_it_and_a_new_note_field_that_adds_on_enter(self):
+        js = _js()
+        self.assertIn('"Take down: " + String(text)', js)
+        self.assertIn('fact.setAttribute("aria-label", "New note");', js)
+        self.assertIn("onEnter(fact, rememberFact);", js)
+        self.assertNotIn('"Forget this note"', js)
+
+    def test_the_budget_is_a_progress_element_and_no_script_sets_a_style(self):
+        js = _js()
+        self.assertNotIn(".style", js)
+        self.assertIn('el("progress", "chat-meter")', js)
+
+    def test_the_drawer_has_a_rule_for_its_open_state_in_the_grid(self):
+        self.assertIn("drawer-open", _js())
+        self.assertIn(".chat-grid.drawer-open", _css())
 
 
 class TestPersonaButtonAndReset(unittest.TestCase):

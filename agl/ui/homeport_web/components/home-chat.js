@@ -181,9 +181,9 @@ function renderFacts(facts) {
   facts.forEach((text, index) => {
     const sticky = el("div", "chat-sticky");
     sticky.append(el("span", "chat-fact", String(text)));
-    const btn = el("button", "chat-forget", "Forget");
+    const btn = el("button", "chat-forget", "Take down");
     btn.setAttribute("type", "button");
-    btn.setAttribute("aria-label", "Forget this note");
+    btn.setAttribute("aria-label", "Take down: " + String(text));
     btn.addEventListener("click", () => forgetFact(index, String(text)));
     sticky.append(btn);
     refs.notes.append(sticky);
@@ -200,9 +200,18 @@ function renderFacts(facts) {
     const buttons = refs.notes.querySelectorAll(".chat-forget");
     (buttons[Math.min(forgetAt, buttons.length - 1)] || refs.fact).focus();
   }
-  refs.fill.style.width = Math.round((used / FACTS_BUDGET) * 100) + "%";
+  refs.meter.value = used;
+  refs.fridgeBtn.textContent = refs.fridge.hidden ? "What I know about you (" + facts.length + ")" : "Close the fridge";
   refs.budget.textContent = "Room on the fridge: " + used + " of " + FACTS_BUDGET + " characters go out with each request."
     + (facts.length > sent ? " " + (facts.length - sent) + " oldest stay saved but are left out." : "");
+}
+
+// The fridge is a drawer beside the chat, shut by default. Its one button says what it will do next.
+function setFridgeOpen(open) {
+  refs.fridge.hidden = !open;
+  refs.grid.classList.toggle("drawer-open", open);
+  refs.fridgeBtn.setAttribute("aria-expanded", open ? "true" : "false");
+  refs.fridgeBtn.textContent = open ? "Close the fridge" : "What I know about you (" + factCount + ")";
 }
 
 // One persona's saved page: its chat so far and its notes. Only the persona that is still selected draws.
@@ -611,27 +620,36 @@ export function mount(root) {
   const fridgeHead = el("div", "chat-fridge-head");
   fridgeHead.append(el("span", "chat-mono", "THE FRIDGE"), count);
   const notes = el("div", "chat-notes");
-  const fact = field("chat-fact-input", "A note about you", "New fact");
+  const fact = field("chat-fact-input", "A note about you");
+  fact.setAttribute("aria-label", "New note");
   onEnter(fact, rememberFact);
   const rememberBtn = el("button", "act", "Remember this"); rememberBtn.setAttribute("type", "button");
   rememberBtn.addEventListener("click", rememberFact);
   const factRow = el("div", "chat-fact-row");
   factRow.append(fact, rememberBtn);
-  const fill = el("div", "chat-meter-fill");
-  const meter = el("div", "chat-meter");
-  meter.append(fill);
+  const meter = el("progress", "chat-meter");
+  meter.max = FACTS_BUDGET;
+  meter.value = 0;
+  meter.setAttribute("aria-label", "Room on the fridge");
   const budget = el("p", "muted chat-budget");
   const noteP = el("p", "muted chat-status");
   noteP.setAttribute("role", "status");
   const fridge = el("aside", "chat-fridge");
-  fridge.setAttribute("aria-label", "Saved facts");
+  fridge.setAttribute("aria-label", "The fridge");
   fridge.append(fridgeHead, notes, factRow, meter, budget, noteP);
+  fridge.hidden = true;
+
+  const fridgeBtn = el("button", "act chat-fridge-btn", "What I know about you (0)");
+  fridgeBtn.setAttribute("type", "button");
+  fridgeBtn.setAttribute("aria-expanded", "false");
+  fridgeBtn.addEventListener("click", () => setFridgeOpen(refs.fridge.hidden));
+  tabbar.append(fridgeBtn);
 
   const grid = el("div", "chat-grid");
   grid.append(main, fridge);
   root.append(title, cards, createBox, grid);
   refs = { cards, tabs, newBtn, create: createBox, name, sys, model, log, thinking, forgets, confirm: confirmBox, confirmText, yes: yesBtn, keep: keepBtn, reset: resetBtn,
-    msg, send: sendBtn, stop: stopBtn, fact, remember: rememberBtn, createBtn, notes, count, fill, budget, note: noteP };
+    msg, send: sendBtn, stop: stopBtn, fact, remember: rememberBtn, createBtn, notes, count, meter, budget, note: noteP, fridge, fridgeBtn, grid };
   refresh();
 }
 

@@ -48,7 +48,7 @@ class Relay(BaseHTTPRequestHandler):
     timeout = TIMEOUT  # a client that stalls gives its slot back in the end
     slots = threading.BoundedSemaphore(MAX_ACTIVE)
     upstream = window = chat_paths = None
-    trim = patch_show = loopback_host = log = None  # staticmethods set by serve()
+    trim = patch_show = loopback_host = log = learn = None  # staticmethods set by serve()
     on_request = on_done = None                     # staticmethods set by serve(), or None
 
     def log_message(self, *args):  # quiet: our own log line says what matters
@@ -115,7 +115,10 @@ class Relay(BaseHTTPRequestHandler):
             self._relay_reply(method, path, headers, data, meta, tail)
         finally:
             meta["end"] = time.monotonic()
-            self._notify(self.on_done, meta, requests.last_object(tail.data))
+            final = requests.last_object(tail.data)
+            if data and path in self.chat_paths:
+                self._notify(self.learn, data, final)
+            self._notify(self.on_done, meta, final)
 
     def _relay_reply(self, method, path, headers, data, meta, tail):
         try:
@@ -262,7 +265,7 @@ def _bind(port, scan, handler):
 
 
 def serve(port, upstream, window, *, trim, patch_show, chat_paths, loopback_host, log=print,
-          on_request=None, on_done=None, scan=0):
+          on_request=None, on_done=None, learn=None, scan=0):
     """Start the relay in a daemon thread. Returns (server, port): the port it got, which may be a later one than `port`.
 
     `window` is an int, or a zero-argument callable read on each request.
@@ -276,7 +279,8 @@ def serve(port, upstream, window, *, trim, patch_show, chat_paths, loopback_host
         "trim": staticmethod(trim), "patch_show": staticmethod(patch_show),
         "loopback_host": staticmethod(loopback_host), "log": staticmethod(log),
         "on_request": staticmethod(on_request) if on_request else None,
-        "on_done": staticmethod(on_done) if on_done else None})
+        "on_done": staticmethod(on_done) if on_done else None,
+        "learn": staticmethod(learn) if learn else None})
     server = _bind(port, scan, bound)
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()

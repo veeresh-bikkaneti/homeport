@@ -52,6 +52,62 @@ def tokens(value):
     return len(json.dumps(value, ensure_ascii=False)) // CHARS_PER_TOKEN
 
 
+def _has_image(messages):
+    return any(isinstance(m, dict) and (m.get("images") or (isinstance(m.get("content"), list) and any(
+        not (isinstance(p, dict) and p.get("type") == "text") for p in m["content"]))) for m in messages)
+
+
+def _bytes(value):
+    return len(json.dumps(value, ensure_ascii=False).encode("utf-8", "surrogatepass"))
+
+
+class Measured:
+    """Lets a request through untrimmed only when Ollama's own prompt counts prove it fits (#393).
+
+    A token covers at least one byte, so a request that extends a counted one costs at most that count plus one
+    per new byte, whatever the new text is. Only counts of requests proven to fit are kept: Ollama cuts an
+    over-long prompt without saying so, and its count would then be too low. In memory, one chat per model."""
+
+    def __init__(self):
+        self._last = {}  # model -> (messages, tools, prompt tokens)
+        self._room = {}  # model -> tokens the latest window leaves for a prompt
+
+    def _bound(self, body):
+        """The most tokens this chat request can be, or None when that can't be proven."""
+        model, messages = body.get("model"), body.get("messages")
+        if not (isinstance(model, str) and isinstance(messages, list)) or _has_image(messages):
+            return None
+        seen, tools, count = self._last.get(model, (None, None, 0))
+        if seen is not None and tools == body.get("tools") and messages[:len(seen)] == seen:
+            return count + _bytes(messages[len(seen):])
+        return _bytes(body)
+
+    def trim(self, body, window):
+        if isinstance(body, dict):
+            if isinstance(body.get("model"), str):
+                self._room[body["model"]] = window - RESERVE
+            bound = self._bound(body)
+            if bound is not None and bound <= window - RESERVE:
+                return body, Cut()
+        return trim(body, window)
+
+    def learn(self, data, final):
+        """`data` is the request as it was sent, `final` the last JSON object of the reply."""
+        try:
+            body = json.loads(data.decode("utf-8"))
+        except ValueError:
+            return
+        if not isinstance(body, dict) or not isinstance(final, dict):
+            return
+        usage = final.get("usage")
+        count = usage.get("prompt_tokens") if isinstance(usage, dict) else final.get("prompt_eval_count")
+        bound = self._bound(body)
+        # Under a token per 8 bytes means Ollama counted only part of the prompt (the uncached tokens, say).
+        if (isinstance(count, int) and count >= _bytes(body) // 8 and bound is not None
+                and bound <= self._room.get(body["model"], 0)):
+            self._last[body["model"]] = (body["messages"], body.get("tools"), count)
+
+
 def describe(dropped, shortened, last=False):
     """What the relay did, in words: used by the note in the request and by the relay log line."""
     parts = []

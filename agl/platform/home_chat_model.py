@@ -47,6 +47,14 @@ def relay_calls(resolved, read_state, pid):
 AGENT_HEADER = {"User-Agent": "homeport-home-chat"}
 
 
+def _no_answer(exc, model):
+    """What to tell the person. Ollama answers 404 for a model it does not have."""
+    if getattr(exc, "code", None) != 404:
+        return NO_ANSWER
+    return (f"Ollama has no model named {model}: type an installed one in the Preferred model box, "
+            "or set LOCAL_LLM_MODEL")
+
+
 def _model_name(model, environ):
     env = os.environ if environ is None else environ
     return (model or env.get("LOCAL_LLM_MODEL") or "").strip()
@@ -136,8 +144,8 @@ def ollama_model_call(request, base_url=None, environ=None):
     try:
         data = ollama.chat_json(f"{base}/api/chat", body, timeout=TIMEOUT_S, opener=_NO_PROXY.open,
                                 headers=AGENT_HEADER)
-    except (OSError, ValueError, HTTPException):
-        raise core.ModelError(NO_ANSWER) from None
+    except (OSError, ValueError, HTTPException) as exc:
+        raise core.ModelError(_no_answer(exc, request["model"])) from None
     content, thinking = core.extract_reply({"choices": [data]})  # /api/chat: the reply is one "message"
     if not content.strip():
         raise core.ModelError(EMPTY_REPLY)
@@ -171,8 +179,8 @@ def ollama_stream_call(request, base_url=None, environ=None):
     try:
         resp = http.open_url(f"{base}/api/chat", timeout=TIMEOUT_S, method="POST", data=json.dumps(body).encode(),
                              headers={"Content-Type": "application/json", **AGENT_HEADER}, opener=_NO_PROXY.open)
-    except (OSError, ValueError, HTTPException):
-        raise core.ModelError(NO_ANSWER) from None
+    except (OSError, ValueError, HTTPException) as exc:
+        raise core.ModelError(_no_answer(exc, request["model"])) from None
     return _pieces(resp, request["model"])
 
 

@@ -141,6 +141,16 @@ def catalog_badges(tag):
     return CATALOG_BADGES.get((tag or "").strip().lower())
 
 
+# The tools the coding agent is given, by SDK name. Left unnamed, the SDK offers 14 of them, about 9,800
+# tokens of a 16K window, and none that lists or searches files (issue #316).
+SHELL_TOOLS = ("list_directory", "search_directory", "view_file", "create_file", "edit_file", "run_command")
+
+
+def shell_tools(model, capabilities):
+    """The SDK tool names for this model: none when it cannot call tools."""
+    return [] if tools_off(model, capabilities) else list(SHELL_TOOLS)
+
+
 def tools_off(model, capabilities):
     """True when a model gets no tools. Ollama's reported list decides; with none, only gemma2 is known to have none."""
     if isinstance(capabilities, (list, tuple)) and capabilities:

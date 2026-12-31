@@ -80,9 +80,9 @@ class ToolsOffTests(unittest.TestCase):
                 self.assertEqual(capabilities.tools_off(model, caps), off)
 
     def test_coding_agent_config_keeps_gemma4_tools_and_drops_gemma2(self):
-        sdk = NS(CapabilitiesConfig=lambda **kw: "off", LocalOpenAIAgentConfig=lambda **kw: kw, policy=mock.MagicMock())
+        sdk = NS(CapabilitiesConfig=lambda enabled_tools: "on" if enabled_tools else "off", LocalOpenAIAgentConfig=lambda **kw: kw, policy=mock.MagicMock())
         with mock.patch.object(agent_code.agent_policy, "policies_for", return_value=[]):
-            self.assertIsNone(agent_code.agent_config(sdk, "u", "gemma4:12b", "ws")["capabilities"])
+            self.assertEqual(agent_code.agent_config(sdk, "u", "gemma4:12b", "ws")["capabilities"], "on")
             self.assertEqual(agent_code.agent_config(sdk, "u", "gemma2:9b", "ws")["capabilities"], "off")
             sdk.capabilities_of = lambda model, url: ["completion"]
             self.assertEqual(agent_code.agent_config(sdk, "u", "m1", "ws")["capabilities"], "off")

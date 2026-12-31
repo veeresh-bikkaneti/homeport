@@ -37,7 +37,9 @@ def run_doctor(*, ports, out):
     out(f"virtual environment: {'yes' if in_venv else 'no'}")
     out(f"System: {getattr(sys_mod, 'platform', 'not reported')}")
     out(f"Logs (attach to a bug report): {os.path.join(getattr(ports, 'PROJECT_DIR', ''), 'logs')}")
-    base = ports.config.ollama_api_base()
+    # the same setting the shell reads, without its /v1 suffix
+    own = os.environ.get("LOCAL_LLM_BASE_URL", "").strip().rstrip("/").removesuffix("/v1")
+    base = own or ports.config.ollama_api_base()
     answering = bool(ports.ollama.check_service(base))
     out(f"Ollama: {'answering' if answering else 'not answering'} at {base}")
     if not answering:

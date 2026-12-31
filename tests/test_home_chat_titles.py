@@ -43,6 +43,13 @@ class ChatTitleTests(unittest.TestCase):
         self.say("hello", made["id"])
         self.assertEqual(self.titles(), ["Earlier chat"])
 
+    def test_a_long_name_in_the_archived_list_cannot_widen_the_page(self):
+        # At 390 px the list grew to the width of its longest name and pushed Bring back off the screen.
+        css = (Path(__file__).parent.parent / "agl" / "ui" / "homeport_web" / "styles" / "home-chat.css").read_text(
+            encoding="utf-8")
+        rule = css.split(".chat-archived {", 1)[1].split("}", 1)[0]
+        self.assertIn("min-width: 0", rule)
+
 
 if __name__ == "__main__":
     unittest.main()

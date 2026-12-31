@@ -104,7 +104,7 @@
 .chat-archive { min-height: 44px; padding: 0 10px; border: 0; border-left: 1px solid var(--line); background: none; cursor: pointer;
   font-family: var(--mono); font-size: .75rem; color: var(--muted); }
 .chat-archived-toggle { min-height: 44px; padding: 0 8px; border: 0; background: none; text-decoration: underline; cursor: pointer; }
-.chat-archived { flex: 1 1 100%; display: flex; flex-direction: column; gap: 6px; padding: 8px 0 0; }
+.chat-archived { flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px 0 0; }
 .chat-archived-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
 .chat-archived-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .chat-empty { margin: auto 0; text-align: center; }

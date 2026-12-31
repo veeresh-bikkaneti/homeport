@@ -15,7 +15,7 @@ import types
 
 from agl.app import homeport as snapshot_app
 from agl.app import homeport_actions, homeport_facts, homeport_life as life_app, homeport_ops
-from agl.core import home_chat as home_chat_core, homeport_settings, homeport_view, redesign_seams, relay_trim, requests, telemetry
+from agl.core import home_chat as home_chat_core, homeport_settings, homeport_view, redesign_seams, relay_trim, requests, switched_model, telemetry
 
 DEFAULT_PORT = 11436
 PORT_SCAN = 19  # try this many ports after the first one
@@ -259,7 +259,7 @@ def page_handlers(ports, host, live, control, actions, chat=None):
     snap = host.server.cached(lambda: dict(homeport_facts.extras(
         ports, host, snapshot(ports, live), control.project, live.port), sysload=host.sysload(),
         held=session.held_ids(), errored=session.error_ids(), record_text=session.agent_capture(),
-        switched_model=session.switched_model()))
+        switched_model=switched_model.current()))
     handlers = {"snapshot": snap,
                 "telemetry": lambda: telemetry.build(snap()),
                 "view": lambda: {**homeport_view.build(snap()), "login": homeport_facts.login_view(host)},

@@ -105,7 +105,7 @@ The real message is held in memory (`SESSION.record_error`, last 20) and served 
 Order: switched on this page, then persona model, then loaded model, then `LOCAL_LLM_MODEL`, then none.
 `answering` is `{"model": "x:7b", "source": "switched|persona|loaded|env|none"}` (`model` is `""` for none).
 
-- `homeport_actions._switch` calls `redesign_seams.SESSION.note_switch(arg)` after a successful preload.
+- `homeport_actions._switch` calls `switched_model.note(arg)` after a successful preload. That is the one record: Home Chat and the page's view both read it.
 - Picking the model that is already loaded returns early (`agl/core/homeport_commands.py:110-111`). That case
   records the switch too. Lane B owns that file and makes it so.
 - It lasts until the next switch or until Homeport stops. A switch never rewrites the persona.

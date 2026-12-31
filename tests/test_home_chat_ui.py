@@ -215,13 +215,15 @@ class TestChatTabs(unittest.TestCase):
         self.assertIn("body.chat_id = chatId", send)
         self.assertIn("chatId = data.chat_id", send)
 
-    def test_switching_archiving_and_new_chat_are_refused_while_a_reply_is_on_its_way(self):
-        for name in ("openChat", "setArchived", "startNewChat"):
+    def test_switching_and_archiving_are_refused_while_a_reply_or_a_new_chat_is_on_its_way(self):
+        for name in ("openChat", "setArchived"):
             self.assertIn("if (!current || busy) return;", _body(name), name)
+            self.assertIn("if (starting) return;", _body(name), name)
 
     def test_a_chat_that_is_read_or_changed_is_checked_against_the_persona_still_picked(self):
-        for name in ("openChat", "setArchived", "startNewChat"):
+        for name in ("openChat", "setArchived"):
             self.assertIn("if (who !== current) return;", _body(name), name)
+        self.assertIn("if (starting !== mine) return;", _body("startNewChat"))  # select() clears `starting`
 
     def test_the_empty_chat_says_what_to_type_and_a_sent_line_removes_it(self):
         self.assertIn("What are you working on?", _js())

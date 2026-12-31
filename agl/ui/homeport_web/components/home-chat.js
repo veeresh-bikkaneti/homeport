@@ -14,6 +14,7 @@ let current = null;
 let people = [];
 let controller = null;
 let busy = false;
+let starting = null;      // a New chat still on its way: resolves true once it is on screen, false if it never got there
 let chatId = null;        // the chat on screen (its id), or null when the persona has no open chat yet
 let chats = [];           // this persona's chat list, as the server gives it (open and archived)
 let showArchived = false; // the "Archived (n)" list is open
@@ -157,6 +158,7 @@ function select(id) {
   chats = [];
   answerer = null;
   controller = null;
+  starting = null;
   setBusy(false);
   refs.confirm.hidden = true;
   refs.log.textContent = "";
@@ -296,6 +298,7 @@ async function loadTabs(who) {
 // A tab was picked: read that chat (its history only) and show it. Nothing changes while a reply is on its way.
 async function openChat(cid) {
   if (!current || busy) return;
+  if (starting) return;
   if (cid === chatId) return;
   const who = current;
   try {
@@ -312,6 +315,7 @@ async function openChat(cid) {
 // Archive puts a chat away and deletes nothing; Bring back opens it again.
 async function setArchived(cid, archive) {
   if (!current || busy) return;
+  if (starting) return;
   const who = current;
   try {
     await call("POST", "/api/chat/personas/" + encodeURIComponent(who) + "/chats/" + cid, { action: archive ? "archive" : "restore" });
@@ -322,16 +326,31 @@ async function setArchived(cid, archive) {
   } catch (err) { if (who === current) note(err && err.message ? err.message : "Could not change that chat."); }
 }
 
+// New chat works while a reply is still writing: once the new chat exists, that reply is stopped. Until it is on
+// screen, send() waits, so nothing typed after the click can land in the old chat.
 async function startNewChat() {
-  if (!current || busy) return;
+  if (!current || starting) return;
   const who = current;
+  let settle;
+  const mine = new Promise((resolve) => { settle = resolve; });
+  starting = mine;
   try {
     const data = await call("POST", "/api/chat/personas/" + encodeURIComponent(who) + "/chats", { action: "new" });
-    if (who !== current) return;
+    if (starting !== mine) return;  // another persona was picked, or this one was reset
     chatId = data.chat.id;
+    const reply = controller;
+    controller = null;  // disown it before stopping it, so its late frames change nothing
+    setBusy(false);
+    if (reply) reply.abort();
     await loadDetail();
+    if (starting !== mine) return;
+    settle(true);
     refs.msg.focus();
-  } catch (err) { if (who === current) note(err && err.message ? err.message : "Could not start a new chat."); }
+  } catch (err) { if (starting === mine) note(err && err.message ? err.message : "Could not start a new chat."); }
+  finally {
+    settle(false);  // does nothing once it has resolved true
+    if (starting === mine) starting = null;
+  }
 }
 
 // When the model that answers changes, the chat says which model it is and what it was given.
@@ -466,6 +485,7 @@ async function create() {
 }
 
 async function send() {
+  if (starting && !(await starting)) return;  // the text stays in the box
   const text = refs.msg.value.trim();
   if (!text || !current) { note("Pick or create a persona first."); return; }
   if (busy) return;

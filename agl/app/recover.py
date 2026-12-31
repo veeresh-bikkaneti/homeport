@@ -4,7 +4,8 @@ The SDK never retries that 500, and the agent that got it is dead: later message
 always opens a fresh agent. Whether the prompt is sent again is the caller's default
 (on in normal chat, off in /steps); AGL_TOOLCALL_RECOVER=1 turns it on and =0 turns it off.
 """
-PARSE_ERROR = "error parsing tool call"
+# Ollama's 500, and the harness's "model output error: invalid tool call error (...)". Both leave a dead agent.
+PARSE_ERRORS = ("error parsing tool call", "invalid tool call error")
 LIMIT = 2
 NOTE = "An earlier attempt may have changed some files. Read the files before you edit them."
 
@@ -48,7 +49,7 @@ async def send(agent, prompt, turn, *, environ, say, default_on=False):
         try:
             return await turn(agent, message)
         except Exception as exc:
-            if not (hasattr(agent, "renew") and PARSE_ERROR in str(exc).lower()):
+            if not (hasattr(agent, "renew") and any(known in str(exc).lower() for known in PARSE_ERRORS)):
                 raise
             try:
                 await agent.renew()

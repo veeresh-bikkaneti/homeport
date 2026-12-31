@@ -109,6 +109,7 @@ class Relay(BaseHTTPRequestHandler):
         if data and (path in self.chat_paths or path == "/api/generate"):
             data = self._with_cpu_option(data)
         if data and (path in self.chat_paths or path == "/api/generate"):
+            meta["settings"] = requests.settings_for(data)  # numbers only, from the bytes the model is about to get
             self._notify(self.on_sent, meta, data)  # after trimming: the bytes the model is about to get
         headers = {k: v for k, v in self.headers.items() if k.lower() not in SKIP_HEADERS}
         tail = Tail()

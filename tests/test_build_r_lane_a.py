@@ -67,6 +67,11 @@ class PageSources(unittest.TestCase):
             self.assertIn("--sky1", text)
             self.assertIn("data-theme", text)
 
+    def test_the_island_stops_drawing_while_its_screen_is_hidden(self):
+        play = (ROOT / "assets" / "island" / "play.js").read_text(encoding="utf-8")
+        self.assertIn("const off = motionOff() || hidden();", play)
+        self.assertIn("return !canvas.clientWidth;", play)
+
     def test_the_thinking_label_goes_when_reply_words_start(self):
         chat = (ROOT / "agl/ui/homeport_web/components/home-chat.js").read_text(encoding="utf-8")
         delta = next(line for line in chat.splitlines() if 'data.type === "delta"' in line)

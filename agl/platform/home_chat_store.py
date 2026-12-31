@@ -10,7 +10,7 @@ import threading
 import time
 from pathlib import Path
 
-from agl.core import home_chat as core, memory as core_memory
+from agl.core import home_chat as core, memory as core_memory, switched_model
 from agl.platform import chat_db, userdata
 
 _ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
@@ -94,10 +94,14 @@ class PersonaStore:
         return self._read(path, {})
 
     def answering(self, persona):
-        """The persona with the model that answers in its place (D2). The persona file is not changed."""
+        """The persona with the model that answers in its place (D2), and where that model came from.
+
+        The persona file is not changed. The extra "answering" key lives only in this copy."""
         if self._answer is None:
             return persona
-        return {**persona, "model": self._answer(persona.get("model", ""))}
+        model = str(self._answer(persona.get("model", "")) or "")
+        source = core.answer_source(model, switched_model.current(), persona.get("model", ""))
+        return {**persona, "model": model, "answering": {"model": model, "source": source}}
 
     def list(self):
         if not self.root.is_dir():
@@ -136,6 +140,27 @@ class PersonaStore:
             folder = self._folder(persona_id)
             chat_db.migrate(folder)
             return chat_db.chats(folder)
+
+    def chat(self, persona_id, chat_id):
+        """One chat of this persona. NoSuchChat when it is not there."""
+        with self._lock:
+            self.get(persona_id)
+            folder = self._folder(persona_id)
+            chat_db.migrate(folder)
+            found = chat_db.chat(folder, chat_id)
+            if found is None:
+                raise core.NoSuchChat(chat_id)
+            return found
+
+    def set_archived(self, persona_id, chat_id, archived):
+        """Hide (archived=True) or show again one chat. Nothing is deleted (D8). Returns the chat."""
+        with self._lock:
+            self.get(persona_id)
+            folder = self._folder(persona_id)
+            chat_db.migrate(folder)
+            if not chat_db.set_archived(folder, chat_id, archived):
+                raise core.NoSuchChat(chat_id)
+            return chat_db.chat(folder, chat_id)
 
     def new_chat(self, persona_id, title="New chat"):
         with self._lock:

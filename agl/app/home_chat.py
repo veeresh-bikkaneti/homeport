@@ -9,19 +9,31 @@ from agl.core import chat_stream
 from agl.core import home_chat as core
 
 
-def _run(store, model_call, persona_id, message, window_of=None, chat_id=None):
-    """(clean message, model result, generation, whether older rows were left out, chat id).
+def answering_of(persona):
+    """{model, source} for who answers this persona. A store that does not say gets the persona's own model."""
+    found = persona.get("answering")
+    if isinstance(found, dict):
+        return found
+    model = persona.get("model", "")
+    return {"model": model, "source": core.answer_source(model, None, model)}
 
-    Only this chat's rows are read; nothing else reaches the model."""
+
+def _run(store, model_call, persona_id, message, window_of=None, chat_id=None):
+    """(clean message, model result, generation, whether older rows were left out, chat id, turn info).
+
+    Only this chat's rows are read; nothing else reaches the model. The turn info is what the page shows:
+    the chat id, who answered (D2) and what the request carried."""
     message = core.validate_message(message)
     persona = store.get(persona_id)
     generation = store.generation(persona_id)
     persona = store.answering(persona)
     cid = store.active_chat(persona_id, chat_id, make=True)
+    facts = store.facts(persona_id)
     history = store.recall_rows(persona_id, message, VECTOR_SIM_FLOOR, cid)
-    request = core.build_chat_request(persona, history, message, facts=store.facts(persona_id),
+    request = core.build_chat_request(persona, history, message, facts=facts,
                                       window=window_of(persona.get("model")) if window_of else None)
-    return message, model_call(request), generation, core.left_out(history, request), cid
+    info = {"chat_id": cid, "answering": answering_of(persona), "carried": core.carried(request, facts)}
+    return message, model_call(request), generation, core.left_out(history, request), cid, info
 
 
 def remember(store, persona_id, fact):
@@ -41,16 +53,20 @@ def _extract_thinking(result):
 
 def chat(store, model_call, persona_id, message, window_of=None, chat_id=None):
     """Send one message, record both sides in that chat's history (never thinking), return the reply text."""
-    message, result, generation, _, cid = _run(store, model_call, persona_id, message, window_of, chat_id)
+    message, result, generation, _, cid, _info = _run(store, model_call, persona_id, message, window_of, chat_id)
     thinking = _extract_thinking(result)
     reply = str(result) if isinstance(result, str) else "".join(result)
     store.append_exchange(persona_id, message, reply, generation, cid)
     return core.ModelReply(reply, thinking) if thinking else reply
 
 
-def stream_chat(store, model_call, persona_id, message, window_of=None, chat_id=None):
-    """Yield reply chunks as they come; history is recorded once the stream finishes (never thinking)."""
-    message, result, generation, trimmed, cid = _run(store, model_call, persona_id, message, window_of, chat_id)
+def stream_chat(store, model_call, persona_id, message, window_of=None, chat_id=None, info=None):
+    """Yield reply chunks as they come; history is recorded once the stream finishes (never thinking).
+
+    `info` (a dict, optional) is filled with the turn info (chat id, answering, carried) before the first chunk."""
+    message, result, generation, trimmed, cid, turn = _run(store, model_call, persona_id, message, window_of, chat_id)
+    if info is not None:
+        info.update(turn)
     thinking = _extract_thinking(result)
     used, context = getattr(result, "prompt_tokens", None), getattr(result, "context", None)
     parts = []
@@ -69,7 +85,7 @@ def stream_frames(store, model_stream, persona_id, message, clock, window_of=Non
     frame, so a bad message or a model that does not answer still raises to the caller.
     """
     started = clock()
-    message, pieces, generation, trimmed, cid = _run(store, model_stream, persona_id, message, window_of, chat_id)
+    message, pieces, generation, trimmed, cid, turn = _run(store, model_stream, persona_id, message, window_of, chat_id)
 
     def save(text):
         store.append_exchange(persona_id, message, text, generation, cid)
@@ -82,10 +98,10 @@ def stream_frames(store, model_stream, persona_id, message, clock, window_of=Non
         return core.forget_notice(rows, final.get("prompt_eval_count"), final.get("context"), trimmed)
 
     offer = core.suggest_fact(message, store.facts(persona_id))
-    return _frames(pieces, save, notice, offer, started, clock)
+    return _frames(pieces, save, notice, offer, started, clock, turn)
 
 
-def _frames(pieces, save, notice, offer, started, clock):
+def _frames(pieces, save, notice, offer, started, clock, turn=None):
     """The frames for `pieces`. Closing this generator (Stop) closes `pieces` and keeps the partial reply."""
     text, thinking, tokens, first, first_word, saved = [], [], 0, None, None, False
     try:
@@ -107,7 +123,7 @@ def _frames(pieces, save, notice, offer, started, clock):
                 save("".join(text))
                 yield _done(piece, "".join(thinking).strip(), notice(piece), offer, clock() - started,
                             None if first_word is None else first_word - started,
-                            None if first is None else first - started)
+                            None if first is None else first - started, turn or {})
                 return
         yield chat_stream.frame("error", error="the model stopped before it finished")
     except core.ModelError as exc:
@@ -120,8 +136,8 @@ def _frames(pieces, save, notice, offer, started, clock):
             save("".join(text))
 
 
-def _done(final, thinking, notice, offer, total_s, first_word_s, ttft_s):
+def _done(final, thinking, notice, offer, total_s, first_word_s, ttft_s, turn):
     return chat_stream.frame("done", **chat_stream.timings(final), total_s=round(total_s, 1),
                              first_word_s=None if first_word_s is None else round(first_word_s, 1),
                              ttft_s=None if ttft_s is None else round(ttft_s, 1),
-                             thinking=thinking, notice=notice, remember=offer)
+                             thinking=thinking, notice=notice, remember=offer, **turn)

@@ -16,6 +16,7 @@ import edit_eval_trial  # noqa: E402
 import agl.app.agent as agent_shell  # noqa: E402
 from agl.app import agent_code, recover, step_runner  # noqa: E402
 from agl.core import capabilities  # noqa: E402
+from agl.core.verification_prompts import MAIN_SYSTEM_PROMPT  # noqa: E402
 
 PARSE = "error parsing tool call: invalid character 'W' looking for beginning of value (500)"
 ON = {"AGL_TOOLCALL_RECOVER": "1"}
@@ -308,6 +309,11 @@ class WireToolNames(unittest.TestCase):
         for name in (*capabilities.SHELL_TOOLS, "list_dir", "grep_search", "replace_file_content", "write_to_file"):
             with self.subTest(name=name):
                 self.assertEqual(agent_shell.raw_tool_call_name('{"name": "%s", "arguments": {}}' % name), name)
+
+
+class LineNumbers(unittest.TestCase):
+    def test_the_prompt_says_they_are_not_in_the_file(self):
+        self.assertIn("Line numbers shown when you view a file are not part of the file", MAIN_SYSTEM_PROMPT)
 
 if __name__ == "__main__":
     unittest.main()

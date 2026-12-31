@@ -44,6 +44,15 @@ class NewChatRouteTests(unittest.TestCase):
         self.assertEqual(payload["chat"]["title"], "New chat")
         self.assertEqual(self.store.history(PID, payload["chat"]["id"]), [])
 
+    def test_a_chat_the_persona_does_not_have_is_refused_on_both_chat_routes(self):
+        body = {"persona_id": PID, "chat_id": 999, "message": "hello"}
+        status, _ = self.call("POST", "/api/chat", body)
+        self.assertEqual(status, 404)
+        status, _ = home_chat_http.handle("POST", "/api/chat/stream", json.dumps(body).encode("utf-8"),
+                                          store=self.store, model_call=self.model, model_stream=self.model)
+        self.assertEqual(status, 404)
+        self.assertEqual(self.model.requests, [])
+
     def test_reload_shows_the_newest_open_chat_only(self):
         _, made = self.call("POST", f"/api/chat/personas/{PID}/chats", {"action": "new"})
         status, payload = self.call("GET", f"/api/chat/personas/{PID}")

@@ -33,6 +33,11 @@ def _blocked_roots(ports):
     return [root for root in roots if root]
 
 
+def in_system_folder(project_dir, *, ports):
+    """True on Windows when project_dir sits under a system root, where nothing may be created."""
+    return ports.IS_WIN and any(is_under(project_dir, root) for root in _blocked_roots(ports))
+
+
 def check_safe_install_dir(project_dir, *, ports, out=print):
     """Refuse to set up inside a Windows system folder (System32, Program Files and friends).
 
@@ -40,18 +45,15 @@ def check_safe_install_dir(project_dir, *, ports, out=print):
     dies in a confusing place. Returns True when the folder is fine; exits 1 after printing
     the friendly fix when it is not. Off Windows this always returns True.
     """
-    if not ports.IS_WIN:
+    if not in_system_folder(project_dir, ports=ports):
         return True
-    for root in _blocked_roots(ports):
-        if is_under(project_dir, root):
-            out(f"  This folder is inside a Windows system folder: {project_dir}")
-            out("  Homeport cannot set up there (it needs Admin rights, and Windows protects those folders).")
-            out("  Please clone it into your own folder instead, in a normal (non-Admin) terminal:")
-            out("    Command Prompt:  cd /d %USERPROFILE%")
-            out("    PowerShell:      cd $HOME")
-            out("    Then:            git clone https://github.com/veeresh-bikkaneti/homeport.git")
-            sys.exit(1)
-    return True
+    out(f"  This folder is inside a Windows system folder: {project_dir}")
+    out("  Homeport cannot set up there (it needs Admin rights, and Windows protects those folders).")
+    out("  Please clone it into your own folder instead, in a normal (non-Admin) terminal:")
+    out("    Command Prompt:  cd /d %USERPROFILE%")
+    out("    PowerShell:      cd $HOME")
+    out("    Then:            git clone https://github.com/veeresh-bikkaneti/homeport.git")
+    sys.exit(1)
 
 
 def default_data_dir(project_dir):

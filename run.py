@@ -177,8 +177,8 @@ def main(argv=None):
         os.environ.setdefault("HOMEPORT_SETUP_RECORD", "1")
         os.environ.update(http.loopback_no_proxy(os.environ))  # SDK calls stay on this PC too
     with scripted_input.guard():  # input() and stdout come back however the run ends
-        if no_log:
-            return _main(argv)  # no log tee: uninstall deletes logs/, so it must not recreate it
+        if no_log or bootstrap.in_system_folder(PROJECT_DIR, ports=build_ports()):
+            return _main(argv)  # no tee: a refused folder or uninstall gets no logs/
         with runlog.tee(os.path.join(PROJECT_DIR, "logs")):
             return _main(argv)
 

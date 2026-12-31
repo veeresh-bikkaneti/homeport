@@ -44,7 +44,7 @@ The pass-through sits between your agent and Ollama. Requests sent to it show up
 
 Home Chat and the built-in shell go through the pass-through on their own when Homeport is running, so their questions show on the Timeline too.
 
-The page gets new readings pushed from Homeport (server-sent events, using this run's token) and goes back to asking on a timer if that stream drops. `/api/telemetry` gives the same readings as JSON: hardware figures and each request's token counts and timings, never any prompt or reply text. A figure Homeport does not have is `null`.
+The page gets new readings pushed from Homeport (server-sent events, using this run's token) and goes back to asking on a timer if that stream drops. `/api/telemetry` gives the same readings as JSON (send that token in an `X-Homeport-Token` header, or you get a polite 403): hardware figures and each request's token counts and timings, never any prompt or reply text. A figure Homeport does not have is `null`.
 
 Home Chat writes each reply as the model produces it. The small line under a reply counts tokens and tokens per second while it writes. When it finishes, it shows the count, the speed, the total time, the time to the first token and, when a model thinks first, the time to the first word, all from Ollama's own timings where Ollama gives them. **Stop** hangs up on the model and keeps what was already written. If you press it before the first word appears, the model stops as soon as that word is ready.
 

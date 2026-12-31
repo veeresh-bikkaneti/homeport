@@ -22,9 +22,9 @@ class TestTelemetry(unittest.TestCase):
         self.assertIsNone(out["gpu"])
 
     def test_the_route_serves_json_to_this_page_only(self):
-        status, _, body = call("/api/telemetry")
+        status, _, body = call("/api/telemetry", {"X-Homeport-Token": "tok"})
         self.assertEqual((status, json.loads(body)["state"]), (200, "IDLE"))
-        self.assertEqual(call("/api/telemetry", {"Origin": "https://evil.example"})[0], 403)
+        self.assertEqual(call("/api/telemetry", {"X-Homeport-Token": "tok", "Origin": "https://evil.example"})[0], 403)
 
 
 class TestEvents(unittest.TestCase):

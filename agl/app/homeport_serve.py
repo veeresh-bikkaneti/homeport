@@ -65,10 +65,10 @@ def window(ports, host):
 def start_relay(ports, host, tracker, out):
     """Start the pass-through on the first free port from relay.PORT. A busy range never stops Homeport."""
     on_request, on_done = host.hooks(tracker)
-    ratios = relay_trim.Ratios()
+    measured = relay_trim.Measured()
     try:
         return host.relay.serve(host.relay_port, host.base, functools.partial(window, ports, host),
-                                trim=ratios.trim, learn=ratios.learn, patch_show=relay_trim.patch_show,
+                                trim=measured.trim, learn=measured.learn, patch_show=relay_trim.patch_show,
                                 chat_paths=relay_trim.CHAT_PATHS, loopback_host=relay_trim.loopback_host,
                                 log=out, on_request=on_request, on_done=on_done, scan=host.relay_scan)
     except OSError:

@@ -34,7 +34,7 @@ OS and version; terminals used (cmd, PowerShell, Git Bash); Python version(s) on
 ## KNOWN DESIGN CHOICES (do NOT report these as defects; do report if the behavior differs from this)
 
 - The Windows system-folder guard refuses AFTER "Python found" for run.bat/run.ps1/setup.bat (a user with no Python in a system folder sees the install-Python message first). Nothing is created in between.
-- The raw tool-call hint is deliberately conservative: it fires only when the WHOLE reply is exactly one tool call (bare JSON, one fenced block, or one `<tool_call>` tag). Prose plus JSON, JSON plus a trailing sentence, two calls, unknown tool names and malformed JSON stay silent.
+- The raw tool-call hint is deliberately conservative: it fires only when the WHOLE reply is exactly one tool call (bare JSON, one fenced block, or one `<tool_call>` tag). Prose plus JSON, JSON plus a trailing sentence, two calls, unknown tool names and malformed JSON stay silent. A call is also a bare-arguments object with no name that holds both `toolAction` and `toolSummary`. In the coding shell Homeport first asks the model again, up to twice, and shows the hint only if it still writes text; a scripted run then exits 1.
 - Home Chat is ON by default; `AGL_HOME_CHAT=0` turns it off after `python homeport.py stop`.
 - Uninstall always keeps `workspace/`.
 - Small local models are nondeterministic. For model-dependent cases, make up to 3 attempts, record each, and judge on the best-evidenced result; label the case MODEL-DEPENDENT.

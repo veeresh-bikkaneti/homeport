@@ -3,6 +3,7 @@
 The detector stays strict on purpose: a reply counts only when it is exactly one tool call and nothing else.
 """
 import asyncio
+import asyncio
 import json
 import os
 import unittest
@@ -173,6 +174,71 @@ class RawCallDemoHint(unittest.TestCase):
         output = _run_fake_demo(["I cannot write files right now."], written=False, model=self.MODEL)
         self.assertIn("did not write", output)
         self.assertNotIn("--probe", output)
+
+
+# The five replies seen in gate #316 (#407): a tool's bare arguments plus the two fields the SDK adds, and no name.
+def _bare(**args):
+    return json.dumps({**args, "toolAction": "Working", "toolSummary": "Work"})
+
+
+BARE_RUN = _bare(CommandLine="dir", Cwd="C:\\w")
+BARE_VIEW = _bare(AbsolutePath="C:\\w\\a.py", StartLine=1, EndLine=200)
+BARE_WRITE = _bare(TargetFile="C:\\w\\a.py", CodeContent="x", Overwrite=True)
+
+
+class BareArgumentCalls(unittest.TestCase):
+    def test_each_observed_shape_is_detected(self):
+        for text, name in ((BARE_RUN, "run_command"), (BARE_VIEW, "view_file"), (BARE_WRITE, "write_to_file")):
+            self.assertEqual(agent.raw_tool_call_name(text), name)
+
+    def test_prose_around_it_or_one_marker_alone_stays_silent(self):
+        self.assertIsNone(agent.raw_tool_call_name(f"Like this: {BARE_RUN}"))
+        self.assertIsNone(agent.raw_tool_call_name('{"toolAction": "x", "CommandLine": "dir"}'))
+
+
+class _Replies:
+    def __init__(self, *replies):
+        self.replies, self.prompts = list(replies), []
+
+    async def chat(self, prompt):
+        self.prompts.append(prompt)
+        reply = self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]
+
+        async def chunks():
+            yield reply
+
+        return chunks()
+
+
+class ReAskTests(unittest.TestCase):
+    def turn(self, *replies):
+        model, said, failed = _Replies(*replies), [], []
+
+        def typed(prompt=""):
+            return ""
+
+        typed.failed = lambda: failed.append(1)
+        steps_kw = {"out": lambda *a, **k: said.append(" ".join(map(str, a))), "input_fn": typed}
+        asyncio.run(agent._send_turn(model, "rename it", "m", steps_kw, window=None, fixed=None, history=0))
+        return model.prompts, "\n".join(said), failed
+
+    def test_a_call_written_as_text_is_asked_for_again(self):
+        prompts, said, failed = self.turn(BARE_VIEW, "Done.")
+        self.assertEqual(len(prompts), 2)
+        self.assertIn("nothing ran", prompts[1])
+        self.assertIn("Asking again (1 of 2)", said)
+        self.assertNotIn("--probe", said)
+        self.assertEqual(failed, [])
+
+    def test_after_two_re_asks_it_says_nothing_ran_and_counts_a_failed_turn(self):
+        prompts, said, failed = self.turn(BARE_WRITE)
+        self.assertEqual(len(prompts), 3)
+        self.assertIn("plain-text write_to_file call, so nothing ran", said)
+        self.assertEqual(failed, [1])
+
+    def test_an_ordinary_reply_is_sent_once(self):
+        prompts, said, failed = self.turn("Done.")
+        self.assertEqual((len(prompts), failed), (1, []))
 
 
 if __name__ == "__main__":

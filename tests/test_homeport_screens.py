@@ -32,6 +32,32 @@ class ReadingTests(unittest.TestCase):
                          {"not_reported": "No CPU counter yet."})
 
 
+class ScreenTests(unittest.TestCase):
+    def test_models_say_their_fit_and_offer_a_switch_only_when_it_can_work(self):
+        rows = homeport_screens.model_list(
+            [{"name": "a:7b", "fit": "gpu"}, {"name": "b:70b", "fit": "too big"}, {"name": "c:7b", "fit": "gpu"}], "a:7b")
+        self.assertEqual([(r["loaded"], r["can_switch"]) for r in rows], [(True, False), (False, False), (False, True)])
+        self.assertEqual(rows[1]["fit_text"], {"value": "Too big for this PC."})
+        self.assertEqual(rows[2]["cmd"], "switch c:7b")
+
+    def test_monitor_requests_are_newest_first_with_fixed_error_words(self):
+        snap = loaded()
+        snap["requests"].append({"model": "qwen2.5:7b", "agent": "aider", "status": "Error", "prompt": 10})
+        requests = homeport_view.build(snap, now=NOW)["screens"]["monitor"]["requests"]
+        self.assertEqual([r["status"] for r in requests], ["Error", "Done"])
+        self.assertEqual(requests[0]["error"], {"value": "The request failed."})
+        self.assertIn("not_reported", requests[0]["total"])
+
+    def test_agents_say_whether_they_go_through_and_when_they_last_asked(self):
+        rows = homeport_screens.agent_list([{"name": "aider", "wired": False}], [{"from": "aider", "at": "10:00:00"}])
+        self.assertEqual(rows[0]["connect_cmd"], "rewire")
+        self.assertEqual(rows[0]["last_request"], {"value": "10:00:00"})
+
+    def test_health_never_calls_an_unread_temperature_fine(self):
+        checks = {c["id"]: c["level"] for c in homeport_screens.health("UNLOADED", None, None, None)}
+        self.assertEqual(checks, {"service": "ok", "fit": "unknown", "heat": "unknown", "pass": "warn"})
+
+
 class SysloadTests(unittest.TestCase):
     def test_cpu_is_percent_and_ram_is_gb_with_one_decimal(self):
         live = homeport_screens.sysload_readings({"cpu_pct": 7.0, "ram_used": 9_400_000_000,

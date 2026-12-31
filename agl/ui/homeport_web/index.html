@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="styles/command-bar.css">
 <link rel="stylesheet" href="styles/home-chat.css">
 <link rel="stylesheet" href="styles/live.css">
+<link rel="stylesheet" href="styles/screens.css">
 <script type="module" src="shell/main.js"></script>
 </head>
 <body data-page="connecting">
@@ -43,13 +44,13 @@
         <div data-slot="home-chat"></div>
       </section>
       <section class="screen" data-screen="monitor" aria-label="Monitor">
-        <p class="muted">Monitor comes in the next step.</p>
+        <div data-slot="monitor"></div>
       </section>
       <section class="screen" data-screen="agents" aria-label="Agents">
-        <p class="muted">Agents come in a later step.</p>
+        <div data-slot="agents"></div>
       </section>
       <section class="screen" data-screen="models" aria-label="Models">
-        <p class="muted">Models come in a later step.</p>
+        <div data-slot="models"></div>
       </section>
       <section class="screen" data-screen="log" aria-label="Log">
         <div data-slot="island"></div>

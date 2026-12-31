@@ -96,14 +96,14 @@ on a phone) switches screens, and each screen has its own address, so Back and r
 | Screen | What's there today |
 |---|---|
 | Chat (opens first) | The command bar, Start at login, and Home Chat. |
-| Monitor | A placeholder. Its charts are still on the way. |
-| Agents | A placeholder. |
-| Models | A placeholder. To switch models for now, use the command bar on Chat. |
+| Monitor | Health checks and your recent requests, newest first. |
+| Agents | Each coding app, whether it goes through Homeport, and a button to connect it. |
+| Models | Your installed models, whether each fits, and a button to switch. |
 | Log | The island, needs you, request path, memory budget, timeline and inspector. |
 
 The status line stays on every screen. So does the live pane (on the right, or underneath on a narrow window). It
-is young: processor load and RAM in use are real, and the other readings say "Not reported" for now. Graphics card
-numbers are still on Log. Pause freezes the little waves.
+shows speed, context, the graphics card, processor and memory. A reading your PC can't give says "Not reported" and
+why. Pause freezes the little waves. Switch model and Unload sit next to the status line.
 
 ## What each panel means
 

@@ -1,0 +1,15 @@
+/* screens.css: the Monitor, Agents and Models screens and the header actions. Colors come from tokens.css. */
+.status-actions{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+.status-actions a{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
+.status-actions [hidden]{display:none}
+.status-actions .act{min-height:44px;padding:8px 12px;border:1px solid var(--ink);background:transparent}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.card{border:1px solid var(--rule);padding:12px;min-width:0;overflow-wrap:anywhere}
+.card p{margin:4px 0}
+.checks{list-style:none;margin:0;padding:0}
+.check{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;padding:4px 0}
+.check[data-level="warn"] b,.check[data-level="bad"] b{color:var(--live)}
+.checks+h2{margin-top:12px}
+.scroll{overflow-x:auto}
+.requests{border-collapse:collapse;width:100%;font-size:.9rem}
+.requests th,.requests td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--rule)}

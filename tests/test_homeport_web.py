@@ -29,6 +29,9 @@ EXPECTED_FILES = [
     "components/budget.js",
     "components/needs.js",
     "components/live.js",
+    "components/models.js",
+    "components/monitor.js",
+    "components/agents.js",
     "styles/tokens.css",
     "styles/shell.css",
     "styles/status.css",
@@ -37,6 +40,7 @@ EXPECTED_FILES = [
     "styles/budget.css",
     "styles/needs.css",
     "styles/live.css",
+    "styles/screens.css",
 ]
 
 

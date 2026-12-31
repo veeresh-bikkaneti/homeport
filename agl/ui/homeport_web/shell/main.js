@@ -10,6 +10,9 @@ import * as inspector from "../components/inspector.js";
 import * as commandBar from "../components/command-bar.js";
 import * as homeChat from "../components/home-chat.js";
 import * as live from "../components/live.js";
+import * as models from "../components/models.js";
+import * as monitor from "../components/monitor.js";
+import * as agents from "../components/agents.js";
 import { say, ask, post } from "../ui/actions.js";
 import { $ } from "../ui/dom.js";
 import { playIsland } from "../scene/island-view.js";
@@ -28,6 +31,9 @@ const SLOTS = [
   ["command-bar", commandBar],
   ["home-chat", homeChat],
   ["live", live],
+  ["models", models],
+  ["monitor", monitor],
+  ["agents", agents],
 ];
 const SCREENS = ["chat", "monitor", "agents", "models", "log"];
 const MIN_DELAY_MS = 500;

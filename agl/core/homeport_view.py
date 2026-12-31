@@ -105,6 +105,15 @@ def _live(snapshot, now, model, gpu, rows, has_model, spills):
         spills=spills if has_model else None)
 
 
+def _screens(snapshot, name, rows, state, spills, hot):
+    requests = [homeport_screens.request_row(r, request_math.speed(r), _clock(r.get("t"))) for r in rows[::-1]]
+    port = snapshot.get("pass_port")
+    return homeport_screens.screens(
+        name, _events(rows), port, models=homeport_screens.model_list(snapshot.get("installed") or [], name),
+        requests=requests, checks=homeport_screens.health(state, spills, hot, port),
+        agents=snapshot.get("agents") or [])
+
+
 def _act(label, cmd):
     return {"label": label, "cmd": cmd}
 
@@ -348,5 +357,6 @@ def build(snapshot, now=None) -> dict:
         "refresh_s": settings.get("refresh_s", 1),
         "header": homeport_screens.header(state, name),
         "live": _live(snapshot, now, model, gpu, rows, has_model, spills),
-        "screens": homeport_screens.screens(name, _events(rows), snapshot.get("pass_port")),
+        "screens": _screens(snapshot, name if has_model else None, rows, state, spills if has_model else None,
+                            None if temp is None else hot),
     }

@@ -12,6 +12,7 @@ requirements file instead of downloading anything.
 
 Every test here starts real processes; AGL_SKIP_REAL_TOOLS=1 skips the module.
 """
+import json
 import os
 import shutil
 import subprocess
@@ -160,6 +161,74 @@ class PythonEntryGuard(unittest.TestCase):
             out = proc.stdout + proc.stderr
             self.assertIn(PY_GUARD_TEXT, out)
             self.assertEqual(proc.returncode, 1)
+
+
+# Not a launcher guard. It sits here because this file may import subprocess, and the page can only be run by Node.
+@real_tool
+@unittest.skipUnless(shutil.which("node"), "Node is not installed")
+class NewChatPageTests(unittest.TestCase):
+    """The real home-chat.js against a pretend server: nothing typed around New chat may reach the old chat."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        page = Path(cls.tmp.name)
+        for name in ("components/home-chat.js", "ui/dom.js"):
+            (page / name).parent.mkdir(exist_ok=True)
+            shutil.copyfile(ROOT / "agl" / "ui" / "homeport_web" / name, page / name)
+        shutil.copyfile(ROOT / "tests" / "fixtures" / "home_chat_page.mjs", page / "home_chat_page.mjs")
+        (page / "package.json").write_text('{"type": "module"}', encoding="utf-8")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def run_page(self, scenario):
+        done = subprocess.run([shutil.which("node"), "home_chat_page.mjs", scenario], cwd=self.tmp.name,
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return json.loads(done.stdout)
+
+    def test_new_chat_while_a_reply_is_writing_says_to_wait(self):
+        seen = self.run_page("during_reply")
+        self.assertEqual(seen["note"], "Wait for this reply to finish, or press Stop.")
+        self.assertEqual(seen["madeDuringReply"], 0)
+        self.assertEqual(seen["noteAfter"], "")
+        self.assertEqual(seen["sent"], [{"message": "old question", "chat_id": 1},
+                                        {"message": "fresh start", "chat_id": 2}])
+
+    def test_send_is_off_until_new_chat_has_returned(self):
+        seen = self.run_page("slow_new_chat")
+        self.assertTrue(seen["off"])
+        self.assertEqual(seen["sentEarly"], [])
+        self.assertEqual(seen["box"], "fresh start")
+        self.assertEqual(seen["asked"], 1)
+        self.assertFalse(seen["offAfter"])
+        self.assertEqual(seen["sent"], [{"message": "fresh start", "chat_id": 2}])
+
+    def test_a_failed_new_chat_keeps_the_text_and_sends_nothing(self):
+        seen = self.run_page("failed_new_chat")
+        self.assertEqual(seen["sent"], [])
+        self.assertEqual(seen["box"], "fresh start")
+        self.assertFalse(seen["sendOff"])
+        self.assertEqual(seen["note"], "chat storage failed")
+
+    def test_a_reload_that_lands_after_new_chat_does_not_bring_the_old_chat_back(self):
+        seen = self.run_page("stale_reload")
+        self.assertEqual(seen["sent"], [{"message": "fresh start", "chat_id": 2}])
+        self.assertNotIn("old history", seen["onScreen"])
+
+    def test_send_waits_for_the_chat_on_screen_to_load(self):
+        seen = self.run_page("first_load")
+        self.assertTrue(seen["off"])
+        self.assertEqual(seen["sentEarly"], [])
+        self.assertEqual(seen["asked"], 0)
+        self.assertEqual(seen["sent"], [{"message": "too soon", "chat_id": 1}])
+
+    def test_a_persona_with_no_open_chat_gets_one_before_the_first_message(self):
+        seen = self.run_page("no_open_chat")
+        self.assertEqual(seen["asked"], 1)
+        self.assertEqual(seen["sent"], [{"message": "hello", "chat_id": 7}])
 
 
 if __name__ == "__main__":

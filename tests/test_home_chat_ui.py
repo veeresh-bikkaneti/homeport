@@ -44,7 +44,7 @@ class TestFridgeUi(unittest.TestCase):
     def test_the_stop_button_starts_off_and_send_is_off_while_a_reply_is_on_its_way(self):
         js = _js()
         self.assertIn("stopBtn.disabled = true;", js)
-        self.assertIn("refs.send.disabled = on;", js)
+        self.assertIn("refs.send.disabled = busy || loading || starting;", js)
         self.assertIn("refs.stop.disabled = !on;", js)
         self.assertIn("if (busy) return;", js)
 
@@ -64,7 +64,7 @@ class TestFridgeUi(unittest.TestCase):
     def test_a_saved_chat_is_shown_when_a_persona_is_picked_and_only_for_the_one_still_picked(self):
         js = _js()
         detail = js.split("async function loadDetail() {", 1)[1].split("\n}\n", 1)[0]
-        self.assertIn("if (mine !== current) return;", detail)
+        self.assertIn("if (seen !== epoch) return;", detail)
         self.assertIn("for (const row of data.history || []) addLine(", detail)
 
     def test_cards_and_notes_are_drawn_as_text(self):
@@ -138,7 +138,7 @@ class TestOneOwnerOfTheCurrentPersona(unittest.TestCase):
     def test_nothing_draws_after_an_await_without_checking_who_is_still_picked(self):
         for name in ("rememberFact", "forgetFact"):
             self.assertIn("if (who !== current)", _body(name), name)
-        self.assertIn("if (mine !== current) return;", _body("loadDetail"))
+        self.assertIn("if (seen !== epoch) return;", _body("loadDetail"))
         self.assertIn("who !== current", _body("hardReset"))
 
 

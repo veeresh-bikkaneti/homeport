@@ -14,6 +14,11 @@ let current = null;
 let people = [];
 let controller = null;
 let busy = false;
+let chatId = null;       // the chat on screen, sent with every message; null when the persona has no open chat yet
+let loading = false;     // the persona's page is still on its way, so the chat on screen is not known yet
+let starting = false;    // New chat has been asked for and has not returned
+let epoch = 0;           // moves when the chat on screen changes; an answer from before the move is dropped
+const WAIT = "Wait for this reply to finish, or press Stop.";
 const declined = new Set();  // facts answered No on this page, so they are not offered again
 
 function token() {
@@ -74,10 +79,35 @@ function addThought(thought) {
 
 function setBusy(on) {
   busy = on;
-  refs.send.disabled = on;
+  updateSend();
   refs.stop.disabled = !on;
   refs.thinking.hidden = !on;
   refs.thinking.textContent = (personaName() || "The persona").toUpperCase() + " IS THINKING";
+}
+
+// Send is off while a reply writes, and until the chat a message would land in is known.
+function updateSend() { refs.send.disabled = busy || loading || starting; }
+
+function setStarting(on) { starting = on; updateSend(); }
+
+// Asks for a new chat and makes it the page's chat. False when it failed, or the persona changed meanwhile.
+async function newChat() {
+  const who = current;
+  const seen = epoch;
+  setStarting(true);
+  try {
+    const data = await call("POST", "/api/chat/personas/" + encodeURIComponent(who) + "/chats", { action: "new" });
+    if (seen !== epoch) return false;
+    epoch += 1;
+    chatId = data.chat.id;
+    setStarting(false);
+    return true;
+  } catch (err) {
+    if (seen !== epoch) return false;
+    setStarting(false);
+    note(err && err.message ? err.message : "Could not start a new chat.");
+    return false;
+  }
 }
 
 // The persona cards: who you are talking to, and what it was told to be.
@@ -145,6 +175,10 @@ async function readFrames(res, onFrame) {
 // It aborts nothing: a reply still on its way is only disowned (controller = null), and send() then drops it.
 function select(id) {
   current = id;
+  epoch += 1;
+  chatId = null;
+  starting = false;
+  loading = !!id;
   controller = null;
   setBusy(false);
   refs.confirm.hidden = true;
@@ -195,15 +229,17 @@ function renderFacts(facts) {
 // One persona's saved page: its chat so far and its notes. Only the persona that is still selected draws.
 async function loadDetail() {
   if (!current) { renderFacts([]); return; }
-  const mine = current;
+  const seen = epoch;
   try {
-    const data = await call("GET", "/api/chat/personas/" + encodeURIComponent(mine));
-    if (mine !== current) return;
+    const data = await call("GET", "/api/chat/personas/" + encodeURIComponent(current));
+    if (seen !== epoch) return;
+    chatId = data.chat_id ?? null;
     refs.log.textContent = "";
     for (const row of data.history || []) addLine(row.role === "user" ? "You" : "Model", String(row.content));
     renderFacts(data.facts || []);
     showWindow(data.notice);
-  } catch (err) { if (mine === current) note(err && err.message ? err.message : "Could not load that persona."); }
+  } catch (err) { if (seen === epoch) note(err && err.message ? err.message : "Could not load that persona."); }
+  if (seen === epoch) { loading = false; updateSend(); }
 }
 
 // "Remember this?" under a finished reply: the exact words that would be saved. Only Yes saves them.
@@ -323,9 +359,12 @@ async function create() {
 }
 
 async function send() {
-  const text = refs.msg.value.trim();
-  if (!text || !current) { note("Pick or create a persona first."); return; }
+  if (loading || starting) return;  // the text stays in the box
+  if (!refs.msg.value.trim() || !current) { note("Pick or create a persona first."); return; }
   if (busy) return;
+  if (chatId === null && !(await newChat())) return;
+  const text = refs.msg.value.trim();
+  if (!text || busy) return;
   addLine("You", text);
   refs.msg.value = "";
   const mine = new AbortController();
@@ -356,7 +395,7 @@ async function send() {
     refs.log.scrollTop = refs.log.scrollHeight;
   };
   try {
-    const res = await call("POST", "/api/chat/stream", { persona_id: who, message: text }, mine.signal);
+    const res = await call("POST", "/api/chat/stream", { persona_id: who, chat_id: chatId, message: text }, mine.signal);
     bubble();
     await readFrames(res, onFrame);
     if (!finished && ours()) note("The answer was cut off. Check the model is running.");
@@ -370,6 +409,7 @@ async function send() {
     if (line) line.remove();  // cut off or failed: nothing is being written any more
   }
   if (controller === mine) { controller = null; setBusy(false); }
+  if (!busy && refs.note.textContent === WAIT) note("");
 }
 
 // Hard reset asks first, right on the page: the question names the persona, and nothing is deleted until Yes.
@@ -453,13 +493,12 @@ export function mount(root) {
   stopBtn.addEventListener("click", () => { if (controller) controller.abort(); });
   const newBtn = el("button", "act", "New chat"); newBtn.setAttribute("type", "button");
   newBtn.addEventListener("click", async () => {
-    if (!current || busy) return;
-    const who = current;
-    try {
-      await call("POST", "/api/chat/personas/" + encodeURIComponent(who) + "/chats", { action: "new" });
-      if (who !== current) return;
-      log.textContent = "";
-    } catch (err) { note(err && err.message ? err.message : "Could not start a new chat."); }
+    if (!current || loading || starting) return;
+    if (busy) { note(WAIT); return; }
+    if (!(await newChat())) return;
+    log.textContent = "";
+    showWindow("");
+    note("");
   });
   resetBtn.addEventListener("click", askReset);
   const compose = el("div", "chat-compose");

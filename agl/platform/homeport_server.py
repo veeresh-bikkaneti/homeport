@@ -109,8 +109,8 @@ def _get(path, host, headers, handlers, assets, token):
         return 200, JSON_TYPE, _json({"status": "ok", "app": "homeport"})
     if path in API_PATHS:
         h = {k.lower(): v for k, v in headers.items()}
-        # telemetry holds usage history, so like /api/events it also needs the run token
-        if not _own_origin(h, host) or (path == "/api/telemetry" and not _token_ok(h, token)):
+        # these hold recent requests, usage history and settings, so like /api/events they need the run token
+        if not _own_origin(h, host) or not _token_ok(h, token):
             return 403, TEXT_TYPE, b"Forbidden."
         return 200, JSON_TYPE, _json(handlers[API_PATHS[path]]())
     name = path[1:]

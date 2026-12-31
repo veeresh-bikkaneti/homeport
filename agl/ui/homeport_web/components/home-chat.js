@@ -14,6 +14,12 @@ let current = null;
 let people = [];
 let controller = null;
 let busy = false;
+let chatId = null;        // the chat on screen (its id), or null when the persona has no open chat yet
+let chats = [];           // this persona's chat list, as the server gives it (open and archived)
+let showArchived = false; // the "Archived (n)" list is open
+let answerer = null;      // the model that answered this persona last, so a change can be named
+let switchSeen;           // the last switched model the page was shown (undefined until the first view)
+let factCount = 0;        // notes on the fridge now, for the model line
 const declined = new Set();  // facts answered No on this page, so they are not offered again
 
 function token() {
@@ -55,6 +61,7 @@ function personaName() {
 
 function addLine(speaker, text) {
   const mine = speaker === "You";
+  refs.log.querySelector(".chat-empty")?.remove();
   const row = el("div", "chat-row " + (mine ? "me" : "them"));
   row.append(el("span", "chat-who", mine ? "YOU" : (personaName() || "MODEL").toUpperCase()), el("p", "chat-line", text));
   refs.log.append(row);
@@ -92,6 +99,7 @@ function renderCards() {
     const head = el("span", "chat-card-head", p.name);
     if (p.model) head.append(" ", el("span", "chat-mono", p.model));
     text.append(head, el("span", "chat-card-sub", p.system_prompt || "No instructions yet."));
+    card.setAttribute("aria-label", p.name);  // the button's name is the persona alone; the rest is for eyes
     card.setAttribute("data-key", p.id);
     card.append(el("span", "chat-initial", (Array.from(String(p.name || "?"))[0] || "?").toUpperCase()), text);
     card.addEventListener("click", () => { if (p.id !== current) select(p.id); });  // the same card again changes nothing
@@ -145,6 +153,9 @@ async function readFrames(res, onFrame) {
 // It aborts nothing: a reply still on its way is only disowned (controller = null), and send() then drops it.
 function select(id) {
   current = id;
+  chatId = null;
+  chats = [];
+  answerer = null;
   controller = null;
   setBusy(false);
   refs.confirm.hidden = true;
@@ -153,11 +164,13 @@ function select(id) {
   showWindow("");
   note("");
   renderCards();
+  renderTabs();
   loadDetail();
 }
 
 // The facts list: sticky notes drawn as plain text (textContent), each with a Forget button, and a budget bar.
 function renderFacts(facts) {
+  factCount = facts.length;
   const forgetAt = refs.notes.contains(document.activeElement)
     ? Array.from(refs.notes.querySelectorAll(".chat-forget")).indexOf(document.activeElement) : -1;
   refs.notes.textContent = "";
@@ -194,16 +207,135 @@ function renderFacts(facts) {
 
 // One persona's saved page: its chat so far and its notes. Only the persona that is still selected draws.
 async function loadDetail() {
-  if (!current) { renderFacts([]); return; }
+  if (!current) { renderFacts([]); renderTabs(); return; }
   const mine = current;
   try {
     const data = await call("GET", "/api/chat/personas/" + encodeURIComponent(mine));
     if (mine !== current) return;
+    chats = data.chats || [];
+    // The chat already on screen stays, while it is still open; otherwise the server's newest open chat is shown.
+    if (!(chatId !== null && chats.some((c) => c.id === chatId && !c.archived))) chatId = data.chat_id ?? null;
+    if (chatId !== (data.chat_id ?? null)) {
+      data.history = (await call("GET", "/api/chat/personas/" + encodeURIComponent(mine) + "/chats/" + chatId)).history || [];
+      if (mine !== current) return;
+    }
+    answerer = data.answering ? data.answering.model : null;
     refs.log.textContent = "";
     for (const row of data.history || []) addLine(row.role === "user" ? "You" : "Model", String(row.content));
+    if (!(data.history || []).length) refs.log.append(el("p", "muted chat-empty", "What are you working on?"));
     renderFacts(data.facts || []);
     showWindow(data.notice);
+    renderTabs();
   } catch (err) { if (mine === current) note(err && err.message ? err.message : "Could not load that persona."); }
+}
+
+// The chat tabs: one per open chat (its Archive button named for it), then "Archived (n)" for the ones put away.
+function renderTabs() {
+  const focusKey = refs.tabs.contains(document.activeElement) ? document.activeElement.getAttribute("data-key") : null;
+  refs.tabs.textContent = "";
+  for (const chat of chats.filter((c) => !c.archived)) {
+    const tab = el("div", "chat-tab");
+    const title = el("button", "chat-tab-title", chat.title || "New chat");
+    title.setAttribute("type", "button");
+    title.setAttribute("aria-pressed", chat.id === chatId ? "true" : "false");
+    title.setAttribute("data-key", "open:" + chat.id);
+    title.addEventListener("click", () => openChat(chat.id));
+    const put = el("button", "chat-archive", "Archive");
+    put.setAttribute("type", "button");
+    put.setAttribute("aria-label", "Archive: " + chat.title);
+    put.setAttribute("data-key", "put:" + chat.id);
+    put.addEventListener("click", () => setArchived(chat.id, true));
+    tab.append(title, put);
+    refs.tabs.append(tab);
+  }
+  const archived = chats.filter((c) => c.archived);
+  const toggle = el("button", "chat-archived-toggle", "Archived (" + archived.length + ")");
+  toggle.setAttribute("type", "button");
+  toggle.setAttribute("aria-expanded", showArchived ? "true" : "false");
+  toggle.setAttribute("data-key", "toggle");
+  toggle.addEventListener("click", () => { showArchived = !showArchived; renderTabs(); });
+  refs.tabs.append(toggle);
+  if (showArchived) {
+    const list = el("div", "chat-archived");
+    if (!archived.length) list.append(el("p", "muted", "No archived chats. Archive one with the Archive button beside its name."));
+    for (const chat of archived) {
+      const row = el("div", "chat-archived-row");
+      const back = el("button", "act", "Bring back");
+      back.setAttribute("type", "button");
+      back.setAttribute("aria-label", "Bring back: " + chat.title);
+      back.setAttribute("data-key", "back:" + chat.id);
+      back.addEventListener("click", () => setArchived(chat.id, false));
+      row.append(el("span", "chat-archived-title", chat.title || "New chat"), back);
+      list.append(row);
+    }
+    refs.tabs.append(list);
+  }
+  if (focusKey !== null) {  // the control that had the keyboard may be gone: land on the same key, or on New chat
+    const again = Array.from(refs.tabs.querySelectorAll("[data-key]")).find((b) => b.getAttribute("data-key") === focusKey);
+    (again || refs.newBtn).focus();
+  }
+}
+
+// The tab list again, without redrawing the chat: titles can change after a reply.
+async function loadTabs(who) {
+  try {
+    const data = await call("GET", "/api/chat/personas/" + encodeURIComponent(who));
+    if (who === current) { chats = data.chats || []; renderTabs(); }
+  } catch { /* the tabs keep what they had */ }
+}
+
+// A tab was picked: read that chat (its history only) and show it. Nothing changes while a reply is on its way.
+async function openChat(cid) {
+  if (!current || busy) return;
+  if (cid === chatId) return;
+  const who = current;
+  try {
+    const data = await call("GET", "/api/chat/personas/" + encodeURIComponent(who) + "/chats/" + cid);
+    if (who !== current) return;
+    chatId = cid;
+    refs.log.textContent = "";
+    for (const row of data.history || []) addLine(row.role === "user" ? "You" : "Model", String(row.content));
+    if (!(data.history || []).length) refs.log.append(el("p", "muted chat-empty", "What are you working on?"));
+    renderTabs();
+  } catch (err) { if (who === current) note(err && err.message ? err.message : "Could not open that chat."); }
+}
+
+// Archive puts a chat away and deletes nothing; Bring back opens it again.
+async function setArchived(cid, archive) {
+  if (!current || busy) return;
+  const who = current;
+  try {
+    await call("POST", "/api/chat/personas/" + encodeURIComponent(who) + "/chats/" + cid, { action: archive ? "archive" : "restore" });
+    if (who !== current) return;
+    if (archive && cid === chatId) chatId = null;  // the newest open chat is shown next
+    if (!archive) chatId = cid;                    // a restored chat opens
+    await loadDetail();
+  } catch (err) { if (who === current) note(err && err.message ? err.message : "Could not change that chat."); }
+}
+
+async function startNewChat() {
+  if (!current || busy) return;
+  const who = current;
+  try {
+    const data = await call("POST", "/api/chat/personas/" + encodeURIComponent(who) + "/chats", { action: "new" });
+    if (who !== current) return;
+    chatId = data.chat.id;
+    await loadDetail();
+    refs.msg.focus();
+  } catch (err) { if (who === current) note(err && err.message ? err.message : "Could not start a new chat."); }
+}
+
+// When the model that answers changes, the chat says which model it is and what it was given.
+// `carried` is the reply's own count; a switch has none, so the counts come from the page.
+function modelLine(model, carried, anchor) {
+  const messages = carried ? carried.messages : refs.log.querySelectorAll(".chat-row").length;
+  const notes = carried ? carried.notes : factCount;
+  const line = el("p", "chat-switch");
+  line.setAttribute("role", "status");
+  line.append("Now using ", el("strong", "", String(model)), ". It has this chat (" + messages + " messages) and your " + notes + " fridge notes.");
+  if (anchor) anchor.before(line); else refs.log.append(line);
+  answerer = model;
+  refs.log.scrollTop = refs.log.scrollHeight;
 }
 
 // "Remember this?" under a finished reply: the exact words that would be saved. Only Yes saves them.
@@ -285,8 +417,10 @@ function showChatOff() {
   refs.sys.disabled = true;
   refs.model.disabled = true;
   if (refs.createBtn) refs.createBtn.disabled = true;
+  if (refs.newBtn) refs.newBtn.disabled = true;
   refs.create.hidden = true;
   refs.cards.textContent = "";
+  refs.tabs.textContent = "";
 }
 
 async function refresh() {
@@ -347,6 +481,9 @@ async function send() {
       if (row) showStats(row, ["writing", count(data.tokens, "tokens"), count(data.tok_s, "tok/s")], true);
     } else if (data.type === "done") {
       finished = true;
+      if (data.chat_id) chatId = data.chat_id;
+      if (data.answering && answerer !== null && data.answering.model !== answerer) modelLine(data.answering.model, data.carried, bubble());
+      if (data.answering) answerer = data.answering.model;
       showStats(bubble(), [count(data.tokens, "tokens"), count(data.tok_s, "tok/s"),
         seconds(data.total_s, ""), seconds(data.ttft_s, "first token "), seconds(data.first_word_s, "first word ")]);
       addThought(data.thinking || "");
@@ -356,9 +493,12 @@ async function send() {
     refs.log.scrollTop = refs.log.scrollHeight;
   };
   try {
-    const res = await call("POST", "/api/chat/stream", { persona_id: who, message: text }, mine.signal);
+    const body = { persona_id: who, message: text };
+    if (chatId !== null) body.chat_id = chatId;  // the reply goes into the chat on screen, not the newest one
+    const res = await call("POST", "/api/chat/stream", body, mine.signal);
     bubble();
     await readFrames(res, onFrame);
+    loadTabs(who);
     if (!finished && ours()) note("The answer was cut off. Check the model is running.");
   } catch (err) {
     if (err && err.name === "AbortError") { if (ours()) showStats(bubble(), ["stopped", count(tokens, "tokens")]); }
@@ -377,7 +517,7 @@ function askReset() {
   if (!current) { note("Pick a persona first."); return; }
   refs.confirmText.textContent = "";
   refs.confirmText.append(el("strong", "", "Hard reset for " + personaName() + "? "),
-    "This deletes its chat history and remembered facts. It cannot be undone.");
+    "This deletes its chat history and fridge notes. It cannot be undone.");
   refs.yes.textContent = "Yes, reset " + personaName();
   refs.confirm.hidden = false;
   refs.keep.focus();  // the safe answer gets the keyboard
@@ -452,25 +592,20 @@ export function mount(root) {
   stopBtn.disabled = true;
   stopBtn.addEventListener("click", () => { if (controller) controller.abort(); });
   const newBtn = el("button", "act", "New chat"); newBtn.setAttribute("type", "button");
-  newBtn.addEventListener("click", async () => {
-    if (!current || busy) return;
-    const who = current;
-    try {
-      await call("POST", "/api/chat/personas/" + encodeURIComponent(who) + "/chats", { action: "new" });
-      if (who !== current) return;
-      log.textContent = "";
-    } catch (err) { note(err && err.message ? err.message : "Could not start a new chat."); }
-  });
+  newBtn.addEventListener("click", startNewChat);
+  const tabs = el("div", "chat-tabs");
+  const tabbar = el("div", "chat-tabbar");
+  tabbar.append(newBtn, tabs);
   resetBtn.addEventListener("click", askReset);
   const compose = el("div", "chat-compose");
   const sendRow = el("div", "chat-send");
   sendRow.append(msg, sendBtn, stopBtn);
   const moreRow = el("div", "chat-more");
-  moreRow.append(newBtn, resetBtn);
+  moreRow.append(resetBtn);
   compose.append(sendRow, moreRow);
   const main = el("section", "chat-main");
   main.setAttribute("aria-label", "Conversation");
-  main.append(log, thinking, forgets, confirmBox, compose);
+  main.append(tabbar, log, thinking, forgets, confirmBox, compose);
 
   const count = el("span", "muted");
   const fridgeHead = el("div", "chat-fridge-head");
@@ -495,9 +630,18 @@ export function mount(root) {
   const grid = el("div", "chat-grid");
   grid.append(main, fridge);
   root.append(title, cards, createBox, grid);
-  refs = { cards, create: createBox, name, sys, model, log, thinking, forgets, confirm: confirmBox, confirmText, yes: yesBtn, keep: keepBtn, reset: resetBtn,
+  refs = { cards, tabs, newBtn, create: createBox, name, sys, model, log, thinking, forgets, confirm: confirmBox, confirmText, yes: yesBtn, keep: keepBtn, reset: resetBtn,
     msg, send: sendBtn, stop: stopBtn, fact, remember: rememberBtn, createBtn, notes, count, fill, budget, note: noteP };
   refresh();
 }
 
-export function update() {}
+// The page's view. A switch of model is shown in the open chat once, when it happens; the first view only sets the baseline.
+export function update(view) {
+  const shown = view && view.screens && view.screens.chat ? view.screens.chat.switched_model : null;
+  const model = shown && typeof shown.value === "string" ? shown.value : "";
+  if (switchSeen === undefined) { switchSeen = model; return; }
+  if (model === switchSeen) return;
+  switchSeen = model;
+  if (!model || !refs || !current || chatId === null) return;
+  modelLine(model, null, null);
+}

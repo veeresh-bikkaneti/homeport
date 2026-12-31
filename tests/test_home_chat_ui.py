@@ -197,5 +197,52 @@ class TestFridgeCss(unittest.TestCase):
         self.assertEqual(missing, [])
 
 
+class TestChatTabs(unittest.TestCase):
+    def test_each_open_chat_has_a_tab_and_an_archive_button_named_for_its_title(self):
+        tabs = _body("renderTabs")
+        self.assertIn('"Archive: " + chat.title', tabs)
+        self.assertIn('aria-pressed', tabs)
+        self.assertIn('"Archived (" + ', _js())
+        self.assertIn('"Bring back: " + chat.title', _js())
+
+    def test_new_chat_is_drawn_before_the_tabs_and_is_the_only_one(self):
+        mount = _js().split("export function mount(root) {", 1)[1]
+        self.assertEqual(mount.count('"New chat"'), 1)
+        self.assertLess(mount.index('"New chat"'), mount.index("const tabs"))
+
+    def test_send_passes_the_chat_it_was_typed_into_and_adopts_the_one_the_server_used(self):
+        send = _body("send")
+        self.assertIn("body.chat_id = chatId", send)
+        self.assertIn("chatId = data.chat_id", send)
+
+    def test_switching_archiving_and_new_chat_are_refused_while_a_reply_is_on_its_way(self):
+        for name in ("openChat", "setArchived", "startNewChat"):
+            self.assertIn("if (!current || busy) return;", _body(name), name)
+
+    def test_a_chat_that_is_read_or_changed_is_checked_against_the_persona_still_picked(self):
+        for name in ("openChat", "setArchived", "startNewChat"):
+            self.assertIn("if (who !== current) return;", _body(name), name)
+
+    def test_the_empty_chat_says_what_to_type_and_a_sent_line_removes_it(self):
+        self.assertIn("What are you working on?", _js())
+        self.assertIn('refs.log.querySelector(".chat-empty")', _js())
+
+
+class TestPersonaButtonAndReset(unittest.TestCase):
+    def test_a_persona_button_is_named_by_the_persona_alone(self):
+        self.assertIn('card.setAttribute("aria-label", p.name);', _body("renderCards"))
+
+    def test_the_model_line_names_the_new_model_and_what_it_received(self):
+        js = _js()
+        self.assertIn("Now using ", js)
+        self.assertIn("It has this chat (", js)
+        update = js.split("export function update(view) {", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("switched_model", update)
+        self.assertIn('.value', update)
+
+    def test_hard_reset_still_confirms_and_names_the_history_and_the_notes(self):
+        self.assertIn("chat history and fridge notes", _body("askReset"))
+
+
 if __name__ == "__main__":
     unittest.main()

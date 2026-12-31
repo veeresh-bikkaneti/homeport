@@ -91,3 +91,21 @@
 .chat-meter-fill { height: 100%; width: 0; background: var(--teal); }
 .chat-budget, .chat-status { margin: 0; font-size: .85rem; }
 .chat-status { min-height: 1.4rem; }
+
+/* The chat tabs: New chat, one tab per open chat with its Archive button, then the archived list */
+.chat-tabbar { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.chat-tabbar > .act { margin-top: 0; }
+.chat-tabs { flex: 1 1 240px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.chat-tab { display: flex; align-items: stretch; min-width: 0; border: 1px solid var(--line); background: var(--bg); }
+.chat-tab-title { min-height: 44px; padding: 0 12px; border: 0; background: none; text-align: left; cursor: pointer;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 16rem; }
+.chat-tab-title[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.chat-archive { min-height: 44px; padding: 0 10px; border: 0; border-left: 1px solid var(--line); background: none; cursor: pointer;
+  font-family: var(--mono); font-size: .75rem; color: var(--muted); }
+.chat-archived-toggle { min-height: 44px; padding: 0 8px; border: 0; background: none; text-decoration: underline; cursor: pointer; }
+.chat-archived { flex: 1 1 100%; display: flex; flex-direction: column; gap: 6px; padding: 8px 0 0; }
+.chat-archived-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+.chat-archived-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.chat-empty { margin: auto 0; text-align: center; }
+.chat-switch { margin: 0; align-self: center; padding: 6px 12px; border: 1px dashed var(--ink); background: var(--chip); font-size: .85rem; }
+.chat-switch strong { font-weight: 600; }

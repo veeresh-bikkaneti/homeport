@@ -15,6 +15,7 @@ import edit_eval_trial  # noqa: E402
 
 import agl.app.agent as agent_shell  # noqa: E402
 from agl.app import agent_code, recover, step_runner  # noqa: E402
+from agl.core import capabilities  # noqa: E402
 
 PARSE = "error parsing tool call: invalid character 'W' looking for beginning of value (500)"
 ON = {"AGL_TOOLCALL_RECOVER": "1"}
@@ -300,6 +301,13 @@ class SilentTurn(unittest.TestCase):
                 self.assertEqual(prompts, ["task", agent_shell._NO_REPLY])
                 self.assertIn("stopped without a reply", screen)
                 self.assertEqual("Still no reply" in screen, left)
+
+
+class WireToolNames(unittest.TestCase):
+    def test_a_call_written_as_text_is_known_by_every_name(self):
+        for name in (*capabilities.SHELL_TOOLS, "list_dir", "grep_search", "replace_file_content", "write_to_file"):
+            with self.subTest(name=name):
+                self.assertEqual(agent_shell.raw_tool_call_name('{"name": "%s", "arguments": {}}' % name), name)
 
 if __name__ == "__main__":
     unittest.main()

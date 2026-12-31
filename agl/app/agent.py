@@ -23,8 +23,10 @@ MAX_SHELL_FAILURES = 3  # consecutive per-turn shell errors before the session s
 
 # Tool names the shell offers. A reply that is only a JSON object naming one of these is the model
 # writing a tool call out as plain text: the call never ran, so saying so beats a silent no-op.
-_KNOWN_TOOLS = frozenset({"write_to_file", "edit_file", "read_file", "list_dir",
-                          "send_message", "verify_claims"})
+# SHELL_TOOLS are the names we ask the SDK for; the model sees the SDK's own names, listed after the older ones.
+_KNOWN_TOOLS = frozenset(core_capabilities.SHELL_TOOLS) | frozenset({
+    "write_to_file", "edit_file", "read_file", "list_dir", "send_message", "verify_claims",
+    "grep_search", "manage_task", "replace_file_content"})
 
 # Small models also write only a call's arguments, with no name (#407). The SDK adds these two to every tool's
 # arguments, so an object holding both is a call. The first argument found names the tool.

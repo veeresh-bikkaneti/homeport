@@ -102,7 +102,9 @@ class Measured:
         usage = final.get("usage")
         count = usage.get("prompt_tokens") if isinstance(usage, dict) else final.get("prompt_eval_count")
         bound = self._bound(body)
-        if isinstance(count, int) and bound is not None and bound <= self._room.get(body["model"], 0):
+        # Under a token per 8 bytes means Ollama counted only part of the prompt (the uncached tokens, say).
+        if (isinstance(count, int) and count >= _bytes(body) // 8 and bound is not None
+                and bound <= self._room.get(body["model"], 0)):
             self._last[body["model"]] = (body["messages"], body.get("tools"), count)
 
 

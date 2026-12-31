@@ -23,13 +23,13 @@ def send(measured, request, count):
     return sent is request
 
 
-def grown(usage=False):
-    """A chat that started small and grew: 22000 characters, counted as 450 tokens a turn (4950)."""
+def grown(usage=False, per_turn=450):
+    """A chat that started small and grew: 22000 characters, counted as `per_turn` tokens a turn (450 makes 4950)."""
     measured, turns = relay_trim.Measured(), []
     for n in range(1, 12):
         turns.append(turn(2000))
         sent = measured.trim(body(*turns), WINDOW)[0]
-        final = {"usage": {"prompt_tokens": n * 450}} if usage else {"prompt_eval_count": n * 450}
+        final = {"usage": {"prompt_tokens": n * per_turn}} if usage else {"prompt_eval_count": n * per_turn}
         measured.learn(json.dumps(sent).encode(), final)
     return measured, turns
 
@@ -59,6 +59,11 @@ class MeasuredTests(unittest.TestCase):
         measured.learn(json.dumps(request).encode(), {"prompt_eval_count": 900})
         longer = body(turn(30000), turn(10))
         self.assertIsNot(measured.trim(longer, WINDOW)[0], longer)
+
+    def test_a_count_of_only_part_of_the_prompt_is_ignored(self):
+        measured, turns = grown(per_turn=10)  # as if Ollama counted just the uncached tokens
+        request = body(*turns, turn(500))
+        self.assertEqual(measured.trim(request, WINDOW), relay_trim.trim(request, WINDOW))
 
     def test_images_are_never_proven(self):
         measured, turns = grown()

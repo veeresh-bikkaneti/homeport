@@ -106,9 +106,9 @@ You > Create about.html, a small page with a heading and one paragraph.
 
 The agent answers and can write files into the `workspace` folder. Try `What files are in this repository?` too.
 
-Two pages that are **not** the chat:
+Two pages you might meet, so they don't surprise you:
 
-- The Homeport address printed in step 2 is a live page about your model. It does not have a chat box yet.
+- The Homeport address printed in step 2 is a live page about your model. It opens on Home Chat, which is its own chat, separate from this one in the terminal.
 - `python run.py --serve` opens a Memory search page. It looks things up in the project notes and does not talk to your model.
 
 ## Step 5: stop

@@ -5,18 +5,27 @@ import { el, button, readingText, redraw } from "../ui/dom.js";
 const state = { key: "" };
 let port = null;
 let box = null;
+let record = null;
 
 export function mount(root) {
   root.textContent = "";
   state.key = "";
   port = el("p", "muted");
   box = el("div", "cards");
-  root.append(el("h2", "", "Coding apps"), port, box);
+  const label = el("label", "record");
+  record = el("input");
+  record.setAttribute("type", "checkbox");
+  record.setAttribute("data-record", "");
+  label.append(record, el("span", "", "Keep what my coding apps send, so I can read it"));
+  const note = el("p", "muted", "Off unless you turn it on. It holds prompts and file contents in memory only, "
+    + "the last 20 requests, until Homeport stops. Home Chat requests are always readable.");
+  root.append(el("h2", "", "Coding apps"), port, label, note, box);
 }
 
 export function update(view) {
   if (!box || !view.screens) return;
   const agents = view.screens.agents;
+  if (document.activeElement !== record) record.checked = Boolean(agents.record_text);
   redraw(state, agents, () => {
     port.textContent = "Pass-through port: " + readingText(agents.passthrough);
     box.textContent = "";

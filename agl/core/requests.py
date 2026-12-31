@@ -67,6 +67,7 @@ def inspector(row):
 
 # Agent name guessed from a User-Agent substring. An inferred table, not checked against each tool's real header.
 AGENTS = (
+    ("homeport-home-chat", "home-chat"),
     ("aider", "aider"),
     ("copilot", "copilot"),
     ("continue", "continue"),
@@ -166,5 +167,8 @@ def row_for(meta, final=None):
     for key, value in spans.items():
         if counts[key] is None:
             counts[key] = value
+    status = _status(meta)
+    if status == "Done" and final.get("error"):  # a 200 stream can still end in an error line
+        status = "Error"
     return {"t": None, "agent": meta.get("agent") or "other", "endpoint": meta.get("path"),
-            "model": meta.get("model"), **counts, "status": _status(meta)}
+            "model": meta.get("model"), **counts, "status": status, "id": meta.get("id")}

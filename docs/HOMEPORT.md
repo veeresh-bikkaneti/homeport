@@ -247,8 +247,26 @@ This is the full list. If a list isn't named here, nobody has checked Homeport a
 - GET and HEAD calls to `/api/view`, `/api/snapshot`, and `/api/chat*` also refuse a foreign `Origin` header or `Sec-Fetch-Site: cross-site` with `403 Forbidden.` (requests without an `Origin` header, such as local CLI calls, still work; `/api/chat*` always requires the per-run token).
 - Offline mode (`--offline` / `HOMEPORT_OFFLINE=1`) is opt-in and off by default. When on, it skips runtime network lookups, model downloads, and coding-app installers (`npm install -g ...` and the Claude Code install script), printing the manual command instead. Initial venv bootstrap still installs Python packages if no venv exists yet.
 - CPU mode (`--cpu` / `HOMEPORT_CPU_ONLY=1`) fits models to RAM in the model menu (shown as `CPU only`), adds `options.num_gpu: 0` to requests that pass through Homeport's relay to Ollama's own API (`/api/chat`, `/api/generate`), and before the coding shell starts (from `run.bat --cpu` or `code_agent.py --cpu`) offers a `-cpu` model copy whose Modelfile sets `PARAMETER num_gpu 0` (reusing existing weights, 0 downloads, recorded for uninstall) so the coding shell's `/v1` calls also stay on CPU.
-- Prompts and answers are never stored. `record_prompts` stays `off`.
+- Prompts and answers are never written to disk by Homeport's request log. `record_prompts` stays `off`. To see what was sent, read the next section: it lives in memory only.
 - The request log keeps one line per request: time, agent, endpoint, model, token counts, durations, and status. It stays in your user data folder.
+
+## Show everything: what was actually sent
+
+Ever wondered what your coding app is really telling the model? (It's often a lot more than you typed.) On
+**Monitor**, a request with **Show everything** opens the exact request, after any trimming to fit the window.
+**Real error** shows the message the model service sent back. For a coding app that is only while the box below is
+ticked; unticked, you get just the HTTP status, because an error can quote your prompt.
+
+- Home Chat requests are held automatically.
+- Coding apps are **off** until you tick "Keep what my coding apps send" on **Agents**. Untick it and the held ones
+  are dropped.
+- Only the last 20 are kept, in memory. They are gone when Homeport stops. Nothing goes into a log or a file.
+- Only requests that pass through Homeport's pass-through are held. Rows from before a restart have nothing to show.
+- Held text is as private as the page itself. The page hands its run token to whoever loads it on this PC, so
+  another program or another person signed in to this PC could read it. Sharing the PC? Leave the box unticked,
+  and keep in mind that Home Chat requests are still held.
+- Memory stays small. A request over 1 MB is held as its first 1 MB with a "cut at 1 MB" note, and all of them
+  together stop at 8 MB, so the worst case is about 8 MB. The oldest go first.
 
 ## Checking the page's numbers against Ollama
 

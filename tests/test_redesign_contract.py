@@ -146,10 +146,11 @@ class SeamTests(unittest.TestCase):
         self.assertFalse(session.held("0"))
         self.assertEqual(session.exact("1")["request"], {"messages": []})
 
-    def test_error_text_is_held_while_capture_is_off(self):
+    def test_home_chat_error_text_is_held_while_capture_is_off(self):
         session = redesign_seams.Session()
         for number in range(redesign_seams.KEEP + 1):
-            session.record_error(str(number), "x" * (redesign_seams.ERROR_LIMIT + 1))
+            session.record_error(str(number), "x" * (redesign_seams.ERROR_LIMIT + 1),
+                                 source=redesign_seams.HOME_CHAT)
         self.assertIsNone(session.error("0"))
         self.assertEqual(len(session.error("1")), redesign_seams.ERROR_LIMIT)
         self.assertFalse(session.held("1"))

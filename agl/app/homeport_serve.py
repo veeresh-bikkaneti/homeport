@@ -14,11 +14,52 @@ import types
 
 from agl.app import homeport as snapshot_app
 from agl.app import homeport_actions, homeport_facts, homeport_life as life_app, homeport_ops
-from agl.core import home_chat as home_chat_core, homeport_settings, homeport_view, relay_trim, requests, telemetry
+from agl.core import home_chat as home_chat_core, homeport_settings, homeport_view, redesign_seams, relay_trim, requests, telemetry
 
 DEFAULT_PORT = 11436
 PORT_SCAN = 19  # try this many ports after the first one
 STOP_LOOKS = 200  # `homeport.py stop` looks every half second for 100 s: answers in flight (30) plus the index save (60)
+
+
+def capture(meta, data):
+    """Keep one request as it was sent, in memory only. Agent requests are kept only while the page asks."""
+    meta["id"] = redesign_seams.SESSION.new_id()
+    source = redesign_seams.HOME_CHAT if meta.get("agent") == "home-chat" else redesign_seams.AGENT
+    redesign_seams.SESSION.record(meta["id"], source, data)
+
+
+def _keep_error(meta, final):
+    """Hold the error text in memory. It can quote the prompt, so it never goes into a row or a view."""
+    message = final.get("error") if isinstance(final, dict) else None
+    status = meta.get("http_status")
+    if not message and not (isinstance(status, int) and status >= 400):
+        return
+    if meta.get("id"):
+        source = redesign_seams.HOME_CHAT if meta.get("agent") == "home-chat" else redesign_seams.AGENT
+        redesign_seams.SESSION.record_error(meta["id"], message or f"The model service answered HTTP {status}.",
+                                            source=source, status=status)
+
+
+GONE = {"not_reported": "Homeport no longer holds this. It keeps the last 20, until it stops."}
+
+
+def exact(method, path, data):
+    """(status, payload) for /api/exact and /api/error. The server has already checked the token and origin."""
+    session = redesign_seams.SESSION
+    if method == "POST":
+        if path != "/api/exact" or not isinstance(data, dict) or not isinstance(data.get("agents"), bool):
+            return 400, {"not_reported": "Send agents as true or false."}
+        session.set_agent_capture(data["agents"])
+        return 200, {"agents": session.agent_capture()}
+    kind, _, request_id = path[len("/api/"):].partition("/")
+    if kind == "error":
+        message = session.error(request_id)
+        return (404, GONE) if message is None else (200, {"id": request_id, "message": message})
+    entry = session.exact(request_id)
+    if entry is None:
+        return 404, GONE
+    text = entry["request"].decode("utf-8", "replace")
+    return 200, {"id": request_id, "source": entry["source"], "request": text}
 
 
 def hooks(tracker, append):
@@ -27,6 +68,7 @@ def hooks(tracker, append):
         tracker.started(meta)
 
     def on_done(meta, final):
+        _keep_error(meta, final)
         row = requests.row_for(meta, final)
         with contextlib.suppress(OSError):  # a full disk must not leave the request counted as running
             row = append(row)
@@ -70,7 +112,7 @@ def start_relay(ports, host, tracker, out):
         return host.relay.serve(host.relay_port, host.base, functools.partial(window, ports, host),
                                 trim=measured.trim, learn=measured.learn, patch_show=relay_trim.patch_show,
                                 chat_paths=relay_trim.CHAT_PATHS, loopback_host=relay_trim.loopback_host,
-                                log=out, on_request=on_request, on_done=on_done, scan=host.relay_scan)
+                                log=out, on_request=on_request, on_done=on_done, on_sent=capture, scan=host.relay_scan)
     except OSError:
         out(f"The pass-through could not start: ports {host.relay_port} to {host.relay_port + host.relay_scan} "
             "are all in use. Homeport still runs, without live requests.")
@@ -198,12 +240,15 @@ def page_handlers(ports, host, live, control, actions, chat=None):
     `chat` is an optional Home Chat handler (method, path, headers, body) -> (status, payload).
     On by default; AGL_HOME_CHAT=0 turns it off.
     """
+    session = redesign_seams.SESSION
     snap = host.server.cached(lambda: dict(homeport_facts.extras(
-        ports, host, snapshot(ports, live), control.project, live.port), sysload=host.sysload()))
+        ports, host, snapshot(ports, live), control.project, live.port), sysload=host.sysload(),
+        held=session.held_ids(), errored=session.error_ids(), record_text=session.agent_capture()))
     handlers = {"snapshot": snap,
                 "telemetry": lambda: telemetry.build(snap()),
                 "view": lambda: {**homeport_view.build(snap()), "login": homeport_facts.login_view(host)},
-                "run": lambda line, confirm: homeport_actions.run(line, confirm, ports=actions)}
+                "run": lambda line, confirm: homeport_actions.run(line, confirm, ports=actions),
+                "exact": exact}
     if chat is not None:
         handlers["chat"] = chat
     return handlers

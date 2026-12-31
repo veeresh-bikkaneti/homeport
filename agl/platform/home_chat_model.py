@@ -43,6 +43,10 @@ def relay_calls(resolved, read_state, pid):
     return (lambda req: ollama_model_call(req, base())), (lambda req: ollama_stream_call(req, base()))
 
 
+# Tells the pass-through a request is Home Chat's own, so its exact text can be shown on the page.
+AGENT_HEADER = {"User-Agent": "homeport-home-chat"}
+
+
 def _model_name(model, environ):
     env = os.environ if environ is None else environ
     return (model or env.get("LOCAL_LLM_MODEL") or "").strip()
@@ -130,7 +134,8 @@ def ollama_model_call(request, base_url=None, environ=None):
     request, base = _local_target(request, base_url, environ)
     body = _native_body(request, environ, stream=False)
     try:
-        data = ollama.chat_json(f"{base}/api/chat", body, timeout=TIMEOUT_S, opener=_NO_PROXY.open)
+        data = ollama.chat_json(f"{base}/api/chat", body, timeout=TIMEOUT_S, opener=_NO_PROXY.open,
+                                headers=AGENT_HEADER)
     except (OSError, ValueError, HTTPException):
         raise core.ModelError(NO_ANSWER) from None
     content, thinking = core.extract_reply({"choices": [data]})  # /api/chat: the reply is one "message"
@@ -165,7 +170,7 @@ def ollama_stream_call(request, base_url=None, environ=None):
     body = _native_body(request, environ, stream=True)
     try:
         resp = http.open_url(f"{base}/api/chat", timeout=TIMEOUT_S, method="POST", data=json.dumps(body).encode(),
-                             headers={"Content-Type": "application/json"}, opener=_NO_PROXY.open)
+                             headers={"Content-Type": "application/json", **AGENT_HEADER}, opener=_NO_PROXY.open)
     except (OSError, ValueError, HTTPException):
         raise core.ModelError(NO_ANSWER) from None
     return _pieces(resp, request["model"])

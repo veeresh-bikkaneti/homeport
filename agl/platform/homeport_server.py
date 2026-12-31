@@ -202,6 +202,26 @@ def _chat(method, path, host, headers, body, handlers, token):
     return status, JSON_TYPE, _json(payload)
 
 
+def _exact(method, path, host, headers, body, handlers, token):
+    """Exact requests and real errors. They hold prompt text, so every call needs the token and this page's
+    origin, and a POST must also be JSON. They are never part of API_PATHS or the push stream."""
+    if "exact" not in handlers:
+        return 404, TEXT_TYPE, b"Not found."
+    h = {k.lower(): v for k, v in headers.items()}
+    if method not in ("GET", "POST"):
+        return 405, TEXT_TYPE, b"Method not allowed."
+    if not _token_ok(h, token) or not _own_origin(h, host) or (method == "POST" and not _own_json_post(h, host)):
+        return 403, TEXT_TYPE, b"Forbidden."
+    if _size(h) > MAX_BODY:
+        return 413, TEXT_TYPE, b"Too large."
+    try:
+        data = json.loads(body.decode("utf-8")) if body else None
+    except ValueError:
+        data = None
+    status, payload = handlers["exact"](method, path, data)
+    return status, JSON_TYPE, _json(payload)
+
+
 def route(method, path, host, headers, body, *, handlers, assets, token, loopback_host):
     """(status, headers, body bytes) for one request. Pure: no socket, no clock.
 
@@ -213,6 +233,8 @@ def route(method, path, host, headers, body, *, handlers, assets, token, loopbac
     clean = path.split("?", 1)[0]
     if clean.startswith("/api/chat"):
         return _reply(*_chat(method, clean, host, headers, body, handlers, token))
+    if clean.startswith(("/api/exact", "/api/error/")):
+        return _reply(*_exact(method, clean, host, headers, body, handlers, token))
     if method == "POST":
         return _reply(*_post(clean, host, headers, body, handlers, token))
     if method not in ("GET", "HEAD"):

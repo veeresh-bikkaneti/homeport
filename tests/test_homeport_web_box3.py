@@ -27,11 +27,12 @@ class PageParts(unittest.TestCase):
             self.assertTrue((WEB / "styles" / name).exists(), name)
             self.assertIn(f'href="styles/{name}"', index)
 
-    def test_the_post_sends_the_json_type_and_the_token_header_to_the_run_endpoint_only(self):
+    def test_the_post_sends_the_json_type_and_the_token_header_to_the_two_named_endpoints_only(self):
         text = _text(WEB / "ui" / "actions.js")
         for needle in ('method: "POST"', '"Content-Type": "application/json"', '"X-Homeport-Token": token', '"/api/run"'):
             self.assertIn(needle, text)
         self.assertEqual(text.count("fetch("), 1)
+        self.assertEqual(sorted(set(re.findall(r'"(/api/[^"]*)"', text))), ["/api/exact", "/api/run"])
 
     def test_only_the_helper_fetches_and_no_component_touches_the_token(self):
         for path in JS[:3]:

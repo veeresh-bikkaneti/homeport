@@ -147,14 +147,14 @@ def agent_list(agents, requests):
     return out
 
 
-def screens(name, events, port, models=(), requests=(), checks=(), agents=()):
+def screens(name, events, port, models=(), requests=(), checks=(), agents=(), record_text=False):
     """The five screens. `requests` are newest first."""
     requests = list(requests)[:SHOWN_REQUESTS]
     return {
         "chat": {"switched_model": reading(None, reason="Nothing was switched on this page."),
                  "loaded_model": reading(name, reason=NO_MODEL)},
         "monitor": {"requests": requests, "health": list(checks)},
-        "agents": {"list": agent_list(agents, requests),
+        "agents": {"list": agent_list(agents, requests), "record_text": record_text,
                    "passthrough": reading(port, reason="The pass-through is not running.")},
         "models": {"list": list(models)},
         "log": {"events": [{"at": e["t"], "level": e["level"], "text": e["text"]} for e in events]},

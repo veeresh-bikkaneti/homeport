@@ -225,8 +225,11 @@ def name_field(page):
 
 
 def ensure_persona(page):
-    if page.get_by_role("button", name=re.compile("Coding helper")).count() > 0:
+    try:  # the list arrives after the page does; looking too early made a second persona of the same name
+        page.get_by_role("button", name=re.compile("Coding helper")).first.wait_for(state="visible", timeout=3000)
         return
+    except PlaywrightTimeout:
+        pass
     click(page, "New persona", "'New persona' button")
     need(name_field(page), "persona name field").fill("Coding helper")
     page.get_by_label("Preferred model (optional)", exact=True).fill(MODEL_1)
@@ -419,6 +422,7 @@ def check_04_fridge_note_in_request(r):
 def check_05_new_chat_and_archive(r):
     page = r.page
     ensure_persona(page)
+    click(page, "New chat", "'New chat' button")  # a chat of its own: earlier checks have already named the open one
     send(page, OLD_CHAT)
     need(page.get_by_text("Sample reply from").first, "reply to the old-chat message", timeout=12000)
     click(page, "New chat", "'New chat' button")

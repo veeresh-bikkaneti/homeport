@@ -1,0 +1,147 @@
+{
+ "page_state": "loading",
+ "view": {
+  "header": {
+   "state": "LOADING",
+   "status_line": "The model is moving in.",
+   "model": {
+    "value": "qwen2.5:7b"
+   },
+   "can_switch": true,
+   "can_unload": true
+  },
+  "live": {
+   "at": "2026-12-30T10:06:30+00:00",
+   "speed": {
+    "not_reported": "No request has finished yet."
+   },
+   "context_used": {
+    "not_reported": "No request has finished yet."
+   },
+   "context_total": {
+    "value": 16384,
+    "unit": "tokens"
+   },
+   "gpu_load": {
+    "value": 0,
+    "unit": "%"
+   },
+   "gpu_mem_used": {
+    "value": 5200,
+    "unit": "MB"
+   },
+   "gpu_mem_total": {
+    "value": 8192,
+    "unit": "MB"
+   },
+   "gpu_temp": {
+    "value": 52,
+    "unit": "C"
+   },
+   "gpu_power": {
+    "not_reported": "This card does not report power."
+   },
+   "cpu_load": {
+    "value": 7,
+    "unit": "%"
+   },
+   "ram_used": {
+    "value": 9.4,
+    "unit": "GB"
+   },
+   "ram_total": {
+    "value": 15.8,
+    "unit": "GB"
+   },
+   "unload_in": {
+    "value": 240,
+    "unit": "s"
+   },
+   "fit_text": {
+    "value": "The model fits."
+   },
+   "keep": false,
+   "note": {
+    "title": "",
+    "text": ""
+   }
+  },
+  "screens": {
+   "chat": {
+    "switched_model": {
+     "not_reported": "Nothing was switched on this page."
+    },
+    "loaded_model": {
+     "value": "qwen2.5:7b"
+    }
+   },
+   "monitor": {
+    "requests": [],
+    "spill": {
+     "gpu_pct": {
+      "value": 100,
+      "unit": "%"
+     },
+     "cpu_pct": {
+      "value": 0,
+      "unit": "%"
+     },
+     "size": {
+      "value": 5.1,
+      "unit": "GB"
+     }
+    },
+    "health": [
+     {
+      "id": "service",
+      "level": "ok",
+      "text": "The model service answers."
+     }
+    ]
+   },
+   "agents": {
+    "list": [
+     {
+      "name": "aider",
+      "through_homeport": {
+       "value": false
+      },
+      "last_request": {
+       "not_reported": "No request has finished yet."
+      },
+      "connect_cmd": "rewire"
+     }
+    ],
+    "record_text": false,
+    "passthrough": {
+     "value": 11435
+    }
+   },
+   "models": {
+    "list": [
+     {
+      "name": "qwen2.5:7b",
+      "fit": "gpu",
+      "loaded": true,
+      "cmd": "switch qwen2.5:7b",
+      "size": {
+       "value": "4.7 GB"
+      },
+      "fit_text": {
+       "value": "Fits on your graphics card."
+      }
+     }
+    ]
+   },
+   "log": {
+    "events": [
+     {
+      "at": "2026-12-30T10:00:00+00:00",
+      "level": "INFO",
+      "text": "Homeport started."
+     }
+    ]
+   }
+  }
+ }
+}

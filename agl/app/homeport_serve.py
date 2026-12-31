@@ -198,8 +198,8 @@ def page_handlers(ports, host, live, control, actions, chat=None):
     `chat` is an optional Home Chat handler (method, path, headers, body) -> (status, payload).
     On by default; AGL_HOME_CHAT=0 turns it off.
     """
-    snap = host.server.cached(lambda: homeport_facts.extras(
-        ports, host, snapshot(ports, live), control.project, live.port))
+    snap = host.server.cached(lambda: dict(homeport_facts.extras(
+        ports, host, snapshot(ports, live), control.project, live.port), sysload=host.sysload()))
     handlers = {"snapshot": snap,
                 "telemetry": lambda: telemetry.build(snap()),
                 "view": lambda: {**homeport_view.build(snap()), "login": homeport_facts.login_view(host)},

@@ -128,6 +128,7 @@ the query string.
 A `chat` is `{id, title, updated_at, archived}`. Unknown chat: 404. History AND recall are scoped to one chat,
 or New chat leaks old messages back in. Facts stay per persona. Archive deletes nothing. Old folders migrate
 into one chat, after a backup, with a test from an old-format folder.
+A chat called "New chat" takes its name from its first user message: one line, at most 60 characters.
 
 ## 6. Exact requests (D3, lane A serves, both capture)
 

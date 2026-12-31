@@ -11,6 +11,7 @@ _ID_RE = re.compile(r"[^a-z0-9]+")
 # Limits: one family PC and one local model, so every input and every stored thing has a ceiling.
 MAX_NAME = 60
 MAX_SYSTEM_PROMPT = 2000
+MAX_TITLE = 60  # characters in a chat's name
 MAX_MODEL = 100
 MAX_MESSAGE = 100_000  # the hard ceiling; the loaded model's window sets the real limit (message_limit)
 FREE_MESSAGE = 4000  # this much is always taken, whatever the window
@@ -165,6 +166,12 @@ def _notes(facts):
             break
         kept.append(note)
     return kept[::-1]
+
+
+def chat_title(message):
+    """A chat's name, taken from its first message: one line, cut short with an ellipsis."""
+    line = " ".join(str(message).split())
+    return line if len(line) <= MAX_TITLE else line[:MAX_TITLE - 1] + "\u2026"
 
 
 def clean_history(history):

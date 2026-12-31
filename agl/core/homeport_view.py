@@ -8,7 +8,7 @@ digit-free except inside a model's own name. A reading that is missing says "not
 import re
 from datetime import datetime, timezone
 
-from agl.core import homeport_commands, requests as request_math
+from agl.core import homeport_commands, homeport_screens, requests as request_math
 from agl.core import homeport_tiles
 
 SLOW_TOKENS_PER_S = 5  # under this many answer tokens a second, answers are called slow (same line as agl/app/probe.py:51)
@@ -79,6 +79,39 @@ def _countdown(model, now):
         return None
     seconds = max(0, int((expires - now).total_seconds()))
     return f"{seconds // 60}:{seconds % 60:02d}"
+
+
+KEEP_AFTER_S = 86400  # an unload time further off than this means the model is set to stay loaded
+
+
+def _unload(model, now):
+    """(seconds until unload or None, True when the model is set to stay loaded)."""
+    expires = _parse_time(model.get("expires_at"))
+    if expires is None:
+        return None, False
+    seconds = max(0, int((expires - now).total_seconds()))
+    return (None, True) if seconds > KEEP_AFTER_S else (seconds, False)
+
+
+def _live(snapshot, now, model, gpu, rows, has_model, spills):
+    mine = [r for r in rows if r.get("model") == model.get("name")] if has_model else []
+    used = ((mine[-1].get("prompt") or 0) + (mine[-1].get("answer") or 0)) or None if mine else None
+    speed = request_math.speed(rows[-1]) if rows else None
+    unload_s, keep = _unload(model, now) if has_model else (None, False)
+    return homeport_screens.live(
+        snapshot.get("sysload") or {}, now.isoformat(timespec="seconds"), gpu=gpu,
+        speed=None if speed is None else round(speed, 1), used=used,
+        window=model.get("context_length") if has_model else None, unload_s=unload_s, keep=keep,
+        spills=spills if has_model else None)
+
+
+def _screens(snapshot, name, rows, state, spills, hot):
+    requests = [homeport_screens.request_row(r, request_math.speed(r), _clock(r.get("t"))) for r in rows[::-1]]
+    port = snapshot.get("pass_port")
+    return homeport_screens.screens(
+        name, _events(rows), port, models=homeport_screens.model_list(snapshot.get("installed") or [], name),
+        requests=requests, checks=homeport_screens.health(state, spills, hot, port),
+        agents=snapshot.get("agents") or [])
 
 
 def _act(label, cmd):
@@ -322,4 +355,8 @@ def build(snapshot, now=None) -> dict:
         "models": homeport_tiles.model_rows(snapshot.get("installed") or []),
         "log": snapshot.get("log"),
         "refresh_s": settings.get("refresh_s", 1),
+        "header": homeport_screens.header(state, name),
+        "live": _live(snapshot, now, model, gpu, rows, has_model, spills),
+        "screens": _screens(snapshot, name if has_model else None, rows, state, spills if has_model else None,
+                            None if temp is None else hot),
     }

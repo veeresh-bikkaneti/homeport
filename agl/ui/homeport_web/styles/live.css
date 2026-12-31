@@ -1,0 +1,21 @@
+/* live.css: the always-visible live pane and its waves. Colors come from tokens.css. */
+.pane{display:flex;flex-direction:column;gap:14px;min-width:0;padding:16px;border-top:2px solid var(--rule)}
+.pane-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pause{min-height:36px;padding:4px 10px;background:transparent;border:1px solid var(--ink);font-family:var(--mono);font-size:.85rem}
+.pause[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.wave{min-width:0}
+.wave-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.wave-name{font-weight:500}
+.wave-value{font-weight:600}
+.wave-plot{display:block;width:100%;height:44px;color:var(--live);overflow:hidden}
+.wave-line{stroke:currentColor;stroke-width:1.5;vector-effect:non-scaling-stroke}
+.reading{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;min-width:0}
+.reading-label{color:var(--muted)}
+.reading-value{font-family:var(--mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right}
+.reading-reason{grid-column:1 / -1;margin:0;font-size:.85rem;color:var(--muted)}
+.reading-reason[hidden]{display:none}
+.fit,.keep,.at{margin:0;font-size:.9rem;color:var(--muted)}
+.fit[hidden],.keep[hidden],.note[hidden]{display:none}
+.note{border-left:3px solid var(--live);padding:6px 10px;min-width:0}
+.note-title{margin:0 0 4px;font-size:.95rem}
+.note-text{margin:0;font-size:.9rem}

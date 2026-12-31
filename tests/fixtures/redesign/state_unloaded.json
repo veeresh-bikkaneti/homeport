@@ -1,0 +1,234 @@
+{
+ "page_state": "unloaded",
+ "view": {
+  "header": {
+   "state": "UNLOADED",
+   "status_line": "No model is in memory.",
+   "model": {
+    "not_reported": "No model is loaded."
+   },
+   "can_switch": true,
+   "can_unload": false
+  },
+  "live": {
+   "at": "2026-12-30T10:06:30+00:00",
+   "speed": {
+    "value": 12.5,
+    "unit": "tok/s"
+   },
+   "context_used": {
+    "not_reported": "No model is loaded."
+   },
+   "context_total": {
+    "not_reported": "No model is loaded."
+   },
+   "gpu_load": {
+    "value": 0,
+    "unit": "%"
+   },
+   "gpu_mem_used": {
+    "value": 300,
+    "unit": "MB"
+   },
+   "gpu_mem_total": {
+    "value": 8192,
+    "unit": "MB"
+   },
+   "gpu_temp": {
+    "value": 52,
+    "unit": "C"
+   },
+   "gpu_power": {
+    "not_reported": "This card does not report power."
+   },
+   "cpu_load": {
+    "value": 7,
+    "unit": "%"
+   },
+   "ram_used": {
+    "value": 9.4,
+    "unit": "GB"
+   },
+   "ram_total": {
+    "value": 15.8,
+    "unit": "GB"
+   },
+   "unload_in": {
+    "not_reported": "No model is loaded."
+   },
+   "fit_text": {
+    "value": "The model fits."
+   },
+   "keep": false,
+   "note": {
+    "title": "",
+    "text": ""
+   }
+  },
+  "screens": {
+   "chat": {
+    "switched_model": {
+     "not_reported": "Nothing was switched on this page."
+    },
+    "loaded_model": {
+     "not_reported": "No model is loaded."
+    }
+   },
+   "monitor": {
+    "requests": [
+     {
+      "id": "a1b2c3d4e5f6",
+      "at": "2026-12-30T10:06:00+00:00",
+      "from": "home-chat",
+      "status": "Done",
+      "has_exact": true,
+      "model": {
+       "value": "qwen2.5:7b"
+      },
+      "error": {
+       "not_reported": "This request had no error."
+      },
+      "edit_result": {
+       "not_reported": "Homeport can't see whether the edit worked."
+      },
+      "prompt_tokens": {
+       "value": 1200,
+       "unit": "tokens"
+      },
+      "answer_tokens": {
+       "value": 240,
+       "unit": "tokens"
+      },
+      "reused_tokens": {
+       "value": 800,
+       "unit": "tokens"
+      },
+      "speed": {
+       "value": 12.5,
+       "unit": "tok/s"
+      },
+      "first_word": {
+       "value": 0.8,
+       "unit": "s"
+      },
+      "read": {
+       "value": 1.1,
+       "unit": "s"
+      },
+      "write": {
+       "value": 19.2,
+       "unit": "s"
+      },
+      "total": {
+       "value": 20.3,
+       "unit": "s"
+      },
+      "settings": {
+       "temperature": {
+        "value": "model default"
+       },
+       "top_p": {
+        "value": "model default"
+       },
+       "max_tokens": {
+        "value": 2048
+       },
+       "num_ctx": {
+        "value": 16384
+       }
+      },
+      "split": {
+       "notes": {
+        "value": 120,
+        "unit": "tokens",
+        "about": true
+       },
+       "chat": {
+        "value": 1080,
+        "unit": "tokens",
+        "about": true
+       },
+       "answer": {
+        "value": 240,
+        "unit": "tokens",
+        "about": true
+       }
+      },
+      "has_error_text": false,
+      "load": {
+       "value": 0.1,
+       "unit": "s"
+      },
+      "speed_note": {
+       "value": "Steady, and faster than most people read."
+      },
+      "context_note": {
+       "value": "Room for about 11 more exchanges this size."
+      }
+     }
+    ],
+    "spill": {
+     "gpu_pct": {
+      "not_reported": "No model is loaded."
+     },
+     "cpu_pct": {
+      "not_reported": "No model is loaded."
+     },
+     "size": {
+      "not_reported": "No model is loaded."
+     }
+    },
+    "health": [
+     {
+      "id": "service",
+      "level": "ok",
+      "text": "The model service answers."
+     }
+    ]
+   },
+   "agents": {
+    "list": [
+     {
+      "name": "aider",
+      "through_homeport": {
+       "value": false
+      },
+      "last_request": {
+       "not_reported": "No request has finished yet."
+      },
+      "connect_cmd": "rewire"
+     }
+    ],
+    "record_text": false,
+    "passthrough": {
+     "value": 11435
+    }
+   },
+   "models": {
+    "list": [
+     {
+      "name": "qwen2.5:7b",
+      "fit": "gpu",
+      "loaded": false,
+      "cmd": "switch qwen2.5:7b",
+      "size": {
+       "value": "4.7 GB"
+      },
+      "fit_text": {
+       "value": "Fits on your graphics card."
+      }
+     }
+    ]
+   },
+   "log": {
+    "events": [
+     {
+      "at": "2026-12-30T10:00:00+00:00",
+      "level": "INFO",
+      "text": "Homeport started."
+     }
+    ]
+   }
+  }
+ }
+}

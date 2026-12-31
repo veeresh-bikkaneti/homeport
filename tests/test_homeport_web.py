@@ -11,21 +11,28 @@ ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "agl" / "ui" / "homeport_web"
 INDEX = WEB / "index.html"
 MAIN = WEB / "shell" / "main.js"
+LIVE = WEB / "components" / "live.js"
 COMPONENTS = WEB / "components"
 EM_DASH = "—"
 BANNED_WORDS = ("stra" + "ta", "sta" + "ta")  # joined here so the diff gate never sees the words themselves
 UNSAFE_SINKS = ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write")
 IMPORT_RE = re.compile(r"""(?:\bfrom|\bimport)\s*["']([^"']+)["']""")
+SCREENS = ("chat", "monitor", "agents", "models", "log")
 EXPECTED_FILES = [
     "index.html",
     "shell/main.js",
     "ui/dom.js",
     "components/status.js",
     "components/island.js",
+    "components/story.js",
     "scene/island-view.js",
     "components/path.js",
     "components/budget.js",
     "components/needs.js",
+    "components/live.js",
+    "components/models.js",
+    "components/monitor.js",
+    "components/agents.js",
     "styles/tokens.css",
     "styles/shell.css",
     "styles/status.css",
@@ -33,6 +40,8 @@ EXPECTED_FILES = [
     "styles/path.css",
     "styles/budget.css",
     "styles/needs.css",
+    "styles/live.css",
+    "styles/screens.css",
 ]
 
 
@@ -60,12 +69,24 @@ class HomeportWebTests(unittest.TestCase):
         for slot in ("command-bar", "timeline", "inspector"):
             self.assertIn(f'data-slot="{slot}"', text)
 
+    def test_index_has_five_hash_screens_in_the_menu(self):
+        text = read(INDEX)
+        for name in SCREENS:
+            self.assertIn(f'href="#{name}" data-screen-link="{name}"', text)
+            self.assertIn(f'data-screen="{name}"', text)
+
+    def test_index_puts_the_live_pane_beside_the_screens(self):
+        text = read(INDEX)
+        self.assertRegex(text, r'<aside class="pane"[^>]*>\s*<div data-slot="island"></div>\s*<div data-slot="live">')
+        self.assertIn('<nav class="side"', text)
+        self.assertIn('<header class="top">', text)
+
     def test_every_referenced_file_exists(self):
         missing = []
         for path in assets():
             text = read(path)
             if path.suffix == ".html":
-                targets = re.findall(r'(?:src|href)="([^"]+)"', text)
+                targets = [t for t in re.findall(r'(?:src|href)="([^"]+)"', text) if not t.startswith("#")]
             elif path.suffix == ".js":
                 targets = [spec for spec in IMPORT_RE.findall(text) if spec.startswith(".")]
             else:
@@ -130,10 +151,55 @@ class HomeportWebTests(unittest.TestCase):
         self.assertRegex(text, r"const COMMANDS_READY = true;")
         self.assertIn("Available in a later step", text)
 
+    def test_shell_routes_the_hash_to_one_screen(self):
+        text = read(MAIN)
+        self.assertIn('window.addEventListener("hashchange", showScreen)', text)
+        self.assertIn("section.hidden", text)
+        for name in SCREENS:
+            self.assertIn(f'"{name}"', text)
+
+    def test_live_pane_is_mounted_and_passes_the_page_state(self):
+        shell = read(MAIN)
+        self.assertIn('["live", live]', shell)
+        self.assertIn("page: state", shell)
+
+    def test_live_pane_adds_no_samples_when_stale_or_paused(self):
+        live = read(LIVE)
+        self.assertIn('view.page === "stale"', live)
+        self.assertIn("!paused", live)
+        # One push is one sample: a repeated "at" adds nothing.
+        self.assertIn("live.at !== lastAt", live)
+
+    def test_idle_waves_are_flat_and_missing_samples_leave_a_gap(self):
+        live = read(LIVE)
+        # The server sends 0 when idle, which draws along the bottom edge; a missing sample is null, never zero.
+        self.assertIn("typeof reading.value === \"number\" ? reading.value : null", live)
+        self.assertIn("if (v === null) return;", live)
+
+    def test_live_pane_says_why_a_reading_is_not_reported(self):
+        live = read(LIVE)
+        self.assertIn('text: "Not reported"', live)
+        self.assertIn("reading.not_reported", live)
+        self.assertIn("reason.hidden = !reason", live)
+
+    def test_live_pane_does_not_animate_or_write_styles(self):
+        live = read(LIVE)
+        for banned in (".style", "animation", "transition", "requestAnimationFrame", "setInterval"):
+            self.assertNotIn(banned, live, banned)
+        css = read(WEB / "styles" / "live.css")
+        self.assertNotIn("animation", css)
+        self.assertNotIn("transition", css)
+
     def test_motion_rules_stop_animation(self):
         css = read(WEB / "styles" / "shell.css")
         self.assertIn('html[data-motion="off"]', css)
         self.assertIn("prefers-reduced-motion: reduce", css)
+
+    def test_narrow_layout_stacks_without_sideways_scroll(self):
+        css = read(WEB / "styles" / "shell.css")
+        self.assertIn("grid-template-columns:minmax(0,1fr)", css)
+        self.assertIn("min-width:900px", css)
+        self.assertIn("min-width:0", css)
 
 
 if __name__ == "__main__":

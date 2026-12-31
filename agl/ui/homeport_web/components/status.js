@@ -1,6 +1,6 @@
 // Status lamp, state word and one-line verdict.
 // Layer: components. Imports only ../ui/dom.js.
-import { el } from "../ui/dom.js";
+import { el, button } from "../ui/dom.js";
 
 let refs = null;
 
@@ -14,9 +14,14 @@ export function mount(root) {
   const word = el("b", "status-word");
   const verdict = el("p", "status-verdict");
   text.append(word, verdict);
-  box.append(lamp, text);
+  const actions = el("div", "status-actions");
+  const swap = el("a", "act", "Switch model");
+  swap.setAttribute("href", "#models");
+  const unload = button("Unload", "unload");
+  actions.append(swap, unload);
+  box.append(lamp, text, actions);
   root.append(box);
-  refs = { box, word, verdict };
+  refs = { box, word, verdict, swap, unload };
 }
 
 export function update(view) {
@@ -24,4 +29,6 @@ export function update(view) {
   refs.box.setAttribute("data-state", view.state || "");
   refs.word.textContent = view.word || "";
   refs.verdict.textContent = view.verdict || "";
+  refs.swap.hidden = !(view.header && view.header.can_switch);
+  refs.unload.hidden = !(view.header && view.header.can_unload);
 }

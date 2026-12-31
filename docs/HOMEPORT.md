@@ -88,6 +88,23 @@ homeport> type a command and press Enter (help lists them)
 
 The deck has no pass-through of its own. It shows the one a running Homeport uses, and says it isn't running when none is. To complete a command there, type part of it, press Tab, then Enter.
 
+## Finding your way around
+
+The page is now a few small rooms instead of one very long hallway. A menu (on the left on a wide window, on top
+on a phone) switches screens, and each screen has its own address, so Back and refresh behave.
+
+| Screen | What's there today |
+|---|---|
+| Chat (opens first) | The command bar, Start at login, and Home Chat. |
+| Monitor | Health checks and your recent requests, newest first. |
+| Agents | Each coding app, whether it goes through Homeport, and a button to connect it. |
+| Models | Your installed models, whether each fits, and a button to switch. |
+| Log | The story in plain sentences, needs you, request path, memory budget, timeline and inspector. |
+
+The status line stays on every screen. So does the live pane (on the right, or underneath on a narrow window), with the island on top. It
+shows speed, context, the graphics card, processor and memory. A reading your PC can't give says "Not reported" and
+why. Pause freezes the little waves. Switch model and Unload sit next to the status line.
+
 ## What each panel means
 
 | Panel | What you see |

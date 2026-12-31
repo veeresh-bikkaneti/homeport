@@ -42,6 +42,12 @@ export function playIsland(canvas) {
   const clock = new THREE.Clock();
   let mixer = null;
   let running = false; // true only while a requestAnimationFrame callback is pending
+  let loaded = false;
+
+  // The island sits on one screen of the page. On the others it has no size, so drawing it would be wasted work.
+  function hidden() {
+    return !canvas.clientWidth;
+  }
 
   function fit() {
     const w = canvas.clientWidth || 720;
@@ -68,7 +74,7 @@ export function playIsland(canvas) {
 
   function draw() {
     running = true;
-    const off = motionOff();
+    const off = motionOff() || hidden();
     if (mixer && !off) mixer.update(clock.getDelta());
     renderer.render(scene, camera);
     if (off) {
@@ -84,7 +90,7 @@ export function playIsland(canvas) {
   // A later motion-on toggle (the settings snapshot can flip data-motion at any time)
   // restarts the parked loop. The scene owns this, so the shell never re-mounts it.
   function resume() {
-    if (!running && !motionOff()) draw();
+    if (loaded && !running && !motionOff() && !hidden()) draw();
   }
   function repaint() {
     scene.background = sky();
@@ -101,7 +107,11 @@ export function playIsland(canvas) {
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", repaint);
   window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", resume);
 
-  new ResizeObserver(fit).observe(canvas);
+  // Showing the screen again changes the canvas size, which restarts the loop.
+  new ResizeObserver(() => {
+    fit();
+    resume();
+  }).observe(canvas);
   fit();
   const loader = new GLTFLoader();
   loader.load(
@@ -116,6 +126,7 @@ export function playIsland(canvas) {
         mixer.clipAction(clip).play();
         if (motionOff()) mixer.setTime(0);
       }
+      loaded = true;
       draw();
     },
     undefined,

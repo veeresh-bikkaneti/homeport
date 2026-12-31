@@ -1,0 +1,63 @@
+{
+ "persona_detail": {
+  "persona": {
+   "id": "p1",
+   "name": "Helper",
+   "system_prompt": "",
+   "model": ""
+  },
+  "facts": [],
+  "chats": [
+   {
+    "id": "c1",
+    "title": "Plan the week",
+    "updated_at": "2026-12-30T10:06:00+00:00",
+    "archived": false
+   }
+  ],
+  "chat_id": "c1",
+  "history": [],
+  "answering": {
+   "model": "qwen2.5:7b",
+   "source": "loaded"
+  },
+  "carry": [
+   {
+    "title": "This chat",
+    "text": "All 4 messages"
+   }
+  ],
+  "limits": {
+   "facts": 30,
+   "chars": 2000,
+   "chars_used": 128
+  }
+ },
+ "new_chat": {
+  "chat": {
+   "id": "c2",
+   "title": "New chat",
+   "updated_at": "2026-12-30T10:06:00+00:00",
+   "archived": false
+  }
+ },
+ "archive": {
+  "chat": {
+   "id": "c1",
+   "title": "Plan the week",
+   "updated_at": "2026-12-30T10:06:00+00:00",
+   "archived": true
+  }
+ },
+ "done_extra": {
+  "answering": {
+   "model": "qwen2.5:7b",
+   "source": "loaded"
+  },
+  "request_id": "a1b2c3d4e5f6",
+  "carried": {
+   "messages": 0,
+   "notes": 0
+  }
+ }
+}

@@ -1,0 +1,142 @@
+{
+ "page_state": "stopped",
+ "view": {
+  "header": {
+   "state": "STOPPED",
+   "status_line": "Nothing is running.",
+   "model": {
+    "not_reported": "The model service does not answer."
+   },
+   "can_switch": false,
+   "can_unload": false
+  },
+  "live": {
+   "at": "2026-12-30T10:06:30+00:00",
+   "speed": {
+    "not_reported": "No request has finished yet."
+   },
+   "context_used": {
+    "not_reported": "The model service does not answer."
+   },
+   "context_total": {
+    "not_reported": "The model service does not answer."
+   },
+   "gpu_load": {
+    "value": 0,
+    "unit": "%"
+   },
+   "gpu_mem_used": {
+    "value": 300,
+    "unit": "MB"
+   },
+   "gpu_mem_total": {
+    "value": 8192,
+    "unit": "MB"
+   },
+   "gpu_temp": {
+    "value": 52,
+    "unit": "C"
+   },
+   "gpu_power": {
+    "not_reported": "This card does not report power."
+   },
+   "cpu_load": {
+    "value": 7,
+    "unit": "%"
+   },
+   "ram_used": {
+    "value": 9.4,
+    "unit": "GB"
+   },
+   "ram_total": {
+    "value": 15.8,
+    "unit": "GB"
+   },
+   "unload_in": {
+    "not_reported": "The model service does not answer."
+   },
+   "fit_text": {
+    "value": "The model fits."
+   },
+   "keep": false,
+   "note": {
+    "title": "",
+    "text": ""
+   }
+  },
+  "screens": {
+   "chat": {
+    "switched_model": {
+     "not_reported": "Nothing was switched on this page."
+    },
+    "loaded_model": {
+     "not_reported": "The model service does not answer."
+    }
+   },
+   "monitor": {
+    "requests": [],
+    "spill": {
+     "gpu_pct": {
+      "not_reported": "The model service does not answer."
+     },
+     "cpu_pct": {
+      "not_reported": "The model service does not answer."
+     },
+     "size": {
+      "not_reported": "The model service does not answer."
+     }
+    },
+    "health": [
+     {
+      "id": "service",
+      "level": "bad",
+      "text": "The model service does not answer."
+     }
+    ]
+   },
+   "agents": {
+    "list": [
+     {
+      "name": "aider",
+      "through_homeport": {
+       "value": false
+      },
+      "last_request": {
+       "not_reported": "No request has finished yet."
+      },
+      "connect_cmd": "rewire"
+     }
+    ],
+    "record_text": false,
+    "passthrough": {
+     "value": 11435
+    }
+   },
+   "models": {
+    "list": [
+     {
+      "name": "qwen2.5:7b",
+      "fit": "gpu",
+      "loaded": false,
+      "cmd": "switch qwen2.5:7b",
+      "size": {
+       "value": "4.7 GB"
+      },
+      "fit_text": {
+       "value": "Fits on your graphics card."
+      }
+     }
+    ]
+   },
+   "log": {
+    "events": [
+     {
+      "at": "2026-12-30T10:00:00+00:00",
+      "level": "INFO",
+      "text": "Homeport started."
+     }
+    ]
+   }
+  }
+ }
+}

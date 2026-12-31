@@ -25,7 +25,7 @@ from agl.app import home_chat_http, homeport_actions, homeport_cli, homeport_fac
 from agl.app import homeport_life as life_app
 from agl.platform import download_size, home_chat_model, home_chat_store, homeport_exit, homeport_life as life, homeport_log, homeport_server, homeport_wiring, ollama, relay_server, runlog
 from agl.platform.home_chat_store import PersonaStore
-from agl.platform import state as ledger
+from agl.platform import state as ledger, sysload
 from agl.ui import homeport_deck
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "agl", "ui", "homeport_web")
@@ -54,7 +54,7 @@ def _host(base=None):
         resolve_size=download_size.resolve, log_path=runlog.log_path, run_probe=probe.run_probe,
         relay_port=relay.PORT, relay_scan=relay.SCAN, relay_window=relay.WINDOW, web_dir=WEB_DIR, hooks=_hooks,
         history=lambda ports: _history(ports), start_relay=lambda ports, tracker, out: _start_relay(ports, tracker, out),
-        agent_texts=lambda: _agent_texts(), state=lambda: _state(), exit_later=homeport_exit.exit_later, stop_trace=homeport_exit.trace,
+        sysload=sysload.SAMPLER.sample, agent_texts=lambda: _agent_texts(), state=lambda: _state(), exit_later=homeport_exit.exit_later, stop_trace=homeport_exit.trace,
         make_chat=lambda out: home_chat_http.bound_handler(
             PersonaStore(home_chat_store.default_dir(), home_chat_model.chat_embedder, answer=home_chat_model.answering),
             call, out, model_stream=stream, window_of=home_chat_model.chat_window))

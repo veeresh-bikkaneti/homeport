@@ -29,13 +29,15 @@ def capture(meta, data):
 
 
 def _keep_error(meta, final):
-    """Hold the real error text in memory. It can quote the prompt, so it never goes into a row or a view."""
+    """Hold the error text in memory. It can quote the prompt, so it never goes into a row or a view."""
     message = final.get("error") if isinstance(final, dict) else None
     status = meta.get("http_status")
     if not message and not (isinstance(status, int) and status >= 400):
         return
     if meta.get("id"):
-        redesign_seams.SESSION.record_error(meta["id"], message or f"The model service answered HTTP {status}.")
+        source = redesign_seams.HOME_CHAT if meta.get("agent") == "home-chat" else redesign_seams.AGENT
+        redesign_seams.SESSION.record_error(meta["id"], message or f"The model service answered HTTP {status}.",
+                                            source=source, status=status)
 
 
 GONE = {"not_reported": "Homeport no longer holds this. It keeps the last 20, until it stops."}

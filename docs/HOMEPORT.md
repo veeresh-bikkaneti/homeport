@@ -254,7 +254,8 @@ This is the full list. If a list isn't named here, nobody has checked Homeport a
 
 Ever wondered what your coding app is really telling the model? (It's often a lot more than you typed.) On
 **Monitor**, a request with **Show everything** opens the exact request, after any trimming to fit the window.
-**Real error** shows the message the model service sent back.
+**Real error** shows the message the model service sent back. For a coding app that is only while the box below is
+ticked; unticked, you get just the HTTP status, because an error can quote your prompt.
 
 - Home Chat requests are held automatically.
 - Coding apps are **off** until you tick "Keep what my coding apps send" on **Agents**. Untick it and the held ones
@@ -264,7 +265,8 @@ Ever wondered what your coding app is really telling the model? (It's often a lo
 - Held text is as private as the page itself. The page hands its run token to whoever loads it on this PC, so
   another program or another person signed in to this PC could read it. Sharing the PC? Leave the box unticked,
   and keep in mind that Home Chat requests are still held.
-- Big requests take memory. The pass-through accepts up to 32 MB each, so 20 huge ones could reach about 640 MB.
+- Memory stays small. A request over 1 MB is held as its first 1 MB with a "cut at 1 MB" note, and all of them
+  together stop at 8 MB, so the worst case is about 8 MB. The oldest go first.
 
 ## Checking the page's numbers against Ollama
 

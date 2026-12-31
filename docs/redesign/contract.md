@@ -140,7 +140,9 @@ into one chat, after a backup, with a test from an old-format folder.
 All need `X-Homeport-Token` and the page's own origin. They are not in `API_PATHS`, never pushed, never written.
 The store is `agl/core/redesign_seams.py` (last 20, memory only, agents off by default).
 
-`/api/error` works for agent requests while capture is off: it holds the message, never the request. Whoever
+An agent's real error is held only while capture is on. With it off, `/api/error` gives just "The model service
+answered HTTP <status>.", since an error can quote the prompt. One request is cut at 1 MB (with a marker) and all
+held requests stop at 8 MB, oldest dropped first. Whoever
 sees the upstream reply records it: the relay (lane A), or `home_chat_model` when direct (lane B).
 
 "Exact" means what leaves for the model. Whoever sends last captures:

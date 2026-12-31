@@ -122,6 +122,54 @@ class Captured(unittest.TestCase):
         self.assertEqual(self.session.held_ids(), [str(n) for n in range(5, 25)])
 
 
+class Limits(unittest.TestCase):
+    def test_a_big_request_keeps_its_first_megabyte_and_says_it_was_cut(self):
+        session = redesign_seams.Session()
+        session.record("big", redesign_seams.HOME_CHAT, b"a" * redesign_seams.ENTRY_LIMIT + b"tail")
+        held = session.exact("big")["request"]
+        self.assertEqual(held, b"a" * redesign_seams.ENTRY_LIMIT + redesign_seams.CUT_MARKER)
+        self.assertIn(b"cut at 1 MB", held)
+
+    def test_a_request_of_exactly_one_megabyte_is_not_marked(self):
+        session = redesign_seams.Session()
+        session.record("fits", redesign_seams.HOME_CHAT, b"a" * redesign_seams.ENTRY_LIMIT)
+        self.assertEqual(len(session.exact("fits")["request"]), 1024 * 1024)
+
+    def test_all_requests_together_stay_under_eight_megabytes_and_the_oldest_go_first(self):
+        session = redesign_seams.Session()
+        for number in range(12):
+            session.record(str(number), redesign_seams.HOME_CHAT, b"a" * redesign_seams.ENTRY_LIMIT)
+        self.assertEqual(session.held_ids(), [str(n) for n in range(4, 12)])
+        session.record("big", redesign_seams.HOME_CHAT, b"b" * (redesign_seams.ENTRY_LIMIT + 1))
+        total = sum(len(session.exact(i)["request"]) for i in session.held_ids())
+        self.assertLessEqual(total, 8 * 1024 * 1024)
+        self.assertEqual(session.held_ids()[-1], "big")
+
+
+class AgentErrors(unittest.TestCase):
+    def setUp(self):
+        self.session = redesign_seams.Session()
+        patch = mock.patch.object(redesign_seams, "SESSION", self.session)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def upstream_error(self, request_id, agent="aider"):
+        homeport_serve._keep_error({"id": request_id, "agent": agent, "http_status": 400}, {"error": FAULT})
+
+    def test_with_capture_off_only_the_status_is_held_for_an_agent(self):
+        self.upstream_error("a")
+        self.assertEqual(self.session.error("a"), "The model service answered HTTP 400.")
+
+    def test_with_capture_on_the_real_error_is_held_until_it_is_switched_off(self):
+        self.session.set_agent_capture(True)
+        self.upstream_error("a")
+        self.upstream_error("h", agent="home-chat")
+        self.assertEqual(self.session.error("a"), FAULT)
+        self.session.set_agent_capture(False)
+        self.assertEqual(self.session.error("a"), "The model service answered HTTP 400.")
+        self.assertEqual(self.session.error("h"), FAULT)
+
+
 class Routes(unittest.TestCase):
     def setUp(self):
         session = redesign_seams.Session()

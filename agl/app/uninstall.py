@@ -288,7 +288,16 @@ def _report(out, targets, later, stuck, more, project_dir):
             out(f"  {path}")
     else:
         gone = more is not None and more.clear_repo and not workspace_has_work(project_dir)
-        out("Homeport's own files are gone." + ("" if gone else " Your workspace/ folder was kept."))
+        kept = "" if gone else " Your workspace/ folder was kept."
+        if later:
+            out("Homeport's other files are gone." + kept)
+            out("These are still here. A background cleaner removes them after this program exits:")
+            for path in later:
+                out(f"  {path}")
+            out("If another program is using one (a terminal, an editor or antivirus), it stays after 60 seconds.")
+            out("Close that program, then remove it by hand.")
+        else:
+            out("Homeport's own files are gone." + kept)
     if more is None:
         for line in MANUAL_LINES:
             out(line)

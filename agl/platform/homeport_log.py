@@ -38,7 +38,10 @@ def _path(path=None):
 
 
 def _schema(row):
-    return {key: row.get(key) for key in KEYS}
+    clean = {key: row.get(key) for key in KEYS}
+    if row.get("id"):  # finds the request text held in memory; rows without one carry no key for it
+        clean["id"] = row["id"]
+    return clean
 
 
 def append(row, path=None, now=None):

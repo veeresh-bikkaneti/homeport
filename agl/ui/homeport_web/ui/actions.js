@@ -60,14 +60,24 @@ export function ask(question, onYes, raw, alt) {
   yes.focus();
 }
 
-// One POST to the engine. The token goes only in a header; the browser adds the Origin itself.
-export async function post(token, line, confirm) {
-  const res = await fetch("/api/run", {
+// Every POST from the page goes through here. The token goes only in a header; the browser adds the Origin itself.
+async function postJson(url, token, body) {
+  const res = await fetch(url, {
     method: "POST",
     cache: "no-store",
     headers: { "Content-Type": "application/json", "X-Homeport-Token": token },
-    body: JSON.stringify({ line, confirm }),
+    body: JSON.stringify(body),
   });
   if (!res.ok) throw new Error("HTTP " + res.status);
   return res.json();
+}
+
+// One command to the engine.
+export function post(token, line, confirm) {
+  return postJson("/api/run", token, { line, confirm });
+}
+
+// Turn keeping of agent requests on or off.
+export function postRecord(token, agents) {
+  return postJson("/api/exact", token, { agents });
 }

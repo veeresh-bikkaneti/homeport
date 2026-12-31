@@ -288,11 +288,11 @@ def scan(opener=None, timeout=6):
     return ollama_library.parse_library(library_page(opener=opener, timeout=timeout))
 
 
-def chat_json(url, body, *, opener=None, timeout=60):
+def chat_json(url, body, *, opener=None, timeout=60, headers=None):
     """One POST to a chat-completions endpoint, parsed as JSON (probe._chat's body). `opener` is a
     urlopen-style callable; None resolves to the platform default (http._urlopen) at call time."""
     payload = flags.apply_cpu_option(body, os.environ)
-    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    headers = {"Content-Type": "application/json", "Accept": "application/json", **(headers or {})}
     with http.open_url(url, timeout=timeout, method="POST", headers=headers,
                        data=json.dumps(payload).encode("utf-8"), opener=opener) as resp:
         return json.loads(resp.read().decode("utf-8"))

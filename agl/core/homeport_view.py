@@ -106,12 +106,15 @@ def _live(snapshot, now, model, gpu, rows, has_model, spills):
 
 
 def _screens(snapshot, name, rows, state, spills, hot):
-    requests = [homeport_screens.request_row(r, request_math.speed(r), _clock(r.get("t"))) for r in rows[::-1]]
+    held, errored = set(snapshot.get("held") or []), set(snapshot.get("errored") or [])
+    requests = [dict(homeport_screens.request_row(r, request_math.speed(r), _clock(r.get("t"))),
+                     id=r.get("id"), has_exact=r.get("id") in held, has_error_text=r.get("id") in errored)
+                for r in rows[::-1]]
     port = snapshot.get("pass_port")
     return homeport_screens.screens(
         name, _events(rows), port, models=homeport_screens.model_list(snapshot.get("installed") or [], name),
         requests=requests, checks=homeport_screens.health(state, spills, hot, port),
-        agents=snapshot.get("agents") or [])
+        agents=snapshot.get("agents") or [], record_text=bool(snapshot.get("record_text")))
 
 
 def _act(label, cmd):

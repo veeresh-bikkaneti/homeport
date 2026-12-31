@@ -49,7 +49,7 @@ class Relay(BaseHTTPRequestHandler):
     slots = threading.BoundedSemaphore(MAX_ACTIVE)
     upstream = window = chat_paths = None
     trim = patch_show = loopback_host = log = learn = None  # staticmethods set by serve()
-    on_request = on_done = None                     # staticmethods set by serve(), or None
+    on_request = on_done = on_sent = None           # staticmethods set by serve(), or None
 
     def log_message(self, *args):  # quiet: our own log line says what matters
         pass
@@ -108,6 +108,8 @@ class Relay(BaseHTTPRequestHandler):
             data = self._trimmed(data)
         if data and (path in self.chat_paths or path == "/api/generate"):
             data = self._with_cpu_option(data)
+        if data and (path in self.chat_paths or path == "/api/generate"):
+            self._notify(self.on_sent, meta, data)  # after trimming: the bytes the model is about to get
         headers = {k: v for k, v in self.headers.items() if k.lower() not in SKIP_HEADERS}
         tail = Tail()
         self._notify(self.on_request, meta)
@@ -265,7 +267,7 @@ def _bind(port, scan, handler):
 
 
 def serve(port, upstream, window, *, trim, patch_show, chat_paths, loopback_host, log=print,
-          on_request=None, on_done=None, learn=None, scan=0):
+          on_request=None, on_done=None, learn=None, on_sent=None, scan=0):
     """Start the relay in a daemon thread. Returns (server, port): the port it got, which may be a later one than `port`.
 
     `window` is an int, or a zero-argument callable read on each request.
@@ -280,7 +282,8 @@ def serve(port, upstream, window, *, trim, patch_show, chat_paths, loopback_host
         "loopback_host": staticmethod(loopback_host), "log": staticmethod(log),
         "on_request": staticmethod(on_request) if on_request else None,
         "on_done": staticmethod(on_done) if on_done else None,
-        "learn": staticmethod(learn) if learn else None})
+        "learn": staticmethod(learn) if learn else None,
+        "on_sent": staticmethod(on_sent) if on_sent else None})
     server = _bind(port, scan, bound)
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()

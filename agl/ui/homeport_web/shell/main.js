@@ -14,7 +14,7 @@ import * as live from "../components/live.js";
 import * as models from "../components/models.js";
 import * as monitor from "../components/monitor.js";
 import * as agents from "../components/agents.js";
-import { say, ask, post } from "../ui/actions.js";
+import { say, ask, post, postRecord } from "../ui/actions.js";
 import { $ } from "../ui/dom.js";
 import { playIsland } from "../scene/island-view.js";
 
@@ -204,6 +204,49 @@ async function route(line, confirm = false) {
     say(String(error.message));
   }
 }
+
+const GONE = "Homeport no longer holds this. It keeps the last 20, until it stops.";
+
+function pretty(text) {
+  try {
+    return JSON.stringify(JSON.parse(text), null, 2);
+  } catch {
+    return text;
+  }
+}
+
+// Exact requests and real errors are fetched only when asked for, and never arrive with the pushed view.
+async function reveal(kind, id) {
+  try {
+    const reply = await getJson(`/api/${kind}/${encodeURIComponent(id)}`);
+    if (kind === "exact") monitor.showDetail("Exactly what was sent to the model", pretty(reply.request));
+    else monitor.showDetail("The real error", String(reply.message));
+  } catch {
+    monitor.showDetail("Not held any more", GONE);
+  }
+}
+
+document.addEventListener("click", (event) => {
+  const exact = event.target.closest("[data-exact]");
+  const error = event.target.closest("[data-error]");
+  if (exact) reveal("exact", exact.getAttribute("data-exact"));
+  else if (error) reveal("error", error.getAttribute("data-error"));
+  else if (event.target.closest("[data-close-detail]")) monitor.clearDetail();
+});
+
+document.addEventListener("change", async (event) => {
+  const box = event.target.closest("[data-record]");
+  if (!box) return;
+  try {
+    const reply = await postRecord(token, box.checked);
+    box.checked = reply.agents;
+    if (!reply.agents) monitor.clearDetail();
+  } catch (error) {
+    box.checked = !box.checked;
+    say(String(error.message));
+  }
+  box.blur();
+});
 
 function pick(node) {
   picked = Number(node.getAttribute("data-req"));

@@ -77,5 +77,13 @@ class Session:
         with self._lock:
             return request_id in self._exact
 
+    def held_ids(self):
+        with self._lock:
+            return list(self._exact)
+
+    def error_ids(self):
+        with self._lock:
+            return list(self._errors)
+
 
 SESSION = Session()

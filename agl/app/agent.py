@@ -26,6 +26,14 @@ MAX_SHELL_FAILURES = 3  # consecutive per-turn shell errors before the session s
 _KNOWN_TOOLS = frozenset({"write_to_file", "edit_file", "read_file", "list_dir",
                           "send_message", "verify_claims"})
 
+# Small models also write only a call's arguments, with no name (#407). The SDK adds these two to every tool's
+# arguments, so an object holding both is a call. The first argument found names the tool.
+_CALL_MARKS = frozenset({"toolAction", "toolSummary"})
+_NAMED_BY = (("CommandLine", "run_command"), ("TargetFile", "write_to_file"), ("AbsolutePath", "view_file"))
+MAX_REASKS = 2
+_REASK = ("Your last reply was a tool call written out as text, so nothing ran. "
+          "Make that call with the tool itself, then finish the task.")
+
 _HOME_CHAT_WORDS = frozenset({"home chat", "home", "tool home"})
 
 
@@ -41,7 +49,11 @@ def _tool_name(body):
         parsed = json.loads(body)
     except ValueError:
         return None
-    name = parsed.get("name") if isinstance(parsed, dict) else None
+    if not isinstance(parsed, dict):
+        return None
+    if _CALL_MARKS <= parsed.keys():
+        return next((tool for argument, tool in _NAMED_BY if argument in parsed), "tool")
+    name = parsed.get("name")
     return name if isinstance(name, str) and name in _KNOWN_TOOLS else None
 
 
@@ -245,7 +257,7 @@ def _print_files(workspace, out):
 
 
 async def _stream_reply(agent, user_input, model, *, out):
-    """Stream one reply. A reply that is only a raw JSON tool call never ran, so name the fix.
+    """Stream one reply and return it.
     Thinking is shown as a dim short block when enabled (AGL_SHOW_THINKING!=0) and never returned in history."""
     show_think = step_shell.show_thinking_enabled()
     splitter = step_shell.ThinkStreamSplitter()
@@ -279,11 +291,7 @@ async def _stream_reply(agent, user_input, model, *, out):
         ans_parts.append(tx_end)
         out(step_shell.plain_text(tx_end, keep_newlines=True), end="", flush=True)
     out("\n")
-    reply = "".join(ans_parts)
-    raw_name = raw_tool_call_name(reply)
-    if raw_name:
-        out(f"  {tool_call_hint(raw_name, model)}\n")
-    return reply
+    return "".join(ans_parts)
 
 
 async def _open_shell_session(stack, Agent, agent_config, *, ports, out):
@@ -310,10 +318,22 @@ async def _send_turn(agent, user_input, model, steps_kw, *, window, fixed, histo
     if choice != big_prompt.SEND:
         return None
     out = steps_kw["out"]
-    reply = await recover.send(agent, user_input, lambda live, message: _stream_reply(live, message, model, out=out),
-                               environ=os.environ, default_on=True,
-                               say=lambda n, limit: out(f"\n  {recover.notice(n, limit)}"))
-    return history + checkpoint.tokens(user_input) + checkpoint.tokens(reply)
+    message = user_input
+    for asked in range(MAX_REASKS + 1):
+        reply = await recover.send(agent, message, lambda live, text: _stream_reply(live, text, model, out=out),
+                                   environ=os.environ, default_on=True,
+                                   say=lambda n, limit: out(f"\n  {recover.notice(n, limit)}"))
+        history += checkpoint.tokens(message) + checkpoint.tokens(reply)
+        raw_name = raw_tool_call_name(reply)
+        if not raw_name:
+            break
+        if asked < MAX_REASKS:  # asked again, not run here: the real call still goes through approvals
+            out(f"  That was a tool call written as text, so nothing ran. Asking again ({asked + 1} of {MAX_REASKS}).")
+            message = _REASK
+        else:
+            out(f"  {tool_call_hint(raw_name, model)}\n")
+            getattr(steps_kw["input_fn"], "failed", lambda: None)()  # --script counts it for its exit code
+    return history
 
 
 async def _resume(steps_kw, out):

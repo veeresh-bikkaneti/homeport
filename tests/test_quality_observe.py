@@ -143,11 +143,18 @@ class TestOriginOnGet(unittest.TestCase):
         self.assertEqual(status, 403)
 
     def test_get_api_view_allows_same_origin_and_no_origin(self):
-        status, _, body = self._call("GET", "/api/view", {"Origin": "http://127.0.0.1:8787"})
+        held = {"X-Homeport-Token": self.token}
+        status, _, body = self._call("GET", "/api/view", {"Origin": "http://127.0.0.1:8787", **held})
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(body.decode("utf-8")), {"ok": True})
-        status, _, _ = self._call("GET", "/api/view", {})
+        status, _, _ = self._call("GET", "/api/view", held)
         self.assertEqual(status, 200)
+
+    def test_view_and_snapshot_refuse_without_the_run_token(self):
+        for path in ("/api/view", "/api/snapshot"):
+            for headers in ({}, {"X-Homeport-Token": "wrong"}):
+                self.assertEqual(self._call("GET", path, headers)[0], 403, (path, headers))
+            self.assertEqual(self._call("GET", path, {"X-Homeport-Token": self.token})[0], 200, path)
 
     def test_get_api_chat_refuses_foreign_origin_even_with_valid_token(self):
         status, _, _ = self._call(

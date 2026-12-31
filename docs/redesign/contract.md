@@ -22,8 +22,8 @@ Base: `2e68d04`. Spec: `homeport-redesign-prompt.md` (D1 to D10).
 | 11 | CSP `default-src 'self'`; html, js, css, svg, glb | CONFIRMED | `agl/platform/homeport_server.py:23`, `:28-30` |
 | 12 | Page tests: imports, styles, URLs, dashes, sentences, island | CONFIRMED | `tests/test_homeport_web.py:78-125`, `tests/test_homeport_web_box3.py:47` |
 
-Worth knowing: `/api/view`, `/api/snapshot` and `/api/telemetry` need no token, only the page's own origin
-(`agl/platform/homeport_server.py:110-114`). So prompt text can never go in any of them.
+Worth knowing: `/api/view`, `/api/snapshot` and `/api/telemetry` need the run token and the page's own origin
+(`agl/platform/homeport_server.py`). Prompt text still never goes in any of them.
 
 ## 2. Statechart
 

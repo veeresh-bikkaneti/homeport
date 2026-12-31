@@ -88,6 +88,23 @@ homeport> type a command and press Enter (help lists them)
 
 The deck has no pass-through of its own. It shows the one a running Homeport uses, and says it isn't running when none is. To complete a command there, type part of it, press Tab, then Enter.
 
+## Finding your way around
+
+The page is now a few small rooms instead of one very long hallway. A menu (on the left on a wide window, on top
+on a phone) switches screens, and each screen has its own address, so Back and refresh behave.
+
+| Screen | What's there today |
+|---|---|
+| Chat (opens first) | The command bar, Start at login, and Home Chat. |
+| Monitor | A placeholder. Its charts are still on the way. |
+| Agents | A placeholder. |
+| Models | A placeholder. To switch models for now, use the command bar on Chat. |
+| Log | The island, needs you, request path, memory budget, timeline and inspector. |
+
+The status line stays on every screen. So does the live pane (on the right, or underneath on a narrow window). It
+is young: processor load and RAM in use are real, and the other readings say "Not reported" for now. Graphics card
+numbers are still on Log. Pause freezes the little waves.
+
 ## What each panel means
 
 | Panel | What you see |

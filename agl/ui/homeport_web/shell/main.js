@@ -14,6 +14,8 @@ import * as live from "../components/live.js";
 import * as models from "../components/models.js";
 import * as monitor from "../components/monitor.js";
 import * as agents from "../components/agents.js";
+import * as menu from "../components/menu.js";
+import * as log from "../components/log.js";
 import { say, ask, post, postRecord } from "../ui/actions.js";
 import { $ } from "../ui/dom.js";
 import { playIsland } from "../scene/island-view.js";
@@ -22,6 +24,8 @@ import { playIsland } from "../scene/island-view.js";
 const COMMANDS_READY = true;
 
 const SLOTS = [
+  ["menu", menu],
+  ["log", log],
   ["status", status],
   ["island", island],
   ["story", story],
@@ -48,7 +52,8 @@ let token = "";
 let mounted = false;
 let state = "connecting";
 let lastView = null;
-let picked = null; // the request row the user opened, by position in view.requests.rows
+let picked = null; // the request the user opened, by its id (view.screens.monitor.requests[].id)
+const STATIC_SLOTS = new Set(["menu"]); // built once in index.html and never cleared by showConnecting
 
 function readToken() {
   const meta = document.querySelector('meta[name="homeport-token"]');
@@ -104,6 +109,7 @@ function setPage(next) {
 function showConnecting() {
   setPage("connecting");
   for (const [name] of SLOTS) {
+    if (STATIC_SLOTS.has(name)) continue;
     const slot = slotEl(name);
     slot.textContent = "";
     const note = document.createElement("p");
@@ -137,7 +143,8 @@ function render(view) {
   if (!mounted) mountAll();
   lastView = view;
   // page tells the components whether the view is stale, so they add no new samples.
-  const shown = { ...view, picked, page: state };
+  // series and paused come from the live pane, which mounts before the Monitor and samples each push once.
+  const shown = { ...view, picked, page: state, series: live.history(), paused: live.isPaused() };
   for (const [, comp] of SLOTS) comp.update(shown);
   applyGate();
 }
@@ -249,7 +256,7 @@ document.addEventListener("change", async (event) => {
 });
 
 function pick(node) {
-  picked = Number(node.getAttribute("data-req"));
+  picked = node.getAttribute("data-req");
   if (lastView) render(lastView);
 }
 

@@ -51,3 +51,31 @@ export function clampPct(value) {
   if (!Number.isFinite(n)) return 0;
   return Math.min(100, Math.max(0, n));
 }
+
+// The path for one wave: one point per slot, newest on the right, scaled to max (or the largest sample).
+// A null sample is a gap. The line lifts and starts again after it, so nothing is drawn where there is no sample.
+export function wavePath(series, slots, width, height, max) {
+  const top = series.filter((v) => v !== null);
+  const scale = max || Math.max(1, ...top);
+  const step = width / (slots - 1);
+  const offset = slots - series.length;
+  let d = "";
+  series.forEach((v, i) => {
+    if (v === null) return;
+    const x = ((offset + i) * step).toFixed(1);
+    const y = (height - 3 - Math.min(1, Math.max(0, v / scale)) * (height - 6)).toFixed(1);
+    d += `${i === 0 || series[i - 1] === null ? "M" : "L"}${x},${y} `;
+  });
+  return d.trim();
+}
+
+// The number in a {value} reading, or null when there is none. A missing number is never zero.
+export function numberOf(reading) {
+  return reading && typeof reading.value === "number" ? reading.value : null;
+}
+
+// The words of a sentence reading {value} or {not_reported}. Empty when neither is there.
+export function words(reading) {
+  if (reading && typeof reading.value === "string") return reading.value;
+  return reading && typeof reading.not_reported === "string" ? reading.not_reported : "";
+}

@@ -171,5 +171,6 @@ export function update(view) {
   refs.noteTitle.textContent = note.title || "";
   refs.noteText.textContent = note.text || "";
   refs.pause.textContent = paused ? "Resume" : "Pause";
-  refs.stamp.textContent = stale ? "Stale. Last sample " + (live.at || "unknown") : "Sampled " + (live.at || "unknown");
+  const when = live.at ? new Date(live.at).toLocaleTimeString() : "unknown";
+  refs.stamp.textContent = (stale ? "Stale. Last sample " : "Sampled ") + when;
 }

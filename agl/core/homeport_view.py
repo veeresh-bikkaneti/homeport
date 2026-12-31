@@ -81,6 +81,30 @@ def _countdown(model, now):
     return f"{seconds // 60}:{seconds % 60:02d}"
 
 
+KEEP_AFTER_S = 86400  # an unload time further off than this means the model is set to stay loaded
+
+
+def _unload(model, now):
+    """(seconds until unload or None, True when the model is set to stay loaded)."""
+    expires = _parse_time(model.get("expires_at"))
+    if expires is None:
+        return None, False
+    seconds = max(0, int((expires - now).total_seconds()))
+    return (None, True) if seconds > KEEP_AFTER_S else (seconds, False)
+
+
+def _live(snapshot, now, model, gpu, rows, has_model, spills):
+    mine = [r for r in rows if r.get("model") == model.get("name")] if has_model else []
+    used = ((mine[-1].get("prompt") or 0) + (mine[-1].get("answer") or 0)) or None if mine else None
+    speed = request_math.speed(rows[-1]) if rows else None
+    unload_s, keep = _unload(model, now) if has_model else (None, False)
+    return homeport_screens.live(
+        snapshot.get("sysload") or {}, now.isoformat(timespec="seconds"), gpu=gpu,
+        speed=None if speed is None else round(speed, 1), used=used,
+        window=model.get("context_length") if has_model else None, unload_s=unload_s, keep=keep,
+        spills=spills if has_model else None)
+
+
 def _act(label, cmd):
     return {"label": label, "cmd": cmd}
 
@@ -323,6 +347,6 @@ def build(snapshot, now=None) -> dict:
         "log": snapshot.get("log"),
         "refresh_s": settings.get("refresh_s", 1),
         "header": homeport_screens.header(state, name),
-        "live": homeport_screens.live(snapshot.get("sysload") or {}, now.isoformat(timespec="seconds")),
+        "live": _live(snapshot, now, model, gpu, rows, has_model, spills),
         "screens": homeport_screens.screens(name, _events(rows), snapshot.get("pass_port")),
     }

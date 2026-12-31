@@ -15,9 +15,13 @@ STATUS_LINES = {
 CPU_NOT_READ = "The first CPU reading needs a second sample."
 RAM_NOT_READ = "This PC did not report its memory."
 NO_MODEL = "No model is named right now."
-NOT_WIRED = "The live pane does not read this yet."
-UNWIRED = ("speed", "context_used", "context_total", "gpu_load", "gpu_mem_used", "gpu_mem_total", "gpu_temp",
-           "gpu_power", "unload_in")
+NO_CARD = "No graphics card tool gave this."
+NO_REQUEST = "No finished request has reported it yet."
+NO_WINDOW = "No model is loaded."
+KEPT = "The model is set to stay loaded."
+NO_COUNTDOWN = "No unload time was given."
+FITS = "The model fits on your graphics card."
+SPILLS = "Part of the model runs on the processor, so answers are slower."
 
 
 def reading(value, unit=None, reason="This build does not report it."):
@@ -56,10 +60,20 @@ def header(state, name):
     }
 
 
-def live(sample, at):
-    """The live readings. CPU and RAM are real; every other contract reading says it is not wired yet."""
-    out = {"at": at}
-    out.update({key: reading(None, reason=NOT_WIRED) for key in UNWIRED})
+def card_readings(gpu):
+    keys = (("gpu_load", "util_pct", "%"), ("gpu_temp", "temp_c", "C"), ("gpu_power", "power_w", "W"),
+            ("gpu_mem_used", "vram_used_mb", "MB"), ("gpu_mem_total", "vram_total_mb", "MB"))
+    return {out: reading(gpu.get(key), unit, NO_CARD) for out, key, unit in keys}
+
+
+def live(sample, at, gpu=None, speed=None, used=None, window=None, unload_s=None, keep=False, spills=None):
+    """The live readings. `speed` and `used` describe the last finished request. `spills` is None with no model."""
+    out = {"at": at, "keep": keep, "note": {"title": "", "text": ""},
+           "speed": reading(speed, "tok/s", NO_REQUEST), "context_used": reading(used, "tokens", NO_REQUEST),
+           "context_total": reading(window or None, "tokens", NO_WINDOW),
+           "unload_in": reading(unload_s, "s", KEPT if keep else NO_COUNTDOWN),
+           "fit_text": reading(None if spills is None else SPILLS if spills else FITS, reason=NO_WINDOW)}
+    out.update(card_readings(gpu or {}))
     out.update(sysload_readings(sample))
     return out
 

@@ -2,6 +2,7 @@
 
 import types
 import unittest
+from datetime import datetime, timezone
 from unittest import mock
 
 from agl.app import homeport_serve
@@ -9,6 +10,17 @@ from agl.core import homeport_screens, homeport_view
 
 OLD_KEYS = {"state", "word", "verdict", "lines", "stations", "budget", "needs", "events", "requests", "tiles",
             "commands", "choices", "models", "log", "refresh_s"}
+
+
+NOW = datetime(2026, 12, 30, 10, 0, 0, tzinfo=timezone.utc)
+
+
+def loaded():
+    return {"state": "IDLE",
+            "model": {"name": "qwen2.5:7b", "context_length": 16384, "expires_at": "2026-12-30T10:04:00Z"},
+            "vram": {"gpu_pct": 100, "spills": False},
+            "gpu": {"util_pct": 0, "temp_c": 52, "vram_used_mb": 5200, "vram_total_mb": 8192, "power_w": None},
+            "requests": [{"model": "qwen2.5:7b", "prompt": 1240, "answer": 200, "write_s": 10.0, "status": "Done"}]}
 
 
 class ReadingTests(unittest.TestCase):
@@ -65,6 +77,27 @@ class ViewKeysTests(unittest.TestCase):
         for key in ("speed", "context_used", "context_total", "gpu_load", "gpu_mem_used", "gpu_mem_total",
                     "gpu_temp", "gpu_power", "cpu_load", "ram_used", "ram_total", "unload_in"):
             self.assertIn("not_reported", live[key], key)
+
+    def test_live_reads_the_card_the_window_and_the_last_request(self):
+        live = homeport_view.build(loaded(), now=NOW)["live"]
+        self.assertEqual(live["gpu_load"], {"value": 0, "unit": "%"})
+        self.assertEqual(live["gpu_temp"], {"value": 52, "unit": "C"})
+        self.assertEqual(live["gpu_mem_used"], {"value": 5200, "unit": "MB"})
+        self.assertEqual(live["gpu_mem_total"], {"value": 8192, "unit": "MB"})
+        self.assertIn("not_reported", live["gpu_power"])
+        self.assertEqual(live["context_used"], {"value": 1440, "unit": "tokens"})
+        self.assertEqual(live["context_total"], {"value": 16384, "unit": "tokens"})
+        self.assertEqual(live["speed"], {"value": 20.0, "unit": "tok/s"})
+        self.assertEqual(live["unload_in"], {"value": 240, "unit": "s"})
+        self.assertEqual(live["fit_text"], {"value": "The model fits on your graphics card."})
+        self.assertFalse(live["keep"])
+
+    def test_a_model_kept_loaded_has_no_countdown(self):
+        snap = loaded()
+        snap["model"]["expires_at"] = "2318-01-01T00:00:00Z"
+        live = homeport_view.build(snap, now=NOW)["live"]
+        self.assertTrue(live["keep"])
+        self.assertIn("not_reported", live["unload_in"])
 
     def test_the_page_snapshot_carries_cpu_and_ram(self):
         sample = {"cpu_pct": 7.0, "ram_used": 9_400_000_000, "ram_total": 15_800_000_000}

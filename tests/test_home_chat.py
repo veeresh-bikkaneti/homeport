@@ -866,7 +866,9 @@ class TestChatUi(unittest.TestCase):
 
     def test_send_and_hard_reset_call_the_api_with_the_right_fields(self):
         comp = self._read("components", "home-chat.js")
-        self.assertIn('call("POST", "/api/chat/stream", { persona_id: who, message: text }, mine.signal);', comp)
+        self.assertIn('const body = { persona_id: who, message: text };', comp)
+        self.assertIn('body.chat_id', comp)
+        self.assertIn('call("POST", "/api/chat/stream", body, mine.signal);', comp)
         self.assertIn('call("POST", "/api/chat/reset", { persona_id: who, confirm: true });', comp)
         self.assertNotIn("window.confirm(", comp)  # the question is asked on the page now, not in a browser popup
         self.assertIn('el("button", "act chat-danger-ghost", "Hard reset")', comp)

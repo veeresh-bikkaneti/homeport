@@ -73,5 +73,11 @@ class MonitorPickAndReset(unittest.TestCase):
         self.assertIn(".chat-danger-ghost { background: var(--card);", read("styles/home-chat.css"))
 
 
+class TimelineFocus(unittest.TestCase):
+    def test_a_focused_timeline_bar_shows_a_ring(self):
+        self.assertIn(".bar:focus-visible{outline:3px solid var(--focus);stroke:var(--focus);stroke-width:3}",
+                      read("styles/timeline.css"))
+
+
 if __name__ == "__main__":
     unittest.main()

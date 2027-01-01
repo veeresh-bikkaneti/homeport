@@ -3,3 +3,4 @@
 .timeline .bar.cut { fill: var(--amber); }
 .timeline .bar[data-req] { cursor: pointer; }
 .timeline .bar.sel, .timeline .bar:focus { outline: none; stroke: var(--ink); stroke-width: 1.5; }
+.bar:focus-visible{outline:3px solid var(--focus);stroke:var(--focus);stroke-width:3}

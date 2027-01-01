@@ -72,6 +72,7 @@ class ConfidenceRule(unittest.TestCase):
         self.assertEqual(CONFIDENCE_RULE, RULE)
         self.assertEqual(len(CONFIDENCE_RULE.split("\n")), 4)
         self.assertIn(CONFIDENCE_RULE, MAIN_SYSTEM_PROMPT)
+        self.assertIn("names no file and no result you can check, do not change any file yet", MAIN_SYSTEM_PROMPT)
         self.assertIn(CONFIDENCE_RULE, VERIFIER_SYSTEM_PROMPT)
         self.assertNotIn("1+ primary source", MAIN_SYSTEM_PROMPT)
         self.assertNotIn("1+ primary source", VERIFIER_SYSTEM_PROMPT)

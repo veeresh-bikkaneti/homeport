@@ -57,5 +57,9 @@ _FILE_VIEW_NOTE = """
 
 Line numbers shown when you view a file are not part of the file. Leave them out of any text you edit or write."""
 
-MAIN_SYSTEM_PROMPT = _MAIN_HEAD + CONFIDENCE_RULE + _MAIN_TAIL + _FILE_VIEW_NOTE
+_VAGUE_TASK_NOTE = """
+
+If a request names no file and no result you can check, do not change any file yet. Say what you would assume, or ask which file and what result is wanted, then stop and wait for the answer. A request that names a file or a checkable result needs no question."""
+
+MAIN_SYSTEM_PROMPT = _MAIN_HEAD + CONFIDENCE_RULE + _MAIN_TAIL + _FILE_VIEW_NOTE + _VAGUE_TASK_NOTE
 VERIFIER_SYSTEM_PROMPT = _VERIFIER_HEAD + CONFIDENCE_RULE + _VERIFIER_TAIL

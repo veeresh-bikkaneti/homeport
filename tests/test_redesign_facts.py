@@ -181,7 +181,7 @@ class LiveFacts(unittest.TestCase):
         rows = homeport_view.build(snap)["screens"]["agents"]["list"]
         self.assertEqual(rows[0]["through_homeport"], {"value": False})
         self.assertEqual(rows[1]["through_homeport"], {"value": True})
-        self.assertEqual(rows[0]["connect_cmd"], "rewire")
+        self.assertEqual(rows[0]["connect_cmd"], "rewire aider")
 
     def test_the_chat_page_names_the_model_switched_on_it(self):
         snap = {"state": "IDLE", "switched_model": "qwen2.5:7b"}

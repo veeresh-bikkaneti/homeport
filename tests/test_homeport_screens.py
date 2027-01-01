@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from unittest import mock
 
 from agl.app import homeport_actions, homeport_serve
-from agl.core import homeport_screens, homeport_view, switched_model
+from agl.core import homeport_commands, homeport_screens, homeport_view, switched_model
 
 OLD_KEYS = {"state", "word", "verdict", "lines", "stations", "budget", "needs", "events", "requests", "tiles",
             "commands", "choices", "models", "log", "refresh_s"}
@@ -50,8 +50,16 @@ class ScreenTests(unittest.TestCase):
 
     def test_agents_say_whether_they_go_through_and_when_they_last_asked(self):
         rows = homeport_screens.agent_list([{"name": "aider", "wired": False}], [{"from": "aider", "at": "10:00:00"}])
-        self.assertEqual(rows[0]["connect_cmd"], "rewire")
+        self.assertEqual(rows[0]["connect_cmd"], "rewire aider")
         self.assertEqual(rows[0]["last_request"], {"value": "10:00:00"})
+
+    def test_the_connect_button_asks_to_wire_that_agent(self):
+        rows = homeport_screens.agent_list([{"name": n, "wired": False} for n in homeport_commands.REWIRABLE], [])
+        facts = {"state": "IDLE", "pass_port": 11437, "loaded": "qwen2.5:7b"}
+        for row in rows:
+            answer = homeport_commands.decide(*homeport_commands.parse(row["connect_cmd"]), facts)
+            self.assertEqual((answer.get("run"), answer.get("arg")), ("rewire", row["name"]), answer)
+            self.assertIn("ask", answer)
 
     def test_health_never_calls_an_unread_temperature_fine(self):
         checks = {c["id"]: c["level"] for c in homeport_screens.health("UNLOADED", None, None, None)}

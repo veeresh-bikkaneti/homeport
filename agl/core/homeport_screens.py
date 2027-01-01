@@ -266,7 +266,7 @@ def agent_list(agents, requests):
         last = next((r["at"] for r in requests if r["from"] == agent["name"]), None)
         out.append({"name": agent["name"], "through_homeport": {"value": bool(agent.get("wired"))},
                     "last_request": reading(last, reason="No finished request from it yet."),
-                    "connect_cmd": "" if agent.get("wired") else "rewire"})
+                    "connect_cmd": "" if agent.get("wired") else f"rewire {agent['name']}"})
     return out
 
 

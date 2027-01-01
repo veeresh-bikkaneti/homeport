@@ -6,7 +6,7 @@ All the notable changes to Homeport live here, newest first. The format follows 
 
 - The coding agent can no longer empty a file by naming the text argument wrong. The write is refused, and the model is told which argument to use.
 - An edit whose target text still carries the viewer's line numbers is refused with the reason.
-- The built-in shell is told to ask, or to say what it assumes, before changing files when a request names no file or result.
+- When a request names no file, the coding agent's first write of that turn is refused once, and the agent is told to say what it assumes or to ask. Step mode (`/steps`) doesn't do this.
 - Home Chat looks back: when you ask about something said earlier than the newest 40 messages, matching lines from that persona's older chat go along with your question. It keeps 600 messages per persona, up from 200.
 - Home Chat offers to remember: tell a persona a lasting fact and a "Remember this?" box shows the exact note. Nothing is saved unless you press Yes.
 - Home Chat takes long messages, up to what the loaded model's window holds. One that is too long is refused with the numbers.

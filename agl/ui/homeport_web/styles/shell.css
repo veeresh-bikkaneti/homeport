@@ -55,3 +55,14 @@ html[data-motion="off"] *::after{animation:none !important;transition:none !impo
   html:not([data-motion="on"]) *::before,
   html:not([data-motion="on"]) *::after{animation:none !important;transition:none !important}
 }
+/* Empty slots take no room: without this they left a blank band above the chat. */
+.notice:empty{display:none}
+[data-slot="switch-panel"]:has(.switch-panel[hidden]){display:none}
+/* Small laptop: narrower side columns, so the chat keeps its width. */
+@media (min-width:900px) and (max-width:1199px){.app{grid-template-columns:168px minmax(0,1fr) 250px}}
+/* Phone and tablet: the five screens sit in one row, so content starts near the top. */
+@media (max-width:899px){
+  .side{gap:8px;padding:12px}
+  .menu{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+  .menu a{flex-direction:column;justify-content:center;gap:2px;padding:6px 2px;font-size:.78rem}
+}

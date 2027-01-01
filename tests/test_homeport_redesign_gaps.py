@@ -79,5 +79,16 @@ class TimelineFocus(unittest.TestCase):
                       read("styles/timeline.css"))
 
 
+class NarrowScreens(unittest.TestCase):
+    def test_menu_is_one_row_on_a_phone_and_columns_tighten_on_a_small_laptop(self):
+        css = read("styles/shell.css")
+        self.assertIn(".menu{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))", css)
+        self.assertIn("grid-template-columns:168px minmax(0,1fr) 250px", css)
+
+    def test_no_empty_gap_and_no_jammed_readings(self):
+        self.assertIn(".notice:empty{display:none}", read("styles/shell.css"))
+        self.assertIn(".reading-label,.reading-value{display:block}", read("styles/live.css"))
+
+
 if __name__ == "__main__":
     unittest.main()

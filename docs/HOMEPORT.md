@@ -105,6 +105,12 @@ The status line stays on every screen. So does the live pane (on the right, or u
 shows speed, context, the graphics card, processor and memory. A reading your PC can't give says "Not reported" and
 why. Pause freezes the little waves. Switch model and Unload sit next to the status line.
 
+![Home Chat with the Switch model panel open](images/homeport-switch-model.png)
+
+![The Monitor screen](images/homeport-monitor.png)
+
+The pictures use sample data from a test model. **Switch model** opens a panel over whatever screen you are on, so the chat stays put. **Pause** works from the live pane or the Monitor, and the speed line shows one point for each finished request.
+
 ## What each panel means
 
 | Panel | What you see |

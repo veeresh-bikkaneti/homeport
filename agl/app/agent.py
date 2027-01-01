@@ -12,7 +12,7 @@ import logging
 import os
 import re
 
-from agl.app import agent_code, agent_policy, agent_state, app_choice, big_prompt, homeport_life, recover, step_shell, turn_gate
+from agl.app import agent_code, agent_policy, agent_state, app_choice, big_prompt, homeport_life, recover, step_shell
 from agl.app.verifier import bind_verify_claims
 from agl.core import capabilities as core_capabilities
 from agl.core import checkpoint, flags, paths, prompt_fit, shell_detect, tool_prompts
@@ -332,19 +332,18 @@ async def _send_turn(agent, user_input, model, steps_kw, *, window, fixed, histo
         return None
     out = steps_kw["out"]
     message = user_input
-    with turn_gate.turn(user_input):  # once for the turn: a re-ask doesn't arm it again
-        for asked in range(MAX_REASKS + 1):
-            reply = await _send_once(agent, user_input, message, model, workspace=steps_kw.get("workspace"), out=out)
-            history += checkpoint.tokens(message) + checkpoint.tokens(reply)
-            raw_name = raw_tool_call_name(reply)
-            if not raw_name:
-                break
-            if asked < MAX_REASKS:  # asked again, not run here: the real call still goes through approvals
-                out(f"  That was a tool call written as text, so nothing ran. Asking again ({asked + 1} of {MAX_REASKS}).")
-                message = _REASK
-            else:
-                out(f"  {tool_call_hint(raw_name, model)}\n")
-                getattr(steps_kw["input_fn"], "failed", lambda: None)()  # --script counts it for its exit code
+    for asked in range(MAX_REASKS + 1):
+        reply = await _send_once(agent, user_input, message, model, workspace=steps_kw.get("workspace"), out=out)
+        history += checkpoint.tokens(message) + checkpoint.tokens(reply)
+        raw_name = raw_tool_call_name(reply)
+        if not raw_name:
+            break
+        if asked < MAX_REASKS:  # asked again, not run here: the real call still goes through approvals
+            out(f"  That was a tool call written as text, so nothing ran. Asking again ({asked + 1} of {MAX_REASKS}).")
+            message = _REASK
+        else:
+            out(f"  {tool_call_hint(raw_name, model)}\n")
+            getattr(steps_kw["input_fn"], "failed", lambda: None)()  # --script counts it for its exit code
     return history
 
 

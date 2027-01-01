@@ -285,6 +285,16 @@ def tab_until(page, label, limit=250):
     raise CheckFail(f"Tab key could not reach '{label}' in {limit} presses")
 
 
+def is_current(page, screen):
+    """The page marks the screen on the hashchange event, which arrives just after the click, so wait for it."""
+    link = f'[data-screen-link="{screen.lower()}"][aria-current="page"]'
+    try:
+        page.locator(link).wait_for(state="attached", timeout=2000)
+    except PlaywrightTimeout:
+        return False
+    return True
+
+
 def live_readings(page, width, height):
     """Each live reading must be on screen, judged from its bounding box inside the live pane (the aside)."""
     pane = page.locator(PANE).first
@@ -345,15 +355,14 @@ def check_02_click_and_keyboard(r):
     problems = []
     for screen in MENU:
         click(page, screen)
-        if named(page, screen).get_attribute("aria-current") != "page":
+        if not is_current(page, screen):
             problems.append(f"{screen} is not marked as the current screen after a click")
     page.reload()
     page.wait_for_load_state("load")
     for screen in MENU:
         tab_until(page, screen)
         page.keyboard.press("Enter")
-        page.wait_for_timeout(200)
-        if named(page, screen).get_attribute("aria-current") != "page":
+        if not is_current(page, screen):
             problems.append(f"{screen} did not open by keyboard")
     tab_until(page, "Pause")
     page.keyboard.press("Enter")

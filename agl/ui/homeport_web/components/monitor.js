@@ -99,11 +99,15 @@ function drawRows(rows, selected) {
   const grid = el("table", "requests");
   grid.append(row(["At", "From", "Model", "Speed", "Total", "Result"], "th"));
   for (const item of rows) {
-    const tr = row([new Date(item.at).toLocaleTimeString(), item.from, readingText(item.model),
+    const at = String(item.at || "").slice(0, 5); // the server sends the clock time, "10:06:12"
+    const tr = row(["", item.from, readingText(item.model),
       readingText(item.speed), readingText(item.total), item.status], "td");
     const isSel = item.id === selected;
     tr.setAttribute("data-req", item.id);
-    tr.setAttribute("tabindex", "0");
+    const pick = el("button", "act quiet", at);
+    pick.setAttribute("type", "button");
+    pick.setAttribute("data-req", item.id);
+    tr.firstElementChild.append(pick);
     tr.setAttribute("aria-current", isSel ? "true" : "false");
     tr.className = isSel ? "sel" : "";
     grid.append(tr);
@@ -111,7 +115,7 @@ function drawRows(rows, selected) {
   box.append(grid);
   if (focused) {
     const again = box.querySelector(`[data-req="${focused}"]`);
-    if (again) again.focus({ preventScroll: true });
+    if (again) (again.querySelector("button") || again).focus({ preventScroll: true });
   }
 }
 
@@ -136,7 +140,7 @@ function renderLive(view) {
 function renderSpeed(row) {
   refs.speed.big.textContent = row ? readingText(row.speed) : "Not reported";
   refs.speed.note.textContent = row ? words(row.speed_note) : "";
-  refs.speed.aside.textContent = row && row.at ? "Answer at " + new Date(row.at).toLocaleTimeString() : "";
+  refs.speed.aside.textContent = row && row.at ? "Answer at " + row.at : "";
 }
 
 function renderContext(live, row) {

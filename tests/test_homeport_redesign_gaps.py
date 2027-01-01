@@ -62,5 +62,16 @@ class StartAtLogin(unittest.TestCase):
         self.assertIn('setAttribute("id", "login-toggle")', read("components/login.js"))
 
 
+class MonitorPickAndReset(unittest.TestCase):
+    def test_each_request_is_picked_by_a_button_named_with_its_time(self):
+        js = read("components/monitor.js")
+        self.assertIn('String(item.at || "").slice(0, 5)', js)
+        self.assertNotIn("new Date(", js)  # the server sends a clock time, which Date cannot parse
+        self.assertIn('pick.setAttribute("data-req", item.id)', js)
+
+    def test_hard_reset_button_is_red_on_the_card_not_on_teal(self):
+        self.assertIn(".chat-danger-ghost { background: var(--card);", read("styles/home-chat.css"))
+
+
 if __name__ == "__main__":
     unittest.main()

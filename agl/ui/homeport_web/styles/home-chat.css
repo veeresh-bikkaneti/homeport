@@ -56,7 +56,7 @@
 .chat-confirm-text strong { color: var(--red); }
 .home-chat .chat-danger { background: var(--red); border-color: var(--red); color: var(--bg); }
 .home-chat .chat-danger:hover:not(:disabled) { background: var(--red); color: var(--bg); filter: brightness(1.1); }
-.home-chat .chat-danger-ghost { border-color: var(--red); color: var(--red); }
+.home-chat .chat-danger-ghost { background: var(--card); border-color: var(--red); color: var(--red); }
 .chat-compose { border-top: 2px solid var(--ink); padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
 .chat-send { display: flex; gap: 8px; }
 .chat-send .chat-msg { flex: 1; }

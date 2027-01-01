@@ -51,7 +51,7 @@ function renderRoute(view) {
       : [{ text: "Not reported", muted: true }, { text: "No coding app is set up for a local model yet.", muted: true }]),
     step("Pass-through", [{ text: "Port " + readingText(agents.passthrough) }]),
     step("Ollama", [{ text: header.status_line || "Not reported", muted: !header.status_line }]),
-    step(modelName, [{ text: gpu === null ? "Not reported" : `${gpu}% on the card`, muted: gpu === null }]),
+    step(modelName, [{ text: gpu === null ? "Not reported" : `GPU busy ${gpu}%`, muted: gpu === null }]),
     step("Graphics card", [{ text: readingText(live.gpu_temp) + " · " + readingText(live.gpu_load) }]),
   ];
   stepsBox.textContent = "";

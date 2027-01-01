@@ -277,33 +277,6 @@ class KeepsProgress(unittest.TestCase):
                 self.assertLessEqual(len(sent), recover.LIMIT + 2)
 
 
-class SilentTurn(unittest.TestCase):
-    """A command sent to the background ended the turn with an empty reply (T7-3, T10-1, T11-3)."""
-
-    def test_the_shell_says_so_and_asks_once(self):
-        for replies, left in ((["", "all done"], False), (["", ""], True)):
-            with self.subTest(replies=replies):
-                prompts, printed, queue = [], [], list(replies)
-
-                class Agent:
-                    async def chat(self, prompt):
-                        prompts.append(prompt)
-                        text = queue.pop(0)
-
-                        async def stream():
-                            yield text
-
-                        return stream()
-
-                with tempfile.TemporaryDirectory() as folder:
-                    asyncio.run(agent_shell._send_once(Agent(), "task", "task", "m", workspace=folder,
-                                                       out=lambda text="", **_: printed.append(str(text))))
-                screen = "\n".join(printed)
-                self.assertEqual(prompts, ["task", agent_shell._NO_REPLY])
-                self.assertIn("stopped without a reply", screen)
-                self.assertEqual("Still no reply" in screen, left)
-
-
 class WireToolNames(unittest.TestCase):
     def test_a_call_written_as_text_is_known_by_every_name(self):
         for name in (*capabilities.SHELL_TOOLS, "list_dir", "grep_search", "replace_file_content", "write_to_file"):

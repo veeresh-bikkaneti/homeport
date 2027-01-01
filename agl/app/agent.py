@@ -36,9 +36,6 @@ MAX_REASKS = 2
 _REASK = ("Your last reply was a tool call written out as text, so nothing ran. "
           "Make that call with the tool itself, then finish the task.")
 
-_NO_REPLY = ("Your turn ended without a reply. If a command is still running, wait for it and read its output. "
-             "Then finish the task and say what you did.")
-
 _HOME_CHAT_WORDS = frozenset({"home chat", "home", "tool home"})
 
 
@@ -314,23 +311,14 @@ async def _open_shell_session(stack, Agent, agent_config, *, ports, out):
 
 
 async def _send_once(agent, task, message, model, *, workspace, out):
-    """Send `message` and return the reply. A turn that ends silently (a command left in the background does
-    this) is reported, and the model is asked once to carry on."""
+    """Send `message` and return the reply, keeping the work done if a bad tool call forces a fresh agent."""
     async def ask(text):
         return await recover.send(agent, task, lambda live, t: _stream_reply(live, t, model, out=out),
                                   environ=os.environ, default_on=True, first=text,
                                   progress=(lambda: recover.snapshot(workspace)) if workspace else None,
                                   say=lambda n, limit: out(f"\n  {recover.notice(n, limit)}"))
 
-    reply = await ask(message)
-    if reply.strip():
-        return reply
-    out("  The agent stopped without a reply. A command may still be running in the background. "
-        "Asking it to continue once.")
-    reply = await ask(_NO_REPLY)
-    if not reply.strip():
-        out("  Still no reply. Check the files, or ask again.")
-    return reply
+    return await ask(message)
 
 
 async def _send_turn(agent, user_input, model, steps_kw, *, window, fixed, history):

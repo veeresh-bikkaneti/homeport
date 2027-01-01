@@ -471,6 +471,9 @@ function showChatOff() {
   refs.create.hidden = true;
   refs.cards.textContent = "";
   refs.tabs.textContent = "";
+  // The note above is in the fridge drawer, which starts closed, so say it in the chat too.
+  refs.log.textContent = "";
+  refs.log.append(el("p", "chat-switch chat-off", refs.note.textContent));
 }
 
 async function refresh() {

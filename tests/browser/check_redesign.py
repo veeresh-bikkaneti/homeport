@@ -325,6 +325,46 @@ def pass_through_url(r):
 
 
 # ----- the checks: each takes the Run and returns evidence text, or raises CheckFail / Skip ----------------------
+def message_box_problems(page):
+    """The message box must start inside a short desktop window and a phone-width one."""
+    problems = []
+    for width, height in ((1000, 700), (390, 844)):
+        page.set_viewport_size({"width": width, "height": height})
+        click(page, "Chat")
+        page.evaluate("() => window.scrollTo(0, 0)")
+        page.wait_for_timeout(250)
+        top = page.locator(".chat-msg").bounding_box()["y"]
+        if top > height - 44:
+            problems.append(f"{width}x{height}: the message box starts at y={top:.0f}")
+    page.set_viewport_size(VIEWPORT)
+    return problems
+
+
+def chat_off_problems(r):
+    """With Home Chat off, the restart steps must be on screen, not just in the page."""
+    r.hp.stop()
+    off = Homeport(r.home / "chat-off", r.fake.base_url)
+    off.env["AGL_HOME_CHAT"] = "0"
+    problems = []
+    try:
+        off.start()
+        page = r.context.new_page()
+        page.goto(off.url)
+        click(page, "Chat")
+        for step in ("python homeport.py stop", "python homeport.py --home-chat", "AGL_HOME_CHAT=1"):
+            try:
+                page.locator("[data-screen=chat]").get_by_text(step).locator("visible=true").first.wait_for(timeout=5000)
+            except PlaywrightError:
+                problems.append(f"chat off: '{step}' is not visible")
+        if not page.locator(".chat-msg").is_disabled():
+            problems.append("chat off: the message box is not disabled")
+        page.close()
+    finally:
+        off.stop()
+        r.restart()
+    return problems
+
+
 def check_01_layout(r):
     page = r.page
     problems = []
@@ -345,6 +385,8 @@ def check_01_layout(r):
         page.mouse.wheel(0, -600)
         r.shot(f"layout-{width}.png")
     page.set_viewport_size(VIEWPORT)
+    problems += message_box_problems(page)
+    problems += chat_off_problems(r)
     if problems:
         raise CheckFail("; ".join(problems[:6]))
     return "readings inside the viewport on 5 screens at 1360x860 and 1117x868, and after the middle scrolls"

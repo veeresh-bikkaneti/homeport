@@ -9,7 +9,7 @@ import os
 import re
 from collections import namedtuple
 
-from agl.app import agent_policy, big_prompt, memory, recover, step_shell
+from agl.app import agent_policy, big_prompt, memory, recover, step_shell, turn_gate
 from agl.core import capabilities as core_capabilities
 from agl.core import checkpoint, flags, prompt_fit, tool_prompts
 from agl.core.verification_prompts import MAIN_SYSTEM_PROMPT
@@ -94,9 +94,11 @@ async def execute_task(agent, prompt, workspace_dir, *, with_memory, memory_sear
     Thinking is shown as a dim short block when enabled (AGL_SHOW_THINKING!=0) and never returned in history."""
     section = _memory_section(prompt, memory_search) if with_memory else ""
     combined = f"{wiki_section}{section}"
-    return await recover.send(agent, build_prompt(prompt, workspace_dir, combined),
-                              lambda live, message: _stream_answer(live, message, view), environ=os.environ, default_on=True,
-                              say=lambda n, limit: view.step_out(f"\n\033[2m  {recover.notice(n, limit)}\033[0m"))
+    with turn_gate.turn(prompt):  # outside recover.send, so a retry stays blocked
+        return await recover.send(agent, build_prompt(prompt, workspace_dir, combined),
+                                  lambda live, message: _stream_answer(live, message, view), environ=os.environ,
+                                  default_on=True,
+                                  say=lambda n, limit: view.step_out(f"\n\033[2m  {recover.notice(n, limit)}\033[0m"))
 
 
 async def _stream_answer(agent, message, view):

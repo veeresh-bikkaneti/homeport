@@ -204,6 +204,8 @@ stateDiagram-v2
 
 **Unreadable tool calls.** When the model sends a tool call that Ollama can't read, or that can't be run (a missing argument, a tool that doesn't exist), normal chat starts a fresh agent and tries again, showing "The model sent a tool call Ollama couldn't read. Trying again (1 of 4)." The fresh agent doesn't remember the earlier turns of your chat, but it is told which files the task has changed so far. Four retries in a row that change no file are the limit. A try that changed a file doesn't count, up to five retries in all. After that you get one line saying the model kept sending tool calls Ollama couldn't read, which files were kept, and how to continue. `AGL_TOOLCALL_RECOVER=0` turns retrying off. `/steps` doesn't retry unless you set `AGL_TOOLCALL_RECOVER=1`.
 
+**Vague requests.** A message that names no file or code name, such as "make it faster", changes no files in that turn: the agent reads, then says what it assumes or asks. Your next message is checked the same way, so name the file or function you want changed.
+
 ---
 
 ## Flow 5: review and clean-room verification lifecycle

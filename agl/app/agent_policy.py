@@ -7,7 +7,7 @@ or AGL_AUTONOMOUS=1 lets the agent run every tool without asking.
 import os
 import re
 
-from agl.app import scripted_input, step_shell
+from agl.app import scripted_input, step_shell, turn_gate
 from agl.core import paths
 
 # The SDK's file tools, split by whether a call with no path at all is still harmless.
@@ -164,10 +164,15 @@ def confinement(policy, roots):
 
 
 def write_guards(policy, roots):
-    """Deny rules for calls that would lose the user's text. The call is refused and explained, never rewritten."""
+    """Deny rules for calls that would lose the user's text, and for every write in a turn whose request names
+    nothing to work on (turn_gate). The call is refused and explained, never rewritten."""
+    unasked = turn_gate.unanchored(roots)
+    asks = [policy.deny(tool, when=unasked, name=f"ask_first_{tool}", reason=turn_gate.REASON)
+            for tool in ("create_file", "edit_file")]
     return [policy.deny("create_file", when=text_misnamed, name="write_text_misnamed", reason=MISNAMED_REASON),
             policy.deny("create_file", when=would_empty(roots), name="write_would_empty", reason=EMPTY_REASON),
-            policy.deny("edit_file", when=copied_line_numbers(roots), name="edit_line_numbers", reason=PREFIX_REASON)]
+            policy.deny("edit_file", when=copied_line_numbers(roots), name="edit_line_numbers", reason=PREFIX_REASON),
+            *asks]
 
 
 def policies_for(policy, environ, *, flag=False, ask=None, warn=None):

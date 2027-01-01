@@ -15,6 +15,7 @@ import * as models from "../components/models.js";
 import * as monitor from "../components/monitor.js";
 import * as agents from "../components/agents.js";
 import * as menu from "../components/menu.js";
+import * as switchPanel from "../components/switch-panel.js";
 import * as log from "../components/log.js";
 import { say, ask, post, postRecord } from "../ui/actions.js";
 import { $ } from "../ui/dom.js";
@@ -40,6 +41,7 @@ const SLOTS = [
   ["models", models],
   ["monitor", monitor],
   ["agents", agents],
+  ["switch-panel", switchPanel],
 ];
 const SCREENS = ["chat", "monitor", "agents", "models", "log"];
 const MIN_DELAY_MS = 500;
@@ -144,7 +146,7 @@ function render(view) {
   lastView = view;
   // page tells the components whether the view is stale, so they add no new samples.
   // series and paused come from the live pane, which mounts before the Monitor and samples each push once.
-  const shown = { ...view, picked, page: state, series: live.history(), paused: live.isPaused() };
+  const shown = { ...view, picked, page: state, series: live.history(), paused: live.isPaused(), carried: homeChat.carried() };
   for (const [, comp] of SLOTS) comp.update(shown);
   applyGate();
 }
@@ -239,6 +241,7 @@ document.addEventListener("click", (event) => {
   if (exact) reveal("exact", exact.getAttribute("data-exact"));
   else if (error) reveal("error", error.getAttribute("data-error"));
   else if (event.target.closest("[data-close-detail]")) monitor.clearDetail();
+  else if (event.target.closest("[data-switch-open]")) switchPanel.toggle();
   else if (event.target.closest("[data-pause]")) {
     live.togglePause();
     if (lastView) render(lastView);

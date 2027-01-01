@@ -92,6 +92,7 @@ SHOWN_REQUESTS = 20
 
 
 NO_SIZE = "Homeport did not read this model's size."
+OLDER = "Looked up from saved history when they matter"
 FIT_WORDS = ("gpu", "split", "too big")
 
 
@@ -280,6 +281,6 @@ def screens(name, events, port, models=(), requests=(), checks=(), agents=(), re
                     "spill": spill_ or spill(None, None, False)},
         "agents": {"list": agent_list(agents, requests), "record_text": record_text,
                    "passthrough": reading(port, reason="The pass-through is not running.")},
-        "models": {"list": list(models)},
+        "models": {"list": list(models), "older": OLDER},
         "log": {"events": [{"at": e["t"], "level": e["level"], "text": e["text"]} for e in events]},
     }

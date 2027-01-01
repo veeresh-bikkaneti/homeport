@@ -15,8 +15,10 @@ export function mount(root) {
   const verdict = el("p", "status-verdict");
   text.append(word, verdict);
   const actions = el("div", "status-actions");
-  const swap = el("a", "act", "Switch model");
-  swap.setAttribute("href", "#models");
+  const swap = el("button", "act", "Switch model");
+  swap.setAttribute("type", "button");
+  swap.setAttribute("data-switch-open", "");
+  swap.setAttribute("aria-expanded", "false");
   const unload = button("Unload", "unload");
   actions.append(swap, unload);
   box.append(lamp, text, actions);

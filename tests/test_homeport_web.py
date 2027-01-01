@@ -31,6 +31,7 @@ EXPECTED_FILES = [
     "components/needs.js",
     "components/live.js",
     "components/models.js",
+    "components/switch-panel.js",
     "components/monitor.js",
     "components/agents.js",
     "styles/tokens.css",

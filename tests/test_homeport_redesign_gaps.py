@@ -43,5 +43,15 @@ class MonitorPanels(unittest.TestCase):
         self.assertIn('"Spilled to processor"', read("components/monitor.js"))
 
 
+class SwitchPanel(unittest.TestCase):
+    def test_switch_model_opens_a_panel_over_the_current_screen(self):
+        self.assertIn('data-slot="switch-panel"', read("index.html"))
+        self.assertIn('setAttribute("data-switch-open", "")', read("components/status.js"))
+        panel = read("components/switch-panel.js")
+        self.assertIn("What the next model gets", panel)
+        self.assertIn("modelCard(", panel)
+        self.assertIn("switchPanel.toggle()", read("shell/main.js"))
+
+
 if __name__ == "__main__":
     unittest.main()

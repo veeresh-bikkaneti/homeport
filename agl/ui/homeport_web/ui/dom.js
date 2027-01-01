@@ -46,6 +46,18 @@ export function button(label, cmd) {
   return btn;
 }
 
+/ One installed model: name, size, fit, and either "Loaded now." or the button that switches to it.
+export function modelCard(model) {
+  const card = el("div", "model-card");
+  card.append(el("b", "", model.name));
+  const size = readingText(model.size);
+  if (size !== "Not reported") card.append(el("p", "muted", size));
+  card.append(el("p", "", words(model.fit_text)));
+  if (model.loaded) card.append(el("p", "", "Loaded now."));
+  else if (model.cmd) card.append(button("Switch to this", model.cmd));
+  return card;
+}
+
 export function clampPct(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return 0;

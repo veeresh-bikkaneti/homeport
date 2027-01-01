@@ -370,6 +370,11 @@ async function setArchived(cid, archive) {
   }
 }
 
+/// What is on screen now, for the switch panel.
+export function carried() {
+  return { messages: refs ? refs.log.querySelectorAll(".chat-row").length : 0, notes: factCount };
+}
+
 // When the model that answers changes, the chat says which model it is and what it was given.
 // `carried` is the reply's own count; a switch has none, so the counts come from the page.
 function modelLine(model, carried, anchor) {

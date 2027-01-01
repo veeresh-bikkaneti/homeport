@@ -88,3 +88,9 @@
 .events{list-style:none;margin:0;padding:0}
 .event{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px solid var(--grid);min-width:0}
 .event[data-level="ERROR"] b,.event[data-level="error"] b{color:var(--red)}
+
+.switch-panel{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+.switch-panel[hidden]{display:none}
+.switch-panel .model-list{grid-template-columns:1fr}
+.carries dt{font-weight:600;margin-top:10px}
+.carries dd{margin:0}

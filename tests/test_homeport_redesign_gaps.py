@@ -26,5 +26,12 @@ class SpeedLine(unittest.TestCase):
         self.assertIn("return fresh ? numberOf(rows[0] && rows[0].speed) : 0;", js)
 
 
+class IslandRest(unittest.TestCase):
+    def test_island_stops_drawing_while_the_page_is_hidden(self):
+        js = read("scene/island-view.js")
+        self.assertIn("let e = vu() || d() || document.hidden;", js)
+        self.assertIn('document.addEventListener("visibilitychange", h)', js)
+
+
 if __name__ == "__main__":
     unittest.main()

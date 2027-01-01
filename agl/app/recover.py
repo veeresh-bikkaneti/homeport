@@ -24,7 +24,8 @@ def notice(attempt, limit):
 
 
 def snapshot(root):
-    """{relative path: (digest, lines)} for the workspace's files. Big files are known by size and time."""
+    """{relative path: (size, mtime_ns, path)} for the workspace's files. Nothing is opened: this runs on every
+    turn, and only a turn that fails needs to look inside (see look)."""
     seen = {}
     for folder, dirs, names in os.walk(root):
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
@@ -34,27 +35,34 @@ def snapshot(root):
             path = os.path.join(folder, name)
             try:
                 stat = os.stat(path)
-                if stat.st_size > MAX_BYTES:
-                    state = (f"{stat.st_size}:{stat.st_mtime_ns}", None)
-                else:
-                    with open(path, "rb") as handle:
-                        data = handle.read()
-                    state = (hashlib.sha256(data).hexdigest(), len(data.splitlines()))
             except OSError:
                 continue
-            seen[os.path.relpath(path, root).replace(os.sep, "/")] = state
+            seen[os.path.relpath(path, root).replace(os.sep, "/")] = (stat.st_size, stat.st_mtime_ns, path)
     return seen
+
+
+def look(state):
+    """(digest, lines) of one snapshot entry. Big or unreadable files are known by size and time, lines None."""
+    size, mtime, path = state
+    if size <= MAX_BYTES:
+        try:
+            with open(path, "rb") as handle:
+                data = handle.read()
+            return hashlib.sha256(data).hexdigest(), len(data.splitlines())
+        except OSError:
+            pass
+    return f"{size}:{mtime}", None
 
 
 def _changed(before, after):
     return sorted(path for path, state in after.items() if before.get(path) != state)
 
 
-def _retry_message(prompt, changed, now):
+def _retry_message(prompt, changed, looks):
     """The task again, plus what earlier attempts left behind."""
     if not changed:
         return f"{prompt}\n\n{NOTE}"
-    size = {path: ("empty" if now[path][1] == 0 else "large" if now[path][1] is None else f"{now[path][1]} lines")
+    size = {path: ("empty" if looks[path][1] == 0 else "large" if looks[path][1] is None else f"{looks[path][1]} lines")
             for path in changed[:MAX_NAMED]}
     listed = ", ".join(f"{path} ({what})" for path, what in size.items())
     more = f" and {len(changed) - MAX_NAMED} more" if len(changed) > MAX_NAMED else ""
@@ -69,20 +77,24 @@ class _Attempts:
     def __init__(self, progress):
         self._progress = progress
         self.start = self.last = progress() if progress else {}
+        self.looks = {}  # what the changed files held at the last failure
         self.total = self.stalled = 0
         self.kept = False
 
     def next(self, prompt):
         """(message to send, (n, limit) for the notice), or None when it is time to give up."""
         now = self._progress() if self._progress else {}
-        if any(now[path][1] != 0 for path in _changed(self.last, now)):
+        changed = _changed(self.start, now)
+        looks = {path: look(now[path]) for path in changed}
+        # Writing the same text again moves the time, not the digest.
+        if any(looks[path][1] != 0 and looks[path] != self.looks.get(path) for path in _changed(self.last, now)):
             self.stalled, self.kept = 0, True
-        self.last = now
+        self.last, self.looks = now, looks
         self.total += 1
         self.stalled += 1
         if self.stalled > LIMIT or self.total > CEILING:
             return None
-        message = _retry_message(prompt, _changed(self.start, now), now)
+        message = _retry_message(prompt, changed, looks)
         return message, (self.total, CEILING if self.kept else LIMIT)
 
 

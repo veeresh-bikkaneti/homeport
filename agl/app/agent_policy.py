@@ -5,6 +5,7 @@ or AGL_AUTONOMOUS=1 lets the agent run every tool without asking.
 """
 
 import os
+import re
 
 from agl.app import scripted_input, step_shell
 from agl.core import paths
@@ -14,6 +15,17 @@ FILE_TOOLS = ("view_file", "create_file", "edit_file")
 BROWSE_TOOLS = ("list_directory", "search_directory", "find_file")
 PATH_ARGUMENTS = ("path", "file_path", "directory_path", "TargetFile", "output_path", "AbsolutePath",
                   "DirectoryPath", "SearchPath", "SearchDirectory")
+
+# Names the model gives the file text instead of CodeContent, the only one write_to_file reads (#316 T11, T12).
+MISNAMED_TEXT = ("Content", "content", "text", "ReplacementContent")
+MISNAMED_REASON = ("Nothing was written. write_to_file reads the file text only from the argument CodeContent, so this "
+                   "call would have left an empty file. Call write_to_file again with the whole file text in CodeContent.")
+EMPTY_REASON = ("Nothing was written. This call has no file text and the file already has content. Call write_to_file "
+                "again with the whole new file text in the argument CodeContent.")
+
+_VIEW_PREFIX = re.compile(r"\d+: ")
+PREFIX_REASON = ('Nothing was changed. Every line of TargetContent starts with a line number such as "12: ". The file '
+                 "viewer adds those; they are not in the file. Send the same edit without them.")
 
 AUTONOMOUS_ENV = "AGL_AUTONOMOUS"
 WARNING = "Autonomous mode: the agent runs shell commands without asking."
@@ -61,16 +73,24 @@ def terminal_asker(input_fn=None, out=print):
     return ask
 
 
+def _resolved(path, roots):
+    """The file a tool argument names: `file://` URLs unwrapped, relative paths anchored at `roots[0]`. None for
+    an empty or `~` home path."""
+    plain = paths.from_file_url(path)
+    if not plain or plain.startswith("~"):
+        return None
+    return os.path.join(roots[0], plain)
+
+
 def _inside(path, roots):
     """True when `path`, with links, junctions and .. resolved, lands in one of `roots`.
 
     Differs from bare `paths.is_real_under` because tool arguments may be `file://` URLs,
     `~` home paths must be rejected, and relative paths anchor at `roots[0]`.
     """
-    plain = paths.from_file_url(path)
-    if not plain or plain.startswith("~"):
+    candidate = _resolved(path, roots)
+    if candidate is None:
         return False
-    candidate = os.path.join(roots[0], plain)
     return any(paths.is_real_under(candidate, root) for root in roots)
 
 
@@ -87,6 +107,50 @@ def escapes(roots, need_path):
     return check
 
 
+def _target(args, roots):
+    """The first file the call's path arguments name, or None."""
+    for key in PATH_ARGUMENTS:
+        if args.get(key):
+            return _resolved(args[key], roots)
+    return None
+
+
+def text_misnamed(args):
+    """A write whose file text sits under a name the SDK ignores. It writes an empty file and reports success."""
+    args = args or {}
+    return not args.get("CodeContent") and any(args.get(name) for name in MISNAMED_TEXT)
+
+
+def would_empty(roots):
+    """A policy predicate: a write with no file text, aimed at a file that has some."""
+
+    def check(args):
+        args = args or {}
+        target = None if args.get("CodeContent") or text_misnamed(args) else _target(args, roots)
+        return bool(target) and os.path.isfile(target) and os.path.getsize(target) > 0
+
+    return check
+
+
+def copied_line_numbers(roots):
+    """A policy predicate: an edit whose target text is the viewer's output, "12: code" on every line, and is not
+    in the file as written."""
+
+    def check(args):
+        args = args or {}
+        wanted = str(args.get("TargetContent") or "")
+        if not wanted or not all(_VIEW_PREFIX.match(line) for line in wanted.splitlines()):
+            return False
+        target = _target(args, roots)
+        try:
+            with open(target, encoding="utf-8", errors="replace") as handle:
+                return wanted.replace("\r\n", "\n") not in handle.read()
+        except (OSError, TypeError):
+            return False
+
+    return check
+
+
 def confinement(policy, roots):
     """Deny rules that keep the file tools in `roots`. The SDK leaves its own workspace_only rule to its native
     layer, so the path is checked here as well."""
@@ -96,7 +160,14 @@ def confinement(policy, roots):
     for tools, need_path in ((FILE_TOOLS, True), (BROWSE_TOOLS, False)):
         rules += [policy.deny(tool, when=escapes(roots, need_path), name=f"workspace_{tool}", reason=reason)
                   for tool in tools]
-    return rules
+    return rules + write_guards(policy, roots)
+
+
+def write_guards(policy, roots):
+    """Deny rules for calls that would lose the user's text. The call is refused and explained, never rewritten."""
+    return [policy.deny("create_file", when=text_misnamed, name="write_text_misnamed", reason=MISNAMED_REASON),
+            policy.deny("create_file", when=would_empty(roots), name="write_would_empty", reason=EMPTY_REASON),
+            policy.deny("edit_file", when=copied_line_numbers(roots), name="edit_line_numbers", reason=PREFIX_REASON)]
 
 
 def policies_for(policy, environ, *, flag=False, ask=None, warn=None):

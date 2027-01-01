@@ -269,6 +269,12 @@ class KeepsProgress(unittest.TestCase):
         self.assertIsInstance(reply, RuntimeError)
         self.assertEqual(len(sent), recover.CEILING + 1)
 
+    def test_a_snapshot_reads_no_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            pathlib.Path(folder, "a.py").write_text("x\n", encoding="utf-8")
+            with mock.patch("builtins.open", side_effect=AssertionError("snapshot opened a file")):
+                self.assertEqual(list(recover.snapshot(folder)), ["a.py"])
+
     def test_rewriting_the_same_file_or_an_empty_one_is_not_progress(self):
         for writes in ([("a.py", "x\n")] * 9, [(f"e{n}.py", "") for n in range(9)]):
             with self.subTest(first=writes[0]):

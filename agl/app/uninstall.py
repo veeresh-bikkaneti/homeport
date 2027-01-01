@@ -204,7 +204,7 @@ def _preview(out, project_dir, data_dir, targets, home, later=(), owns_data=Fals
     elif data_dir and _data_mode(project_dir, str(data_dir)) == "files":
         out(f"  Kept: the data folder {data_dir} (a custom HOMEPORT_HOME: only its known files go, "
             "and its personas and cache folders stay)")
-    out(f"  Kept, always: your files in {os.path.join(str(project_dir), 'workspace')} (the setup demo's index.html goes"
+    out(f"  Kept, always: your files in {os.path.join(str(project_dir), 'workspace')} (the setup demo's own page goes"
         " if you have not changed it; a workspace with none of your files goes with the repo folder)")
 
 

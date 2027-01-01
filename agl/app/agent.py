@@ -145,13 +145,18 @@ def _open_demo_page(path, *, ports, out):
         out(f"Could not open it for you. Path: {path}")
         out("Double-click it in File Explorer.\n")
         return
-    out(f"Opened workspace/index.html in your browser. Path: {path}\n")
+    out(f"Opened workspace/{os.path.basename(path)} in your browser. Path: {path}\n")
 
 
 async def _run_demo(agent, workspace_dir, *, ports, out, model):
-    """Autonomous Demonstration creating workspace/index.html, in the session that just opened."""
-    target_demo = ports.path_join(workspace_dir, "index.html")
-    out("▶ Running quick autonomous demonstration (Agent creating 'workspace/index.html')...")
+    """Autonomous Demonstration creating workspace/index.html, in the session that just opened. A workspace that
+    already has the user's own index.html gets the demo under a new name."""
+    name = paths.demo_page_name(workspace_dir)
+    mine = paths.page_bytes(workspace_dir) if name != paths.DEMO_PAGE else None
+    target_demo = ports.path_join(workspace_dir, name)
+    if mine is not None:
+        out(f"Your workspace/index.html stays as it is. The demo writes workspace/{name} instead.")
+    out(f"▶ Running quick autonomous demonstration (Agent creating 'workspace/{name}')...")
     demo_prompt = tool_prompts.demo_instructions(target_demo)
 
     ports.task_report.set_aside(target_demo)
@@ -162,14 +167,16 @@ async def _run_demo(agent, workspace_dir, *, ports, out, model):
         chunks.append(chunk)
         out(step_shell.plain_text(str(chunk), keep_newlines=True), end="", flush=True)
     created, changed = ports.task_report.summarize(before, ports.task_report.snapshot(workspace_dir))
-    if "index.html" in created + changed and ports.task_report.demo_page_ok(target_demo):
+    if paths.put_page_back(workspace_dir, mine):
+        out("\n\nThe demo touched your workspace/index.html, so it was put back as it was.")
+    if name in created + changed and ports.task_report.demo_page_ok(target_demo):
         if hasattr(ports.task_report, "ensure_demo_csp"):
             ports.task_report.ensure_demo_csp(target_demo)
-        paths.mark_demo_page(workspace_dir)  # uninstall removes this page while it stays unchanged
-        out("\n\n✅ Demonstration complete! File generated at: workspace/index.html\n")
+        paths.mark_demo_page(workspace_dir, name)  # uninstall removes this page while it stays unchanged
+        out(f"\n\n✅ Demonstration complete! File generated at: workspace/{name}\n")
         _open_demo_page(target_demo, ports=ports, out=out)
     else:
-        out("\n\n⚠️ The agent finished, but it did not write a dark-mode page to workspace/index.html.")
+        out(f"\n\n⚠️ The agent finished, but it did not write a dark-mode page to workspace/{name}.")
         out("Small local models sometimes answer without writing anything. Try the same prompt below.\n")
         raw_name = raw_tool_call_name("".join(str(c) for c in chunks))
         if raw_name:

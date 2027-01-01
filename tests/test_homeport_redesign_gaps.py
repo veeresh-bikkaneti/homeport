@@ -19,5 +19,12 @@ class ContrastAndFocus(unittest.TestCase):
         self.assertRegex(read("styles/command-bar.css"), r"\.cmd:focus-within \{[^}]*outline: 3px solid var\(--focus\)")
 
 
+class SpeedLine(unittest.TestCase):
+    def test_speed_is_sampled_once_per_finished_request_and_is_zero_between(self):
+        js = read("components/live.js")
+        self.assertIn("function speedSample(view)", js)
+        self.assertIn("return fresh ? numberOf(rows[0] && rows[0].speed) : 0;", js)
+
+
 if __name__ == "__main__":
     unittest.main()

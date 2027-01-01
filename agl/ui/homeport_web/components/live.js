@@ -25,6 +25,7 @@ const READINGS = [
 
 let paused = false;
 let lastAt = null;
+let lastRequest; // undefined until the first push, so an old request draws no peak
 let refs = null;
 const samples = Object.fromEntries(WAVES.map((w) => [w.key, []]));
 
@@ -128,10 +129,20 @@ function build(slot) {
   refs = { slot, pause, waves, bar, memPct, memUsed, fit, rows, unloadValue, keepBtn, keep, note, noteTitle, noteText, stamp };
 }
 
+// The server repeats the last request's speed on every push, which would draw a model that never stops.
+// So the speed line gets that number once, when the request first shows up, and 0 while nothing finishes.
+function speedSample(view) {
+  const rows = (view.screens && view.screens.monitor && view.screens.monitor.requests) || [];
+  const newest = rows[0] ? rows[0].at + "|" + JSON.stringify(rows[0].id) : "";
+  const fresh = lastRequest !== undefined && newest !== lastRequest;
+  lastRequest = newest;
+  return fresh ? numberOf(rows[0] && rows[0].speed) : 0;
+}
+
 // One push is one sample: a repeated "at" adds nothing. Stale and paused pages add none either.
 function pushSamples(view) {
   for (const wave of WAVES) {
-    samples[wave.key].push(numberOf(view.live[wave.key]));
+    samples[wave.key].push(wave.key === "speed" ? speedSample(view) : numberOf(view.live[wave.key]));
     if (samples[wave.key].length > HISTORY) samples[wave.key].shift();
   }
 }

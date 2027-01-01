@@ -516,7 +516,11 @@ def check_07_waves(r):
             problems.append("a missing speed reading does not say 'not reported'")
         send(page, "Peaks please")
         need(page.get_by_text("10 tok/s").first, "known speed '10 tok/s' from the fake's reply", timeout=12000)
-        if flat(wave_shape(wave)):
+        for _ in range(30):  # the reply can show its speed a moment before the push that samples it
+            if not flat(wave_shape(wave)):
+                break
+            page.wait_for_timeout(200)
+        else:
             problems.append("the wave after a known reply is flat: no peak was drawn")
         if problems:
             raise CheckFail("; ".join(problems))

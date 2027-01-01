@@ -363,6 +363,8 @@ def check_02_click_and_keyboard(r):
         resume = page.get_by_role("button", name="Resume", exact=True)
         if resume.count():
             resume.first.click()  # leave the wave running for the checks after this one
+    tab_until(page, "Chat")  # New persona lives on the Chat screen, and the loop above ends on Log
+    page.keyboard.press("Enter")
     tab_until(page, "New persona")
     page.keyboard.press("Enter")
     if not name_field(page).is_visible():
@@ -516,7 +518,7 @@ def check_07_waves(r):
     return "idle wave flat; 'not reported' shown; the 10 tok/s reply drew a peak"
 
 
-MONITOR_WORDS = ["Tokens per second", "Context used", "spill", "Settings", "health", "Recent requests", "split"]
+MONITOR_WORDS = ["Tokens per second", "Context used", "spill", "Settings", "health", "Recent requests", "Where the time went"]
 
 
 def check_08_monitor(r):

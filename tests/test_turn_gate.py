@@ -1,6 +1,8 @@
 """No file changes in a turn whose request names nothing to work on, so the agent says what it assumes."""
 import asyncio
 import unittest
+from pathlib import Path
+from unittest import mock
 
 import data_home  # noqa: F401
 from test_write_guard import Workspace
@@ -76,6 +78,12 @@ class Model:
     async def renew(self):
         pass
 
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *args):
+        pass
+
 
 class Quiet:
     def __getattr__(self, name):
@@ -101,6 +109,53 @@ class TheTurnsAreArmed(Gate):
         asyncio.run(agent._send_turn(model, VAGUE, "m", steps_kw, window=None, fixed=0, history=0))
         self.assertEqual(model.refused, [True, True])
         self.assertEqual(self.write(), [])
+
+
+NAMES_A_FILE = "I'd speed up the loop in `index.html`. Shall I?"
+
+
+class FollowUpsLeanOnTheChat(Gate):
+    """Each test types into a real chat loop; `refused` says whether each message's write was blocked."""
+
+    def code_chat(self, typed, *replies):
+        model, lines = Model(self, *replies), iter([*typed, "exit"])
+        asyncio.run(agent_code.chat_loop(model, self.root, False, input_fn=lambda prompt="": next(lines),
+                                         memory_search=None, wiki_dir=Path(self.root) / "wiki", view=Quiet(),
+                                         steps=None))
+        return model.refused
+
+    def shell_chat(self, typed, *replies):
+        model, lines = Model(self, *replies), iter([*typed, "exit"])
+        with mock.patch.dict("sys.modules", {"google.antigravity": mock.Mock(Agent=lambda config: model)}):
+            asyncio.run(agent._run_shell("m", object(), {"left": False}, ports=mock.Mock(), out=Quiet().out,
+                                         input_fn=lambda prompt="": next(lines), workspace=self.root))
+        return model.refused
+
+    def test_yes_passes_once_the_reply_named_a_file(self):
+        for chat in (self.code_chat, self.shell_chat):
+            with self.subTest(chat=chat.__name__):
+                self.assertEqual(chat([VAGUE, "yes, do that"], NAMES_A_FILE, "Done."), [True, False])
+
+    def test_a_follow_up_after_an_anchored_turn_passes(self):
+        for chat in (self.code_chat, self.shell_chat):
+            with self.subTest(chat=chat.__name__):
+                self.assertEqual(chat(["fix `stats.py`", "now add tests"], "Fixed.", "Added."), [False, False])
+
+    def test_the_chat_stays_open_after_the_reply_that_named_the_file_is_gone(self):
+        self.assertEqual(self.code_chat([VAGUE, "yes, do that", "make it shorter"], NAMES_A_FILE, "Done.", "Done."),
+                         [True, False, False])
+
+    def test_yes_is_refused_when_the_reply_named_nothing(self):
+        self.assertEqual(self.code_chat([VAGUE, "yes, do that"], "Which part is slow?", "Done."), [True, True])
+
+    def test_a_new_chat_starts_blocked_again(self):
+        self.assertEqual(self.code_chat(["fix `stats.py`"], "Fixed."), [False])
+        self.assertEqual(self.code_chat(["now add tests"], "Added."), [True])
+
+    def test_a_tool_call_written_as_text_does_not_unlock_its_own_re_ask_or_the_next_turn(self):
+        raw = '{"name": "create_file", "arguments": {"TargetFile": "a.py"}}'
+        self.assertEqual(self.shell_chat([VAGUE, "yes, do that"], raw, raw, raw, raw, raw, raw),
+                         [True] * (2 * (agent.MAX_REASKS + 1)))
 
 
 if __name__ == "__main__":

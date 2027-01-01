@@ -89,12 +89,13 @@ def with_step_memory(kw, with_memory, memory_search):
     return {**kw, "memory": lambda step: _memory_section(step, memory_search)} if with_memory else kw
 
 
-async def execute_task(agent, prompt, workspace_dir, *, with_memory, memory_search, view, wiki_section=""):
+async def execute_task(agent, prompt, workspace_dir, *, with_memory, memory_search, view, wiki_section="",
+                       chat=None):
     """Send one prompt through the agent and stream the answer to the view.
     Thinking is shown as a dim short block when enabled (AGL_SHOW_THINKING!=0) and never returned in history."""
     section = _memory_section(prompt, memory_search) if with_memory else ""
     combined = f"{wiki_section}{section}"
-    with turn_gate.turn(prompt):  # outside recover.send, so a retry stays blocked
+    with turn_gate.turn(prompt, chat):  # outside recover.send, so a retry stays blocked
         return await recover.send(agent, build_prompt(prompt, workspace_dir, combined),
                                   lambda live, message: _stream_answer(live, message, view), environ=os.environ,
                                   default_on=True,
@@ -245,6 +246,7 @@ async def chat_loop(agent, workspace_dir, with_memory, *, input_fn, memory_searc
     fixed = prompt_fit.fixed_tokens(tool_prompts.code_instructions())
     history = 0
     pending_wiki = []
+    chat = turn_gate.Session()  # /clear returns, so the next loop starts a new one
     while True:
         try:
             text = input_fn("CodeAgent [You] > ").strip()
@@ -273,7 +275,8 @@ async def chat_loop(agent, workspace_dir, with_memory, *, input_fn, memory_searc
             pending_wiki.clear()
             view.answer_prompt()
             reply = await execute_task(agent, text, workspace_dir, with_memory=with_memory,
-                                       memory_search=memory_search, view=view, wiki_section=wiki_section)
+                                       memory_search=memory_search, view=view, wiki_section=wiki_section, chat=chat)
+            chat.reply = reply or ""
             history += checkpoint.tokens(wiki_section) + checkpoint.tokens(text) + checkpoint.tokens(reply or "")
         except (KeyboardInterrupt, EOFError):
             view.interrupted()

@@ -2,7 +2,8 @@
 
 A deny rule sees only the tool's arguments, so the turn's message is kept here while the turn runs. Arm it once per
 thing the user typed, outside any retry or re-ask, so those stay blocked too. Nothing is armed between turns, and
-step mode (/steps) never arms it.
+step mode (/steps) never arms it. A follow-up ("yes, do that") leans on its chat's Session: what the user asked
+before, the model's last reply, and whether an earlier turn was already let through.
 """
 import contextlib
 import os
@@ -19,17 +20,32 @@ _BACKTICKED = re.compile(r"`([^`\s]+)`")
 _WORD = re.compile(r"\w+")
 
 _message = None  # the turn's message, None between turns
+_session = None  # the turn's chat
 _blocked = None  # the turn's verdict, decided at its first write (before any file could have changed)
 
 
+class Session:
+    """What one chat has said so far. The chat loop owns it, so a new chat starts empty."""
+
+    def __init__(self):
+        self.asked, self.reply, self.let_through = [], "", False
+
+    def context(self, message):
+        return "\n".join([*self.asked, self.reply, message])
+
+
 @contextlib.contextmanager
-def turn(message):
-    global _message, _blocked
-    _message, _blocked = str(message), None
+def turn(message, session=None):
+    """Arm the block for one typed message. The caller sets `session.reply` once the model has answered."""
+    global _message, _session, _blocked
+    chat = session or Session()
+    _message, _session, _blocked = str(message), chat, None
     try:
         yield
     finally:
-        _message = _blocked = None
+        chat.let_through = chat.let_through or _blocked is False
+        chat.asked.append(_message)
+        _message = _session = _blocked = None
 
 
 def _words(message):
@@ -85,14 +101,15 @@ def anchored(message, roots):
 
 
 def unanchored(roots):
-    """A policy predicate: true for every write of a turn whose request anchors on nothing."""
+    """A policy predicate: true for every write of a turn where neither the request nor its chat anchors on
+    anything."""
 
     def check(args):
         global _blocked
         if _message is None:
             return False
         if _blocked is None:
-            _blocked = not anchored(_message, roots)
+            _blocked = not (_session.let_through or anchored(_session.context(_message), roots))
         return _blocked
 
     return check

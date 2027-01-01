@@ -12,7 +12,7 @@ import logging
 import os
 import re
 
-from agl.app import agent_code, agent_policy, agent_state, app_choice, big_prompt, homeport_life, recover, step_shell
+from agl.app import agent_code, agent_policy, agent_state, app_choice, big_prompt, homeport_life, recover, step_shell, turn_gate
 from agl.app.verifier import bind_verify_claims
 from agl.core import capabilities as core_capabilities
 from agl.core import checkpoint, flags, paths, prompt_fit, shell_detect, tool_prompts
@@ -196,7 +196,7 @@ async def _run_shell(model, agent_config, leave, *, ports, out, input_fn=None, w
                 "window": step_shell.window_from(window), "ports": ports, "out": out, "input_fn": _input}
     await _resume(steps_kw, out)
 
-    failures = history = 0  # errors in a row (a dead backend must not loop forever); tokens in this chat
+    failures, history, chat = 0, 0, turn_gate.Session()  # errors in a row (a dead backend must stop); chat's tokens
     stack = contextlib.AsyncExitStack()
     agent = await _open_shell_session(stack, Agent, agent_config, ports=ports, out=out)
     if agent is None:
@@ -217,7 +217,7 @@ async def _run_shell(model, agent_config, leave, *, ports, out, input_fn=None, w
                 if step_shell.is_steps(user_input):
                     await step_shell.handle(user_input, **steps_kw)
                     continue
-                held = await _send_turn(agent, paths.relative_file_urls(user_input, workspace), model, steps_kw, window=window, fixed=fixed, history=history)
+                held = await _send_turn(agent, paths.relative_file_urls(user_input, workspace), model, steps_kw, window=window, fixed=fixed, history=history, chat=chat)
                 if held is None:
                     continue
                 history, failures = held, 0
@@ -321,7 +321,7 @@ async def _send_once(agent, task, message, model, *, workspace, out):
     return await ask(message)
 
 
-async def _send_turn(agent, user_input, model, steps_kw, *, window, fixed, history):
+async def _send_turn(agent, user_input, model, steps_kw, *, window, fixed, history, chat=None):
     """Send one typed prompt to the chat. Over the window the shell asks first (big_prompt.ask).
     Returns the tokens the chat holds afterwards, or None when nothing was sent."""
     choice = big_prompt.ask(user_input, big_prompt.known_window(window), fixed=fixed, history=history,
@@ -332,18 +332,21 @@ async def _send_turn(agent, user_input, model, steps_kw, *, window, fixed, histo
         return None
     out = steps_kw["out"]
     message = user_input
-    for asked in range(MAX_REASKS + 1):
-        reply = await _send_once(agent, user_input, message, model, workspace=steps_kw.get("workspace"), out=out)
-        history += checkpoint.tokens(message) + checkpoint.tokens(reply)
-        raw_name = raw_tool_call_name(reply)
-        if not raw_name:
-            break
-        if asked < MAX_REASKS:  # asked again, not run here: the real call still goes through approvals
-            out(f"  That was a tool call written as text, so nothing ran. Asking again ({asked + 1} of {MAX_REASKS}).")
-            message = _REASK
-        else:
-            out(f"  {tool_call_hint(raw_name, model)}\n")
-            getattr(steps_kw["input_fn"], "failed", lambda: None)()  # --script counts it for its exit code
+    with turn_gate.turn(user_input, chat):  # once for the turn: a re-ask stays in it
+        for asked in range(MAX_REASKS + 1):
+            reply = await _send_once(agent, user_input, message, model, workspace=steps_kw.get("workspace"), out=out)
+            history += checkpoint.tokens(message) + checkpoint.tokens(reply)
+            raw_name = raw_tool_call_name(reply)
+            if not raw_name:
+                if chat:
+                    chat.reply = reply  # a tool call written as text is never kept: it would unlock "yes"
+                break
+            if asked < MAX_REASKS:  # asked again, not run here: the real call still goes through approvals
+                out(f"  That was a tool call written as text, so nothing ran. Asking again ({asked + 1} of {MAX_REASKS}).")
+                message = _REASK
+            else:
+                out(f"  {tool_call_hint(raw_name, model)}\n")
+                getattr(steps_kw["input_fn"], "failed", lambda: None)()  # --script counts it for its exit code
     return history
 
 

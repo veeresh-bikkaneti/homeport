@@ -12,7 +12,7 @@ import os
 
 # Ollama's 500, and the harness's "model output error: invalid tool call error (...)". Both leave a dead agent.
 PARSE_ERRORS = ("error parsing tool call", "invalid tool call error")
-LIMIT = 2  # retries in a row that changed no file
+LIMIT = 4  # retries in a row that changed no file
 CEILING = 5  # retries in all, however much each one did
 SKIP_DIRS = frozenset({".agl", ".git", ".venv", "node_modules", "__pycache__"})
 MAX_FILES, MAX_BYTES, MAX_NAMED = 2000, 1_000_000, 20
@@ -21,6 +21,18 @@ NOTE = "An earlier attempt may have changed some files. Read the files before yo
 
 def notice(attempt, limit):
     return f"The model sent a tool call Ollama couldn't read. Trying again ({attempt} of {limit})."
+
+
+def gave_up(changed):
+    """The one line the user reads when the retries run out."""
+    more = f" and {len(changed) - MAX_NAMED} more" if len(changed) > MAX_NAMED else ""
+    kept = f"{', '.join(changed[:MAX_NAMED])}{more} (check them)" if changed else "no files changed"
+    return (f"The model kept sending tool calls Ollama couldn't read, so I stopped. Kept: {kept}. "
+            "To continue, send your request again, or a smaller piece of it.")
+
+
+class GaveUp(RuntimeError):
+    """The retries ran out. The parse error is its cause."""
 
 
 def snapshot(root):
@@ -80,11 +92,12 @@ class _Attempts:
         self.looks = {}  # what the changed files held at the last failure
         self.total = self.stalled = 0
         self.kept = False
+        self.changed = []  # every file changed since the task started
 
     def next(self, prompt):
         """(message to send, (n, limit) for the notice), or None when it is time to give up."""
         now = self._progress() if self._progress else {}
-        changed = _changed(self.start, now)
+        changed = self.changed = _changed(self.start, now)
         looks = {path: look(now[path]) for path in changed}
         # Writing the same text again moves the time, not the digest.
         if any(looks[path][1] != 0 and looks[path] != self.looks.get(path) for path in _changed(self.last, now)):
@@ -145,6 +158,6 @@ async def send(agent, prompt, turn, *, environ, say, default_on=False, progress=
                 raise
             following = attempts.next(prompt)
             if following is None:
-                raise
+                raise GaveUp(gave_up(attempts.changed)) from exc
             message, count = following
             say(*count)

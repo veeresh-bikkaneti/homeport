@@ -129,11 +129,12 @@ def context_max(ports, loaded, gpu):
     return window_fit.largest_window(room, per_token, trained)
 
 
-def installed(ports, gb):
+def installed(ports, gb, fits=True):
+    """The installed models. `fits=False` skips the fit and its per-model /api/show reads: names only."""
     shows = [window_fit.MAX_KV_SHOWS]
     return [{"name": d["name"], "fit": homeport_commands.fit_of(d.get("size_gb"), gb,
-                                                                kv_gb=_kv_gib(ports, d["name"], d.get("size_gb"), shows)),
-             "size_gb": d.get("size_gb")}
+                                                                kv_gb=_kv_gib(ports, d["name"], d.get("size_gb"), shows))
+             if fits else None, "size_gb": d.get("size_gb")}
             for d in ports.ollama.installed_details().values()]
 
 
@@ -167,7 +168,7 @@ def pull_plan(host, tag, resolve=None, disk=None):
             "raw": f"size: {size}; free disk: {free:.0f} GB"}
 
 
-def facts(ports, host, live, state=None):
+def facts(ports, host, live, state=None, fits=True):
     """What the command engine decides from: state, requests in flight, the loaded model, installed models and
     their fit on this card, and whether run.py (or Homeport) started the Ollama that is running."""
     state = state or {}
@@ -180,7 +181,7 @@ def facts(ports, host, live, state=None):
     return {"state": usage.state(ports.ollama.check_service(), loaded, in_flight), "in_flight": in_flight,
             "loaded": loaded.get("name") if loaded else None, "owns_ollama": owns,
             "ollama_pid": state.get("ollama_pid") if owns else None,
-            "installed": installed(ports, vram_gb(total_mb)),
+            "installed": installed(ports, vram_gb(total_mb), fits),
             "vram_after": functools.partial(vram_after, host, loaded, total_mb),
             "pass_port": pass_port(host, live, state), "plan": functools.partial(pull_plan, host)}
 

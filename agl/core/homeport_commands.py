@@ -225,6 +225,8 @@ def _get(arg, facts):
     return _ask(f"Download {arg}? It takes disk space and can run for a long while.", "get", arg, plan["raw"])
 
 
+NEEDS_FIT = ("switch", "test")  # the commands that read an installed model's fit
+
 DECIDERS = {"switch": _switch, "unload": _unload, "context": _context, "test": _test, "keep": _keep,
             "restart": _restart, "stop": _stop, "help": _help, "reindex": _reindex, "rewire": _rewire,
             "log": _log, "get": _get, "start": _start, "login": _login}

@@ -69,7 +69,7 @@ class PageSources(unittest.TestCase):
 
     def test_the_island_stops_drawing_while_its_screen_is_hidden(self):
         play = (ROOT / "assets" / "island" / "play.js").read_text(encoding="utf-8")
-        self.assertIn("const off = motionOff() || hidden();", play)
+        self.assertIn("const off = motionOff() || hidden() || document.hidden;", play)
         self.assertIn("return !canvas.clientWidth;", play)
 
     def test_the_thinking_label_goes_when_reply_words_start(self):

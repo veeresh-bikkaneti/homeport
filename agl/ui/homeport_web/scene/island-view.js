@@ -14117,7 +14117,7 @@ function yu(e) {
 		});
 	}
 	function h() {
-		u && !l && !vu() && !d() && !document.hidden && m();
+		!u || l || vu() || d() || document.hidden || m();
 	}
 	function g() {
 		n.background = r(), l || t.render(n, i);

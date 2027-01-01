@@ -365,6 +365,31 @@ def chat_off_problems(r):
     return problems
 
 
+def chat_unreached_problems(r):
+    """A passing failure must be said in the chat, not only in the closed fridge drawer."""
+    text, url, problems = "Home Chat could not be reached just now", "**/api/chat/personas", []
+    for name, fault in (("aborted", lambda route: route.abort()), ("500", lambda route: route.fulfill(status=500))):
+        page = r.context.new_page()
+        page.route(url, fault)
+        page.goto(r.hp.url)
+        click(page, "Chat")
+        said = page.locator("[data-screen=chat]").get_by_text(text).locator("visible=true")
+        try:
+            said.first.wait_for(timeout=5000)
+        except PlaywrightError:
+            problems.append(f"chat {name}: '{text}' is not visible")
+        if page.locator(".chat-msg").is_disabled():
+            problems.append(f"chat {name}: the message box is disabled")
+        page.unroute(url)
+        page.reload()
+        click(page, "Chat")
+        page.wait_for_timeout(1000)
+        if said.count():
+            problems.append(f"chat {name}: the message is still there after a good reload")
+        page.close()
+    return problems
+
+
 def check_01_layout(r):
     page = r.page
     problems = []
@@ -386,6 +411,7 @@ def check_01_layout(r):
         r.shot(f"layout-{width}.png")
     page.set_viewport_size(VIEWPORT)
     problems += message_box_problems(page)
+    problems += chat_unreached_problems(r)
     problems += chat_off_problems(r)
     if problems:
         raise CheckFail("; ".join(problems[:6]))

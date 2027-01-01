@@ -476,9 +476,21 @@ function showChatOff() {
   refs.log.append(el("p", "chat-switch chat-off", refs.note.textContent));
 }
 
+// The fridge drawer starts closed, so a passing failure is said in the chat too,
+// below whatever conversation is already there.
+function sayUnreached(text) {
+  note(text);
+  refs.log.querySelector(".chat-unreached")?.remove();
+  const line = el("p", "chat-switch chat-unreached", text);
+  line.setAttribute("role", "status");
+  refs.log.append(line);
+  refs.log.scrollTop = refs.log.scrollHeight;
+}
+
 async function refresh() {
   try {
     const data = await call("GET", "/api/chat/personas");
+    refs.log.querySelector(".chat-unreached")?.remove();
     people = data.personas || [];
     if (people.some((p) => p.id === current)) renderCards();
     else select(people.length ? people[0].id : null);  // the persona is gone, or none was picked yet
@@ -487,7 +499,7 @@ async function refresh() {
     // 404 is Home Chat saying it is off (the endpoint itself is gone). Anything else,
     // a restart blip or a 500, is a passing failure: say so and leave the panel usable.
     if (err && err.status === 404) showChatOff();
-    else note("Home Chat could not be reached just now. It may still be on; try again in a moment.");
+    else sayUnreached("Home Chat could not be reached just now. It may still be on; try again in a moment.");
   }
 }
 

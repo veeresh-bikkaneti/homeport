@@ -111,3 +111,4 @@
 .chat-empty { margin: auto 0; text-align: center; }
 .chat-switch { margin: 0; align-self: center; padding: 6px 12px; border: 1px dashed var(--ink); background: var(--chip); font-size: .85rem; }
 .chat-switch strong { font-weight: 600; }
+.chat-unreached { flex: none; }

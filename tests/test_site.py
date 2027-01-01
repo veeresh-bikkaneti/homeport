@@ -128,7 +128,7 @@ class SitePage(unittest.TestCase):
 
     def test_limits_stay_visible(self):
         self.assertIn("What it cannot do yet", HTML)
-        self.assertIn("none of 14 attempts", HTML)
+        self.assertIn("long many-step builds don't yet", HTML)
 
     def test_hero_has_a_flat_drawing_that_works_without_webgl(self):
         self.assertIn('class="hero-art" aria-hidden="true"', HTML)

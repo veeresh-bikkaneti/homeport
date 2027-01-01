@@ -1,5 +1,5 @@
 .cmd { display: flex; gap: 8px; align-items: center; border-bottom: 1px solid var(--rule); min-width: 0; }
-.cmd:focus-within { border-color: var(--focus); }
+.cmd:focus-within { border-color: var(--focus); outline: 3px solid var(--focus); outline-offset: 2px; }
 .cmd-input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink); font: 500 .95rem var(--mono); padding: 12px 0; outline: none; }
 .toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 10; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: var(--bg); color: var(--ink); border: 1px solid var(--rule); padding: 8px 14px; max-width: min(90vw, 640px); }
 .toast[hidden] { display: none; }

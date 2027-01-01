@@ -535,6 +535,8 @@ def check_08_monitor(r):
     ensure_persona(page)
     send(page, "Monitor check")
     need(page.get_by_text("Sample reply from").first, "reply so Monitor has a request", timeout=12000)
+    send(page, "Monitor check two")  # two requests, so picking the older one has something to change
+    page.wait_for_timeout(2500)
     click(page, "Monitor")
     page.wait_for_timeout(300)
     body = page.locator("body").inner_text().lower()

@@ -119,13 +119,18 @@ class Recover(unittest.TestCase):
         self.assertEqual(replies, ["done"])
         self.assertEqual(fleet.opened, 2)
         self.assertEqual(fleet.prompts, ["task", "task\n\n" + recover.NOTE])
-        self.assertEqual(said, ["The model sent a tool call Ollama couldn't read. Trying again (1 of 2)."])
+        self.assertEqual(said, ["The model sent a tool call Ollama couldn't read. Trying again (1 of 4)."])
 
-    def test_gives_up_after_two_and_leaves_a_live_agent(self):
-        replies, said = talk(Fleet(3), ON, turns=2)
-        self.assertEqual(str(replies[0]), PARSE)
-        self.assertEqual(replies[1], "done")
-        self.assertEqual(len(said), 2)
+    def test_a_fourth_retry_that_works_is_used(self):
+        replies, said = talk(Fleet(4), ON, turns=1)
+        self.assertEqual((replies, len(said)), (["done"], 4))
+
+    def test_giving_up_says_one_plain_line_and_leaves_a_live_agent(self):
+        replies, said = talk(Fleet(5), ON, turns=2)
+        self.assertIsInstance(replies[0], recover.GaveUp)
+        self.assertEqual(str(replies[0]), recover.gave_up([]))
+        self.assertIn(PARSE, str(replies[0].__cause__))
+        self.assertEqual((replies[1], len(said)), ("done", 4))
 
     def test_switch_off_shows_the_error_and_the_next_message_gets_a_fresh_agent(self):
         fleet = Fleet(1)
@@ -148,7 +153,7 @@ class Recover(unittest.TestCase):
 
         with mock.patch.dict("os.environ", ON):
             self.assertEqual(asyncio.run(main()), "done")
-        self.assertIn("Trying again (1 of 2)", view.step_out.call_args[0][0])
+        self.assertIn("Trying again (1 of 4)", view.step_out.call_args[0][0])
 
     def test_step_mode_recovers(self):
         with mock.patch.dict("os.environ", ON):
@@ -186,7 +191,7 @@ class Defaults(unittest.TestCase):
         return seen["on"]
 
     def test_default_on_retries_when_unset(self):
-        self.assertEqual(self.sends({}, default_on=True), 3)
+        self.assertEqual(self.sends({}, default_on=True), recover.LIMIT + 1)
 
     def test_zero_turns_a_default_off(self):
         self.assertEqual(self.sends({"AGL_TOOLCALL_RECOVER": "0"}, default_on=True), 1)
@@ -199,7 +204,7 @@ class Defaults(unittest.TestCase):
     def test_steps_is_off_by_default(self):
         self.assertFalse(self.default_of(lambda: step_runner._ask(Fleet(0), "t")))
         self.assertEqual(self.sends({}), 1)
-        self.assertEqual(self.sends(ON), 3)
+        self.assertEqual(self.sends(ON), recover.LIMIT + 1)
 
     def test_a_failing_renew_still_shows_the_parse_error(self):
         class Agent:
@@ -268,6 +273,11 @@ class KeepsProgress(unittest.TestCase):
         reply, sent, _ = self.run_task([(f"f{n}.py", "x\n") for n in range(9)])
         self.assertIsInstance(reply, RuntimeError)
         self.assertEqual(len(sent), recover.CEILING + 1)
+
+    def test_the_give_up_line_names_what_was_kept(self):
+        reply, _, _ = self.run_task([(f"f{n}.py", "x\n") for n in range(9)])
+        self.assertIn("Kept: f0.py, f1.py", str(reply))
+        self.assertNotIn("\n", str(reply))
 
     def test_a_snapshot_reads_no_file(self):
         with tempfile.TemporaryDirectory() as folder:

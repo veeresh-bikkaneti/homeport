@@ -83,7 +83,8 @@ class AgentsModelsLogTests(unittest.TestCase):
     def test_models_shows_fit_and_a_switch_panel(self):
         text = read(COMP / "models.js")
         self.assertIn("Switch model", text)
-        self.assertIn("fit_text", text)
+        self.assertIn("map(modelCard)", text)  # the card moved to dom.js so the switch panel can share it
+        self.assertIn("fit_text", read(COMP.parent / "ui" / "dom.js"))
 
     def test_log_lists_the_events_from_the_view(self):
         text = read(COMP / "log.js")

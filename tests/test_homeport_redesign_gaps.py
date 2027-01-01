@@ -49,7 +49,7 @@ class SwitchPanel(unittest.TestCase):
         self.assertIn('setAttribute("data-switch-open", "")', read("components/status.js"))
         panel = read("components/switch-panel.js")
         self.assertIn("What the next model gets", panel)
-        self.assertIn("modelCard(", panel)
+        self.assertIn("map(modelCard)", panel)
         self.assertIn("switchPanel.toggle()", read("shell/main.js"))
 
 

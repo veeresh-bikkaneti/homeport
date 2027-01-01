@@ -46,7 +46,7 @@ export function button(label, cmd) {
   return btn;
 }
 
-/ One installed model: name, size, fit, and either "Loaded now." or the button that switches to it.
+// One installed model: name, size, fit, and either "Loaded now." or the button that switches to it.
 export function modelCard(model) {
   const card = el("div", "model-card");
   card.append(el("b", "", model.name));

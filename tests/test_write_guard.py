@@ -1,4 +1,4 @@
-"""Deny rules that stop a write from emptying a file."""
+"""Deny rules that stop a write from emptying a file, and an edit aimed at viewer line numbers."""
 import os
 import tempfile
 import unittest
@@ -57,6 +57,22 @@ class EmptyWrites(Workspace):
                      {"TargetFile": self.empty, "CodeContent": ""}):
             with self.subTest(args=args):
                 self.assertEqual(self.refusals("create_file", args), [])
+
+
+class LineNumberPrefixes(Workspace):
+    def test_a_target_copied_with_viewer_numbers_is_refused(self):
+        reasons = self.refusals("edit_file", {"TargetFile": self.full, "TargetContent": "1: one = 1\n2: two = 2\n"})
+        self.assertEqual(len(reasons), 1)
+        self.assertIn("line number", reasons[0])
+
+    def test_real_text_is_allowed_even_when_it_looks_numbered(self):
+        numbered = self.file("steps.txt", "1: wake\n2: eat\n")
+        for args in ({"TargetFile": self.full, "TargetContent": "one = 1\n"},
+                     {"TargetFile": self.full, "TargetContent": "1: one = 1\ntwo = 2\n"},
+                     {"TargetFile": numbered, "TargetContent": "1: wake\n2: eat\n"},
+                     {"TargetFile": self.full, "TargetContent": ""}):
+            with self.subTest(args=args):
+                self.assertEqual(self.refusals("edit_file", args), [])
 
 
 if __name__ == "__main__":

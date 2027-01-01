@@ -5,6 +5,7 @@ or AGL_AUTONOMOUS=1 lets the agent run every tool without asking.
 """
 
 import os
+import re
 
 from agl.app import scripted_input, step_shell
 from agl.core import paths
@@ -21,6 +22,10 @@ MISNAMED_REASON = ("Nothing was written. write_to_file reads the file text only 
                    "call would have left an empty file. Call write_to_file again with the whole file text in CodeContent.")
 EMPTY_REASON = ("Nothing was written. This call has no file text and the file already has content. Call write_to_file "
                 "again with the whole new file text in the argument CodeContent.")
+
+_VIEW_PREFIX = re.compile(r"\d+: ")
+PREFIX_REASON = ('Nothing was changed. Every line of TargetContent starts with a line number such as "12: ". The file '
+                 "viewer adds those; they are not in the file. Send the same edit without them.")
 
 AUTONOMOUS_ENV = "AGL_AUTONOMOUS"
 WARNING = "Autonomous mode: the agent runs shell commands without asking."
@@ -127,6 +132,25 @@ def would_empty(roots):
     return check
 
 
+def copied_line_numbers(roots):
+    """A policy predicate: an edit whose target text is the viewer's output, "12: code" on every line, and is not
+    in the file as written."""
+
+    def check(args):
+        args = args or {}
+        wanted = str(args.get("TargetContent") or "")
+        if not wanted or not all(_VIEW_PREFIX.match(line) for line in wanted.splitlines()):
+            return False
+        target = _target(args, roots)
+        try:
+            with open(target, encoding="utf-8", errors="replace") as handle:
+                return wanted.replace("\r\n", "\n") not in handle.read()
+        except (OSError, TypeError):
+            return False
+
+    return check
+
+
 def confinement(policy, roots):
     """Deny rules that keep the file tools in `roots`. The SDK leaves its own workspace_only rule to its native
     layer, so the path is checked here as well."""
@@ -142,7 +166,8 @@ def confinement(policy, roots):
 def write_guards(policy, roots):
     """Deny rules for calls that would lose the user's text. The call is refused and explained, never rewritten."""
     return [policy.deny("create_file", when=text_misnamed, name="write_text_misnamed", reason=MISNAMED_REASON),
-            policy.deny("create_file", when=would_empty(roots), name="write_would_empty", reason=EMPTY_REASON)]
+            policy.deny("create_file", when=would_empty(roots), name="write_would_empty", reason=EMPTY_REASON),
+            policy.deny("edit_file", when=copied_line_numbers(roots), name="edit_line_numbers", reason=PREFIX_REASON)]
 
 
 def policies_for(policy, environ, *, flag=False, ask=None, warn=None):

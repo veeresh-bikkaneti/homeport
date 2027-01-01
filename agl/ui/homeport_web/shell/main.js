@@ -15,6 +15,7 @@ import * as models from "../components/models.js";
 import * as monitor from "../components/monitor.js";
 import * as agents from "../components/agents.js";
 import * as menu from "../components/menu.js";
+import * as login from "../components/login.js";
 import * as switchPanel from "../components/switch-panel.js";
 import * as log from "../components/log.js";
 import { say, ask, post, postRecord } from "../ui/actions.js";
@@ -26,6 +27,7 @@ const COMMANDS_READY = true;
 
 const SLOTS = [
   ["menu", menu],
+  ["login", login],
   ["log", log],
   ["status", status],
   ["island", island],

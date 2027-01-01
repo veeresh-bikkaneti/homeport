@@ -53,5 +53,14 @@ class SwitchPanel(unittest.TestCase):
         self.assertIn("switchPanel.toggle()", read("shell/main.js"))
 
 
+class StartAtLogin(unittest.TestCase):
+    def test_start_at_login_sits_at_the_bottom_of_the_menu(self):
+        index = read("index.html")
+        nav = index[index.index("<nav"):index.index("</nav>")]
+        self.assertIn('data-slot="login"', nav)
+        self.assertNotIn("login-toggle", read("components/command-bar.js"))
+        self.assertIn('setAttribute("id", "login-toggle")', read("components/login.js"))
+
+
 if __name__ == "__main__":
     unittest.main()

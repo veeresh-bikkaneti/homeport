@@ -3,15 +3,87 @@
 The SDK never retries that 500, and the agent that got it is dead: later messages come back empty. So recovery
 always opens a fresh agent. Whether the prompt is sent again is the caller's default
 (on in normal chat, off in /steps); AGL_TOOLCALL_RECOVER=1 turns it on and =0 turns it off.
+
+A caller that passes `progress` (see snapshot) also keeps the work: the fresh agent is told which files changed,
+and an attempt that changed one doesn't count toward LIMIT. CEILING bounds the total.
 """
+import hashlib
+import os
+
 # Ollama's 500, and the harness's "model output error: invalid tool call error (...)". Both leave a dead agent.
 PARSE_ERRORS = ("error parsing tool call", "invalid tool call error")
-LIMIT = 2
+LIMIT = 2  # retries in a row that changed no file
+CEILING = 5  # retries in all, however much each one did
+SKIP_DIRS = frozenset({".agl", ".git", ".venv", "node_modules", "__pycache__"})
+MAX_FILES, MAX_BYTES, MAX_NAMED = 2000, 1_000_000, 20
 NOTE = "An earlier attempt may have changed some files. Read the files before you edit them."
 
 
 def notice(attempt, limit):
     return f"The model sent a tool call Ollama couldn't read. Trying again ({attempt} of {limit})."
+
+
+def snapshot(root):
+    """{relative path: (digest, lines)} for the workspace's files. Big files are known by size and time."""
+    seen = {}
+    for folder, dirs, names in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+        for name in names:
+            if len(seen) >= MAX_FILES:
+                return seen
+            path = os.path.join(folder, name)
+            try:
+                stat = os.stat(path)
+                if stat.st_size > MAX_BYTES:
+                    state = (f"{stat.st_size}:{stat.st_mtime_ns}", None)
+                else:
+                    with open(path, "rb") as handle:
+                        data = handle.read()
+                    state = (hashlib.sha256(data).hexdigest(), len(data.splitlines()))
+            except OSError:
+                continue
+            seen[os.path.relpath(path, root).replace(os.sep, "/")] = state
+    return seen
+
+
+def _changed(before, after):
+    return sorted(path for path, state in after.items() if before.get(path) != state)
+
+
+def _retry_message(prompt, changed, now):
+    """The task again, plus what earlier attempts left behind."""
+    if not changed:
+        return f"{prompt}\n\n{NOTE}"
+    size = {path: ("empty" if now[path][1] == 0 else "large" if now[path][1] is None else f"{now[path][1]} lines")
+            for path in changed[:MAX_NAMED]}
+    listed = ", ".join(f"{path} ({what})" for path, what in size.items())
+    more = f" and {len(changed) - MAX_NAMED} more" if len(changed) > MAX_NAMED else ""
+    return (f"{prompt}\n\nAn earlier attempt at this task stopped partway. Files it changed so far: {listed}{more}. "
+            "They may be incomplete or wrong. Read them before you edit them, then do only what's still missing. "
+            "Don't start over.")
+
+
+class _Attempts:
+    """Counts the retries and remembers what the files looked like."""
+
+    def __init__(self, progress):
+        self._progress = progress
+        self.start = self.last = progress() if progress else {}
+        self.total = self.stalled = 0
+        self.kept = False
+
+    def next(self, prompt):
+        """(message to send, (n, limit) for the notice), or None when it is time to give up."""
+        now = self._progress() if self._progress else {}
+        if any(now[path][1] != 0 for path in _changed(self.last, now)):
+            self.stalled, self.kept = 0, True
+        self.last = now
+        self.total += 1
+        self.stalled += 1
+        if self.stalled > LIMIT or self.total > CEILING:
+            return None
+        message = _retry_message(prompt, _changed(self.start, now), now)
+        return message, (self.total, CEILING if self.kept else LIMIT)
 
 
 class LiveAgent:
@@ -41,11 +113,13 @@ class LiveAgent:
         return await self._agent.chat(prompt)
 
 
-async def send(agent, prompt, turn, *, environ, say, default_on=False):
+async def send(agent, prompt, turn, *, environ, say, default_on=False, progress=None, first=None):
     """Run `turn(agent, message)`, one full send and read. After the parse error the agent is renewed;
-    with the switch on, the prompt is also sent again, at most LIMIT times."""
-    message = prompt
-    for attempt in range(1, LIMIT + 2):
+    with the switch on, the task `prompt` is also sent again. `first` replaces it for the first send only,
+    for a follow-up that would mean nothing to a fresh agent."""
+    message = prompt if first is None else first
+    attempts = _Attempts(progress)
+    while True:
         try:
             return await turn(agent, message)
         except Exception as exc:
@@ -55,7 +129,10 @@ async def send(agent, prompt, turn, *, environ, say, default_on=False):
                 await agent.renew()
             except Exception as renew_error:
                 raise exc from renew_error  # the parse error is the real cause
-            if not {"1": True, "0": False}.get(environ.get("AGL_TOOLCALL_RECOVER"), default_on) or attempt > LIMIT:
+            if not {"1": True, "0": False}.get(environ.get("AGL_TOOLCALL_RECOVER"), default_on):
                 raise
-            say(attempt, LIMIT)
-            message = f"{prompt}\n\n{NOTE}"
+            following = attempts.next(prompt)
+            if following is None:
+                raise
+            message, count = following
+            say(*count)

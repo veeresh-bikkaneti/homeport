@@ -5,8 +5,8 @@ import unittest
 from datetime import datetime, timezone
 from unittest import mock
 
-from agl.app import homeport_serve
-from agl.core import homeport_screens, homeport_view
+from agl.app import homeport_actions, homeport_serve
+from agl.core import homeport_screens, homeport_view, switched_model
 
 OLD_KEYS = {"state", "word", "verdict", "lines", "stations", "budget", "needs", "events", "requests", "tiles",
             "commands", "choices", "models", "log", "refresh_s"}
@@ -133,6 +133,19 @@ class ViewKeysTests(unittest.TestCase):
                 mock.patch.object(homeport_serve.homeport_facts, "extras", return_value={}):
             handlers = homeport_serve.page_handlers(None, host, live, control, None)
             self.assertEqual(handlers["snapshot"]()["sysload"], sample)
+
+    def test_a_switch_made_on_the_page_reaches_the_page_snapshot(self):
+        # Switch wrote one record and the page read another, so "Now using <model>" never appeared.
+        facts = {"loaded": "qwen:7b", "installed": [{"name": "qwen:7b", "fit": "gpu"}]}
+        host = types.SimpleNamespace(server=types.SimpleNamespace(cached=lambda read: read), sysload=lambda: {})
+        live, control = types.SimpleNamespace(port=None), types.SimpleNamespace(project=None)
+        self.addCleanup(switched_model.note, None)
+        homeport_actions.run("switch qwen:7b", True, ports=types.SimpleNamespace(facts=lambda: facts))
+        with mock.patch.object(homeport_serve, "snapshot", return_value={}), \
+                mock.patch.object(homeport_serve.homeport_facts, "extras", return_value={}):
+            handlers = homeport_serve.page_handlers(None, host, live, control, None)
+            view = homeport_view.build(handlers["snapshot"]())
+        self.assertEqual(view["screens"]["chat"]["switched_model"], {"value": "qwen:7b"})
 
 
 if __name__ == "__main__":

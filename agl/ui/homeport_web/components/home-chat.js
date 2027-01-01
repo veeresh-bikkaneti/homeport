@@ -15,10 +15,15 @@ let people = [];
 let controller = null;
 let busy = false;
 let chatId = null;       // the chat on screen, sent with every message; null when the persona has no open chat yet
-let loading = false;     // the persona's page is still on its way, so the chat on screen is not known yet
+let loading = false;     // the chat on screen is not known yet: the persona's page, or a tab, is still on its way
 let starting = false;    // New chat has been asked for and has not returned
 let epoch = 0;           // moves when the chat on screen changes; an answer from before the move is dropped
 const WAIT = "Wait for this reply to finish, or press Stop.";
+let chats = [];           // this persona's chat list, as the server gives it (open and archived)
+let showArchived = false; // the "Archived (n)" list is open
+let answerer = null;      // the model that answered this persona last, so a change can be named
+let switchSeen;           // the last switched model the page was shown (undefined until the first view)
+let factCount = 0;        // notes on the fridge now, for the model line
 const declined = new Set();  // facts answered No on this page, so they are not offered again
 
 function token() {
@@ -60,6 +65,7 @@ function personaName() {
 
 function addLine(speaker, text) {
   const mine = speaker === "You";
+  refs.log.querySelector(".chat-empty")?.remove();
   const row = el("div", "chat-row " + (mine ? "me" : "them"));
   row.append(el("span", "chat-who", mine ? "YOU" : (personaName() || "MODEL").toUpperCase()), el("p", "chat-line", text));
   refs.log.append(row);
@@ -122,6 +128,7 @@ function renderCards() {
     const head = el("span", "chat-card-head", p.name);
     if (p.model) head.append(" ", el("span", "chat-mono", p.model));
     text.append(head, el("span", "chat-card-sub", p.system_prompt || "No instructions yet."));
+    card.setAttribute("aria-label", p.name);  // the button's name is the persona alone; the rest is for eyes
     card.setAttribute("data-key", p.id);
     card.append(el("span", "chat-initial", (Array.from(String(p.name || "?"))[0] || "?").toUpperCase()), text);
     card.addEventListener("click", () => { if (p.id !== current) select(p.id); });  // the same card again changes nothing
@@ -179,6 +186,8 @@ function select(id) {
   chatId = null;
   starting = false;
   loading = !!id;
+  chats = [];
+  answerer = null;
   controller = null;
   setBusy(false);
   refs.confirm.hidden = true;
@@ -187,11 +196,13 @@ function select(id) {
   showWindow("");
   note("");
   renderCards();
+  renderTabs();
   loadDetail();
 }
 
 // The facts list: sticky notes drawn as plain text (textContent), each with a Forget button, and a budget bar.
 function renderFacts(facts) {
+  factCount = facts.length;
   const forgetAt = refs.notes.contains(document.activeElement)
     ? Array.from(refs.notes.querySelectorAll(".chat-forget")).indexOf(document.activeElement) : -1;
   refs.notes.textContent = "";
@@ -202,9 +213,9 @@ function renderFacts(facts) {
   facts.forEach((text, index) => {
     const sticky = el("div", "chat-sticky");
     sticky.append(el("span", "chat-fact", String(text)));
-    const btn = el("button", "chat-forget", "Forget");
+    const btn = el("button", "chat-forget", "Take down");
     btn.setAttribute("type", "button");
-    btn.setAttribute("aria-label", "Forget this note");
+    btn.setAttribute("aria-label", "Take down: " + String(text));
     btn.addEventListener("click", () => forgetFact(index, String(text)));
     sticky.append(btn);
     refs.notes.append(sticky);
@@ -221,25 +232,155 @@ function renderFacts(facts) {
     const buttons = refs.notes.querySelectorAll(".chat-forget");
     (buttons[Math.min(forgetAt, buttons.length - 1)] || refs.fact).focus();
   }
-  refs.fill.style.width = Math.round((used / FACTS_BUDGET) * 100) + "%";
+  refs.meter.value = used;
+  refs.fridgeBtn.textContent = refs.fridge.hidden ? "What I know about you (" + facts.length + ")" : "Close the fridge";
   refs.budget.textContent = "Room on the fridge: " + used + " of " + FACTS_BUDGET + " characters go out with each request."
     + (facts.length > sent ? " " + (facts.length - sent) + " oldest stay saved but are left out." : "");
 }
 
+// The fridge is a drawer beside the chat, shut by default. Its one button says what it will do next.
+function setFridgeOpen(open) {
+  refs.fridge.hidden = !open;
+  refs.grid.classList.toggle("drawer-open", open);
+  refs.fridgeBtn.setAttribute("aria-expanded", open ? "true" : "false");
+  refs.fridgeBtn.textContent = open ? "Close the fridge" : "What I know about you (" + factCount + ")";
+}
+
 // One persona's saved page: its chat so far and its notes. Only the persona that is still selected draws.
 async function loadDetail() {
-  if (!current) { renderFacts([]); return; }
+  if (!current) { renderFacts([]); renderTabs(); return; }
   const seen = epoch;
+  const mine = current;
   try {
-    const data = await call("GET", "/api/chat/personas/" + encodeURIComponent(current));
+    const data = await call("GET", "/api/chat/personas/" + encodeURIComponent(mine));
     if (seen !== epoch) return;
-    chatId = data.chat_id ?? null;
+    chats = data.chats || [];
+    // The chat already on screen stays, while it is still open; otherwise the server's newest open chat is shown.
+    if (!(chatId !== null && chats.some((c) => c.id === chatId && !c.archived))) chatId = data.chat_id ?? null;
+    if (chatId !== (data.chat_id ?? null)) {
+      data.history = (await call("GET", "/api/chat/personas/" + encodeURIComponent(mine) + "/chats/" + chatId)).history || [];
+      if (seen !== epoch) return;
+    }
+    answerer = data.answering ? data.answering.model : null;
     refs.log.textContent = "";
     for (const row of data.history || []) addLine(row.role === "user" ? "You" : "Model", String(row.content));
+    if (!(data.history || []).length) refs.log.append(el("p", "muted chat-empty", "What are you working on?"));
     renderFacts(data.facts || []);
     showWindow(data.notice);
+    renderTabs();
   } catch (err) { if (seen === epoch) note(err && err.message ? err.message : "Could not load that persona."); }
   if (seen === epoch) { loading = false; updateSend(); }
+}
+
+// The chat tabs: one per open chat (its Archive button named for it), then "Archived (n)" for the ones put away.
+function renderTabs() {
+  const focusKey = refs.tabs.contains(document.activeElement) ? document.activeElement.getAttribute("data-key") : null;
+  refs.tabs.textContent = "";
+  for (const chat of chats.filter((c) => !c.archived)) {
+    const tab = el("div", "chat-tab");
+    const title = el("button", "chat-tab-title", chat.title || "New chat");
+    title.setAttribute("type", "button");
+    title.setAttribute("aria-pressed", chat.id === chatId ? "true" : "false");
+    title.setAttribute("data-key", "open:" + chat.id);
+    title.addEventListener("click", () => openChat(chat.id));
+    const put = el("button", "chat-archive", "Archive");
+    put.setAttribute("type", "button");
+    put.setAttribute("aria-label", "Archive: " + chat.title);
+    put.setAttribute("data-key", "put:" + chat.id);
+    put.addEventListener("click", () => setArchived(chat.id, true));
+    tab.append(title, put);
+    refs.tabs.append(tab);
+  }
+  const archived = chats.filter((c) => c.archived);
+  const toggle = el("button", "chat-archived-toggle", "Archived (" + archived.length + ")");
+  toggle.setAttribute("type", "button");
+  toggle.setAttribute("aria-expanded", showArchived ? "true" : "false");
+  toggle.setAttribute("data-key", "toggle");
+  toggle.addEventListener("click", () => { showArchived = !showArchived; renderTabs(); });
+  refs.tabs.append(toggle);
+  if (showArchived) {
+    const list = el("div", "chat-archived");
+    if (!archived.length) list.append(el("p", "muted", "No archived chats. Archive one with the Archive button beside its name."));
+    for (const chat of archived) {
+      const row = el("div", "chat-archived-row");
+      const back = el("button", "act", "Bring back");
+      back.setAttribute("type", "button");
+      back.setAttribute("aria-label", "Bring back: " + chat.title);
+      back.setAttribute("data-key", "back:" + chat.id);
+      back.addEventListener("click", () => setArchived(chat.id, false));
+      row.append(el("span", "chat-archived-title", chat.title || "New chat"), back);
+      list.append(row);
+    }
+    refs.tabs.append(list);
+  }
+  if (focusKey !== null) {  // the control that had the keyboard may be gone: land on the same key, or on New chat
+    const again = Array.from(refs.tabs.querySelectorAll("[data-key]")).find((b) => b.getAttribute("data-key") === focusKey);
+    (again || refs.newBtn).focus();
+  }
+}
+
+// The tab list again, without redrawing the chat: titles can change after a reply.
+async function loadTabs(who) {
+  const seen = epoch;
+  try {
+    const data = await call("GET", "/api/chat/personas/" + encodeURIComponent(who));
+    // Dropped when another persona is on screen, or the list was asked for before the chat moved.
+    if (who === current && seen === epoch) { chats = data.chats || []; renderTabs(); }
+  } catch { /* the tabs keep what they had */ }
+}
+
+// A tab was picked: read that chat (its history only) and show it. Nothing changes while a reply is on its way.
+async function openChat(cid) {
+  if (!current || busy || loading || starting) return;
+  if (cid === chatId) return;
+  const who = current;
+  const seen = ++epoch;
+  loading = true;  // until it is here, a message would land in the chat being left
+  updateSend();
+  try {
+    const data = await call("GET", "/api/chat/personas/" + encodeURIComponent(who) + "/chats/" + cid);
+    if (seen !== epoch) return;
+    chatId = cid;
+    refs.log.textContent = "";
+    for (const row of data.history || []) addLine(row.role === "user" ? "You" : "Model", String(row.content));
+    if (!(data.history || []).length) refs.log.append(el("p", "muted chat-empty", "What are you working on?"));
+    renderTabs();
+  } catch (err) { if (seen === epoch) note(err && err.message ? err.message : "Could not open that chat."); }
+  if (seen === epoch) { loading = false; updateSend(); }
+}
+
+// Archive puts a chat away and deletes nothing; Bring back opens it again.
+async function setArchived(cid, archive) {
+  if (!current || busy || loading || starting) return;
+  const who = current;
+  const seen = ++epoch;
+  loading = true;  // the chat on screen may be about to change
+  updateSend();
+  try {
+    await call("POST", "/api/chat/personas/" + encodeURIComponent(who) + "/chats/" + cid, { action: archive ? "archive" : "restore" });
+    if (seen !== epoch) return;
+    if (archive && cid === chatId) chatId = null;  // the newest open chat is shown next
+    if (!archive) chatId = cid;                    // a restored chat opens
+    await loadDetail();  // turns Send back on
+  } catch (err) {
+    if (seen !== epoch) return;
+    loading = false;
+    updateSend();
+    note(err && err.message ? err.message : "Could not change that chat.");
+  }
+}
+
+// When the model that answers changes, the chat says which model it is and what it was given.
+// `carried` is the reply's own count; a switch has none, so the counts come from the page.
+function modelLine(model, carried, anchor) {
+  const messages = carried ? carried.messages : refs.log.querySelectorAll(".chat-row").length;
+  const notes = carried ? carried.notes : factCount;
+  const line = el("p", "chat-switch");
+  line.setAttribute("role", "status");
+  line.append("Now using ", el("strong", "", String(model)), ". It has this chat (" + messages + " messages) and your " + notes + " fridge notes.");
+  if (anchor) anchor.before(line); else refs.log.append(line);
+  answerer = model;
+  refs.log.scrollTop = refs.log.scrollHeight;
 }
 
 // "Remember this?" under a finished reply: the exact words that would be saved. Only Yes saves them.
@@ -321,8 +462,10 @@ function showChatOff() {
   refs.sys.disabled = true;
   refs.model.disabled = true;
   if (refs.createBtn) refs.createBtn.disabled = true;
+  if (refs.newBtn) refs.newBtn.disabled = true;
   refs.create.hidden = true;
   refs.cards.textContent = "";
+  refs.tabs.textContent = "";
 }
 
 async function refresh() {
@@ -371,6 +514,7 @@ async function send() {
   controller = mine;
   setBusy(true);
   const who = current;
+  const before = answerer;
   // The reader may switch persona, or reset this one, while it writes: select() disowns the reply then.
   const ours = () => who === current && controller === mine;
   let row = null, tokens = 0, finished = false;
@@ -386,6 +530,12 @@ async function send() {
       if (row) showStats(row, ["writing", count(data.tokens, "tokens"), count(data.tok_s, "tok/s")], true);
     } else if (data.type === "done") {
       finished = true;
+      if (data.chat_id) chatId = data.chat_id;
+      // A switch made while this was writing has already named the new model; this reply's model is the old one.
+      if (data.answering && answerer === before) {
+        if (before !== null && data.answering.model !== before) modelLine(data.answering.model, data.carried, bubble());
+        answerer = data.answering.model;
+      }
       showStats(bubble(), [count(data.tokens, "tokens"), count(data.tok_s, "tok/s"),
         seconds(data.total_s, ""), seconds(data.ttft_s, "first token "), seconds(data.first_word_s, "first word ")]);
       addThought(data.thinking || "");
@@ -398,6 +548,7 @@ async function send() {
     const res = await call("POST", "/api/chat/stream", { persona_id: who, chat_id: chatId, message: text }, mine.signal);
     bubble();
     await readFrames(res, onFrame);
+    loadTabs(who);
     if (!finished && ours()) note("The answer was cut off. Check the model is running.");
   } catch (err) {
     if (err && err.name === "AbortError") { if (ours()) showStats(bubble(), ["stopped", count(tokens, "tokens")]); }
@@ -417,7 +568,7 @@ function askReset() {
   if (!current) { note("Pick a persona first."); return; }
   refs.confirmText.textContent = "";
   refs.confirmText.append(el("strong", "", "Hard reset for " + personaName() + "? "),
-    "This deletes its chat history and remembered facts. It cannot be undone.");
+    "This deletes its chat history and fridge notes. It cannot be undone.");
   refs.yes.textContent = "Yes, reset " + personaName();
   refs.confirm.hidden = false;
   refs.keep.focus();  // the safe answer gets the keyboard
@@ -497,46 +648,69 @@ export function mount(root) {
     if (busy) { note(WAIT); return; }
     if (!(await newChat())) return;
     log.textContent = "";
+    log.append(el("p", "muted chat-empty", "What are you working on?"));
     showWindow("");
     note("");
+    loadTabs(current);  // the new chat gets its tab
   });
+  const tabs = el("div", "chat-tabs");
+  const tabbar = el("div", "chat-tabbar");
+  tabbar.append(newBtn, tabs);
   resetBtn.addEventListener("click", askReset);
   const compose = el("div", "chat-compose");
   const sendRow = el("div", "chat-send");
   sendRow.append(msg, sendBtn, stopBtn);
   const moreRow = el("div", "chat-more");
-  moreRow.append(newBtn, resetBtn);
+  moreRow.append(resetBtn);
   compose.append(sendRow, moreRow);
   const main = el("section", "chat-main");
   main.setAttribute("aria-label", "Conversation");
-  main.append(log, thinking, forgets, confirmBox, compose);
+  main.append(tabbar, log, thinking, forgets, confirmBox, compose);
 
   const count = el("span", "muted");
   const fridgeHead = el("div", "chat-fridge-head");
   fridgeHead.append(el("span", "chat-mono", "THE FRIDGE"), count);
   const notes = el("div", "chat-notes");
-  const fact = field("chat-fact-input", "A note about you", "New fact");
+  const fact = field("chat-fact-input", "A note about you");
+  fact.setAttribute("aria-label", "New note");
   onEnter(fact, rememberFact);
   const rememberBtn = el("button", "act", "Remember this"); rememberBtn.setAttribute("type", "button");
   rememberBtn.addEventListener("click", rememberFact);
   const factRow = el("div", "chat-fact-row");
   factRow.append(fact, rememberBtn);
-  const fill = el("div", "chat-meter-fill");
-  const meter = el("div", "chat-meter");
-  meter.append(fill);
+  const meter = el("progress", "chat-meter");
+  meter.max = FACTS_BUDGET;
+  meter.value = 0;
+  meter.setAttribute("aria-label", "Room on the fridge");
   const budget = el("p", "muted chat-budget");
   const noteP = el("p", "muted chat-status");
   noteP.setAttribute("role", "status");
   const fridge = el("aside", "chat-fridge");
-  fridge.setAttribute("aria-label", "Saved facts");
+  fridge.setAttribute("aria-label", "The fridge");
   fridge.append(fridgeHead, notes, factRow, meter, budget, noteP);
+  fridge.hidden = true;
+
+  const fridgeBtn = el("button", "act chat-fridge-btn", "What I know about you (0)");
+  fridgeBtn.setAttribute("type", "button");
+  fridgeBtn.setAttribute("aria-expanded", "false");
+  fridgeBtn.addEventListener("click", () => setFridgeOpen(refs.fridge.hidden));
+  tabbar.append(fridgeBtn);
 
   const grid = el("div", "chat-grid");
   grid.append(main, fridge);
   root.append(title, cards, createBox, grid);
-  refs = { cards, create: createBox, name, sys, model, log, thinking, forgets, confirm: confirmBox, confirmText, yes: yesBtn, keep: keepBtn, reset: resetBtn,
-    msg, send: sendBtn, stop: stopBtn, fact, remember: rememberBtn, createBtn, notes, count, fill, budget, note: noteP };
+  refs = { cards, tabs, newBtn, create: createBox, name, sys, model, log, thinking, forgets, confirm: confirmBox, confirmText, yes: yesBtn, keep: keepBtn, reset: resetBtn,
+    msg, send: sendBtn, stop: stopBtn, fact, remember: rememberBtn, createBtn, notes, count, meter, budget, note: noteP, fridge, fridgeBtn, grid };
   refresh();
 }
 
-export function update() {}
+// The page's view. A switch of model is shown in the open chat once, when it happens; the first view only sets the baseline.
+export function update(view) {
+  const shown = view && view.screens && view.screens.chat ? view.screens.chat.switched_model : null;
+  const model = shown && typeof shown.value === "string" ? shown.value : "";
+  if (switchSeen === undefined) { switchSeen = model; return; }
+  if (model === switchSeen) return;
+  switchSeen = model;
+  if (!model || !refs || !current || chatId === null) return;
+  modelLine(model, null, null);
+}

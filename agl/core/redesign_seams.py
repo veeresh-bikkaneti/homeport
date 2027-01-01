@@ -1,7 +1,8 @@
-"""What the redesign lanes share while Homeport runs: the switched model, exact requests and raw error text.
+"""What the redesign lanes share while Homeport runs: exact requests and raw error text.
 
 Memory only. Nothing here touches disk or a log, and it is all gone when Homeport stops (D2, D3 in
-docs/redesign/contract.md). Lane B writes it from Home Chat and switch; lane A reads it and serves it.
+docs/redesign/contract.md). Lane B writes it from Home Chat; lane A reads it and serves it.
+The switched model lives in agl/core/switched_model.py.
 """
 
 import copy
@@ -22,7 +23,6 @@ AGENT = "agent"
 class Session:
     def __init__(self):
         self._lock = threading.Lock()
-        self._switched = None
         self._capture_agents = False  # off by default: Homeport promises not to hold prompt text
         self._exact = OrderedDict()
         self._errors = OrderedDict()
@@ -30,13 +30,6 @@ class Session:
     @staticmethod
     def new_id():
         return secrets.token_hex(6)
-
-    def note_switch(self, model):
-        """A model was switched to on the page. It stays until the next switch or until Homeport stops."""
-        self._switched = model or None
-
-    def switched_model(self):
-        return self._switched
 
     def agent_capture(self):
         return self._capture_agents

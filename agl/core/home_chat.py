@@ -11,6 +11,7 @@ _ID_RE = re.compile(r"[^a-z0-9]+")
 # Limits: one family PC and one local model, so every input and every stored thing has a ceiling.
 MAX_NAME = 60
 MAX_SYSTEM_PROMPT = 2000
+MAX_TITLE = 60  # characters in a chat's name
 MAX_MODEL = 100
 MAX_MESSAGE = 100_000  # the hard ceiling; the loaded model's window sets the real limit (message_limit)
 FREE_MESSAGE = 4000  # this much is always taken, whatever the window
@@ -167,6 +168,12 @@ def _notes(facts):
     return kept[::-1]
 
 
+def chat_title(message):
+    """A chat's name, taken from its first message: one line, cut short with an ellipsis."""
+    line = " ".join(str(message).split())
+    return line if len(line) <= MAX_TITLE else line[:MAX_TITLE - 1] + "\u2026"
+
+
 def clean_history(history):
     """The well formed rows only ({role: user or assistant, content: text}). A hand-edited row is skipped.
 
@@ -254,6 +261,44 @@ def build_chat_request(persona, history, message, facts=(), window=None):
     messages.extend({"role": row["role"], "content": row["content"]} for row in sent)
     messages.append({"role": "user", "content": message})
     return {"model": persona.get("model") or "", "messages": messages, "max_tokens": MAX_REPLY_TOKENS}
+
+
+FACT_OVERHEAD = 3  # the "- " and the line break in front of each fact in the request (the page's bar uses the same)
+
+
+def answer_source(model, switched, persona_model):
+    """Where the answering model came from, for the page (D2). "" when it is the loaded or env model, which the
+    caller did not pass in, so it is not guessed."""
+    if not model:
+        return "none"
+    if model == switched:
+        return "switched"
+    if model == persona_model:
+        return "persona"
+    return ""
+
+
+def carry_lines(persona, history, facts):
+    """'What the next model gets': one plain line per part of the request, numbers included."""
+    rows, notes = clean_history(history), _notes(facts)
+    return [
+        {"title": "Persona instructions", "text": "Sent with every message." if persona.get("system_prompt") else "None set."},
+        {"title": "This chat", "text": f"{len(rows)} messages so far; the newest that fit go out." if rows else "Nothing yet."},
+        {"title": "Fridge notes", "text": f"{len(notes)} sent with every message." if notes else "None yet."},
+        {"title": "Older messages", "text": "Looked up from saved history when they match your message."},
+    ]
+
+
+def limits(facts):
+    """The fridge's room: how many notes there can be, the characters they may use, and how many are used now."""
+    return {"facts": MAX_FACTS, "chars": MAX_FACTS_CHARS,
+            "chars_used": sum(len(note) + FACT_OVERHEAD for note in _notes(facts))}
+
+
+def carried(request, facts):
+    """What one request carried: the earlier messages in it, and the notes in it."""
+    said = [m for m in request.get("messages", []) if m.get("role") in ("user", "assistant")]
+    return {"messages": max(len(said) - 1, 0), "notes": len(_notes(facts))}
 
 
 HOME_CHAT_DEFAULT = True  # one rule for run.bat, a start by hand and start at login

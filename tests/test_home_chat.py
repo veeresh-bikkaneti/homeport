@@ -269,7 +269,8 @@ class TestChatResponseShape(unittest.TestCase):
             status, payload = http_layer.handle(
                 "POST", "/api/chat", json.dumps({"persona_id": a["id"], "message": "hey"}).encode(),
                 store=store, model_call=lambda req: iter(["y", "o"]))
-            self.assertEqual((status, payload), (200, {"reply": "yo"}))
+            # The reply also names the chat, who answered and what was carried (contract section 4 and 5).
+            self.assertEqual((status, payload["reply"]), (200, "yo"))
 
 
 FAKE_STORAGE_PATH = "/fake-test-root/persona-x/history.json"  # fake fixture path, never a real one
@@ -326,7 +327,7 @@ class TestHttpErrorMapping(unittest.TestCase):
             history.write_text(bad, encoding="utf-8")
             status, payload = http_layer.handle("POST", "/api/chat", body, store=self.store,
                                                 model_call=lambda r: seen.append(r) or "yo")
-            self.assertEqual((status, payload), (200, {"reply": "yo"}), bad)
+            self.assertEqual((status, payload["reply"]), (200, "yo"), bad)  # extra keys: chat id, answering, carried
         for request in seen:  # the model only ever saw the new message, never the hand-edited rows
             self.assertEqual([m["role"] for m in request["messages"]], ["user"])
 

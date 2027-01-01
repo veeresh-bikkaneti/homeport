@@ -7,6 +7,7 @@ sibling app modules and the standard library.
 
 import contextlib
 import functools
+import json
 import os
 import signal
 import time
@@ -14,7 +15,7 @@ import types
 
 from agl.app import homeport as snapshot_app
 from agl.app import homeport_actions, homeport_facts, homeport_life as life_app, homeport_ops
-from agl.core import home_chat as home_chat_core, homeport_settings, homeport_view, redesign_seams, relay_trim, requests, telemetry
+from agl.core import home_chat as home_chat_core, homeport_settings, homeport_view, redesign_seams, relay_trim, requests, switched_model, telemetry
 
 DEFAULT_PORT = 11436
 PORT_SCAN = 19  # try this many ports after the first one
@@ -26,6 +27,20 @@ def capture(meta, data):
     meta["id"] = redesign_seams.SESSION.new_id()
     source = redesign_seams.HOME_CHAT if meta.get("agent") == "home-chat" else redesign_seams.AGENT
     redesign_seams.SESSION.record(meta["id"], source, data)
+    if source == redesign_seams.HOME_CHAT:
+        meta.update(_split(data))
+
+
+def _split(data):
+    """About how many tokens of a Home Chat request are persona notes and how many are chat. Numbers only,
+    at four characters a token, which is why the page says "about"."""
+    try:
+        messages = json.loads(data.decode("utf-8"))["messages"]
+        sizes = [(m.get("role") == "system", len(str(m.get("content") or ""))) for m in messages]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return {}
+    return {"notes_tokens": sum(n for system, n in sizes if system) // 4,
+            "chat_tokens": sum(n for system, n in sizes if not system) // 4}
 
 
 def _keep_error(meta, final):
@@ -243,7 +258,8 @@ def page_handlers(ports, host, live, control, actions, chat=None):
     session = redesign_seams.SESSION
     snap = host.server.cached(lambda: dict(homeport_facts.extras(
         ports, host, snapshot(ports, live), control.project, live.port), sysload=host.sysload(),
-        held=session.held_ids(), errored=session.error_ids(), record_text=session.agent_capture()))
+        held=session.held_ids(), errored=session.error_ids(), record_text=session.agent_capture(),
+        switched_model=switched_model.current()))
     handlers = {"snapshot": snap,
                 "telemetry": lambda: telemetry.build(snap()),
                 "view": lambda: {**homeport_view.build(snap()), "login": homeport_facts.login_view(host)},

@@ -93,28 +93,51 @@ def _unload(model, now):
     return (None, True) if seconds > KEEP_AFTER_S else (seconds, False)
 
 
-def _live(snapshot, now, model, gpu, rows, has_model, spills):
+def _live(snapshot, now, model, gpu, rows, has_model, spills, hot, fill, alert_pct):
     mine = [r for r in rows if r.get("model") == model.get("name")] if has_model else []
     used = ((mine[-1].get("prompt") or 0) + (mine[-1].get("answer") or 0)) or None if mine else None
     speed = request_math.speed(rows[-1]) if rows else None
     unload_s, keep = _unload(model, now) if has_model else (None, False)
+    loaded_spills = spills if has_model else None
     return homeport_screens.live(
         snapshot.get("sysload") or {}, now.isoformat(timespec="seconds"), gpu=gpu,
         speed=None if speed is None else round(speed, 1), used=used,
         window=model.get("context_length") if has_model else None, unload_s=unload_s, keep=keep,
-        spills=spills if has_model else None)
+        spills=loaded_spills,
+        note=homeport_screens.advice(bool(loaded_spills), hot, fill if has_model else None, alert_pct))
 
 
-def _screens(snapshot, name, rows, state, spills, hot):
+NO_ID = {"not_reported": "Homeport did not keep an id for this request, so its text is not held."}
+
+
+def _window_of(row, name, loaded_window):
+    """The window a request ran with: the one it sent, else the loaded model's when that is the model it used."""
+    sent = row.get("num_ctx")
+    if isinstance(sent, int) and not isinstance(sent, bool):
+        return sent
+    return loaded_window if loaded_window and row.get("model") == name else None
+
+
+def _spill(vram, model, has_model):
+    size = model.get("size")
+    size_gb = round(size / 1e9, 1) if has_model and _real(size) is not None else None
+    return homeport_screens.spill(vram.get("gpu_pct") if has_model else None, size_gb, has_model)
+
+
+def _screens(snapshot, name, rows, state, spills, hot, has_model, model, vram):
     held, errored = set(snapshot.get("held") or []), set(snapshot.get("errored") or [])
-    requests = [dict(homeport_screens.request_row(r, request_math.speed(r), _clock(r.get("t"))),
-                     id=r.get("id"), has_exact=r.get("id") in held, has_error_text=r.get("id") in errored)
+    loaded_window = model.get("context_length") if has_model else None
+    requests = [dict(homeport_screens.request_row(r, request_math.speed(r), _clock(r.get("t")),
+                                                  window=_window_of(r, name, loaded_window)),
+                     id=r.get("id") or NO_ID, has_exact=r.get("id") in held,
+                     has_error_text=r.get("id") in errored)
                 for r in rows[::-1]]
     port = snapshot.get("pass_port")
     return homeport_screens.screens(
         name, _events(rows), port, models=homeport_screens.model_list(snapshot.get("installed") or [], name),
         requests=requests, checks=homeport_screens.health(state, spills, hot, port),
-        agents=snapshot.get("agents") or [], record_text=bool(snapshot.get("record_text")))
+        agents=snapshot.get("agents") or [], record_text=bool(snapshot.get("record_text")),
+        switched=snapshot.get("switched_model"), spill_=_spill(vram, model, has_model))
 
 
 def _act(label, cmd):
@@ -359,7 +382,7 @@ def build(snapshot, now=None) -> dict:
         "log": snapshot.get("log"),
         "refresh_s": settings.get("refresh_s", 1),
         "header": homeport_screens.header(state, name),
-        "live": _live(snapshot, now, model, gpu, rows, has_model, spills),
+        "live": _live(snapshot, now, model, gpu, rows, has_model, spills, hot, fill, alert_pct),
         "screens": _screens(snapshot, name if has_model else None, rows, state, spills if has_model else None,
-                            None if temp is None else hot),
+                            None if temp is None else hot, has_model, model, vram),
     }

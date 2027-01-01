@@ -173,8 +173,10 @@ class HomeportWebTests(unittest.TestCase):
     def test_idle_waves_are_flat_and_missing_samples_leave_a_gap(self):
         live = read(LIVE)
         # The server sends 0 when idle, which draws along the bottom edge; a missing sample is null, never zero.
-        self.assertIn("typeof reading.value === \"number\" ? reading.value : null", live)
-        self.assertIn("if (v === null) return;", live)
+        # The number and gap rules moved into dom.js with the wave helper, which the Monitor shares (lane C).
+        dom = read(WEB / "ui" / "dom.js")
+        self.assertIn("typeof reading.value === \"number\" ? reading.value : null", dom)
+        self.assertIn("if (v === null) return;", dom)
 
     def test_live_pane_says_why_a_reading_is_not_reported(self):
         live = read(LIVE)

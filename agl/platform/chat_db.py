@@ -179,10 +179,20 @@ def set_archived(folder, chat_id, archived):
         return changed.rowcount == 1
 
 
+def _name(conn, chat_id):
+    """A chat still called "New chat" takes its name from the first thing the user said in it."""
+    said = conn.execute("SELECT content FROM messages WHERE chat_id = ? AND role = 'user' ORDER BY id LIMIT 1",
+                        (chat_id,)).fetchone()
+    title = core.chat_title(said[0]) if said else ""
+    if title:
+        conn.execute("UPDATE chats SET title = ? WHERE id = ? AND title = ?", (title, chat_id, NEW))
+
+
 def append(folder, rows, chat_id):
     with _open(folder) as conn:
         _insert(conn, rows, chat_id)
         conn.execute("UPDATE chats SET updated_at = ? WHERE id = ?", (_now(), chat_id))
+        _name(conn, chat_id)
 
 
 def rows(folder, chat_id=None):

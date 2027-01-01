@@ -128,7 +128,8 @@ function renderLive(view) {
     panel.line.setAttribute("d", wavePath(series, HISTORY, W, H, wave.max));
     panel.plot.setAttribute("aria-label", `${wave.name}, now ${text}`);
   }
-  refs.livePaused.textContent = view.paused ? "Paused on the live pane. The lines stay as they were." : "";
+  refs.pause.textContent = view.paused ? "Resume" : "Pause";
+  refs.livePaused.textContent = view.paused ? "Paused. The lines stay as they were." : "";
   refs.livePaused.hidden = !view.paused;
 }
 
@@ -205,7 +206,10 @@ export function mount(root) {
   const minis = el("div", "minis");
   minis.append(...WAVES.map((w) => waves[w.key].node));
   const livePaused = el("p", "muted");
-  liveCard.body.append(minis, livePaused);
+  const pause = el("button", "act quiet", "Pause");
+  pause.setAttribute("type", "button");
+  pause.setAttribute("data-pause", "");
+  liveCard.body.append(pause, minis, livePaused);
   const speed = card("Speed");
   const speedBig = el("p", "big num");
   const speedNote = el("p", "muted");
@@ -252,7 +256,7 @@ export function mount(root) {
     computer.node, recent.node, detail.node);
   root.append(grid);
   refs = {
-    waves, livePaused, current: null, recent: recentBox, exact, error,
+    waves, pause, livePaused, current: null, recent: recentBox, exact, error,
     speed: { big: speedBig, note: speedNote, aside: speed.aside },
     context: { big: ctxBig, sub: ctxSub, bar: ctxBar, legend: ctxLegend, note: ctxNote, aside: context.aside },
     time: { body: time.body, aside: time.aside },
@@ -274,7 +278,7 @@ export function update(view) {
   renderTime(row);
   renderHealth(mon);
   renderPlain(refs.runs, [["On the graphics card", readingText((mon.spill || {}).gpu_pct)],
-    ["On the processor", readingText((mon.spill || {}).cpu_pct)], ["Model size", readingText((mon.spill || {}).size)]]);
+    ["Spilled to processor", readingText((mon.spill || {}).cpu_pct)], ["Model size", readingText((mon.spill || {}).size)]]);
   const settings = row && row.settings ? row.settings : {};
   renderPlain(refs.settings, SETTINGS.map(([key, name]) => [name, readingText(settings[key])]));
   const live = view.live || {};

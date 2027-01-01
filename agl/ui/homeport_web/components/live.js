@@ -83,6 +83,13 @@ function wavePanel(wave) {
   return { node, value, plot, line };
 }
 
+// One pause for the whole page: the pane button and the Monitor button both end up here.
+export function togglePause() {
+  paused = !paused;
+  refs.pause.setAttribute("aria-pressed", String(paused));
+  refs.pause.textContent = paused ? "Resume" : "Pause";
+}
+
 function build(slot) {
   slot.textContent = "";
   const head = el("div", "pane-head");
@@ -90,11 +97,7 @@ function build(slot) {
   const pause = el("button", "pause", "Pause");
   pause.setAttribute("type", "button");
   pause.setAttribute("aria-pressed", "false");
-  pause.addEventListener("click", () => {
-    paused = !paused;
-    pause.setAttribute("aria-pressed", String(paused));
-    pause.textContent = paused ? "Resume" : "Pause";
-  });
+  pause.addEventListener("click", togglePause);
   head.append(title, pause);
   const waves = Object.fromEntries(PANE_WAVES.map((key) => {
     const wave = WAVES.find((w) => w.key === key);

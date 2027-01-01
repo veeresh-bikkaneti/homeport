@@ -33,5 +33,15 @@ class IslandRest(unittest.TestCase):
         self.assertIn('document.addEventListener("visibilitychange", h)', js)
 
 
+class MonitorPanels(unittest.TestCase):
+    def test_monitor_has_its_own_pause_that_the_shell_wires_to_the_live_pane(self):
+        self.assertIn('setAttribute("data-pause", "")', read("components/monitor.js"))
+        self.assertIn("live.togglePause()", read("shell/main.js"))
+        self.assertIn("export function togglePause()", read("components/live.js"))
+
+    def test_the_spill_is_named(self):
+        self.assertIn('"Spilled to processor"', read("components/monitor.js"))
+
+
 if __name__ == "__main__":
     unittest.main()

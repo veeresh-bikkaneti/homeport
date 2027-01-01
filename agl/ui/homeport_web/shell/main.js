@@ -239,6 +239,10 @@ document.addEventListener("click", (event) => {
   if (exact) reveal("exact", exact.getAttribute("data-exact"));
   else if (error) reveal("error", error.getAttribute("data-error"));
   else if (event.target.closest("[data-close-detail]")) monitor.clearDetail();
+  else if (event.target.closest("[data-pause]")) {
+    live.togglePause();
+    if (lastView) render(lastView);
+  }
 });
 
 document.addEventListener("change", async (event) => {

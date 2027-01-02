@@ -289,6 +289,21 @@ def post_run(saved, line, confirm, get_json=None):
     return reply if isinstance(reply, dict) else None
 
 
+def page_url(saved, get_json=None):
+    """The address to open in a browser: the running page plus a single-use code in the fragment, which
+    a browser never sends to a server. The bare address when no code can be had."""
+    port, token = saved.get("page_port"), saved.get("token")
+    base = f"http://{HOST}:{port}"
+    if not isinstance(token, str):
+        return base
+    headers = {"Content-Type": "application/json", "Origin": base, "X-Homeport-Token": token}
+    try:
+        reply = (get_json or http.get_json)(f"{base}/api/code", timeout=5, headers=headers, data=b"{}")
+        return f"{base}/#code={reply['code']}"
+    except Exception:
+        return base
+
+
 def request_stop(saved, get_json=None, line="stop"):
     """Ask the running Homeport to stop. True when it answered."""
     return "msg" in (post_run(saved, line, True, get_json) or {})

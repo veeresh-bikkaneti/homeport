@@ -134,7 +134,7 @@ def home_chat(repo, work):
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         try:
             base = wait_url(p, r"(http://127\.0\.0\.1:\d+)", 120)
-            token = re.search(r'name="homeport-token" content="([^"]+)"', get(base)[1].decode()).group(1)
+            token = json.loads((work / name / "homeport-state.json").read_text(encoding="utf-8"))["token"]
 
             def api(method, path, body=None):
                 req = urllib.request.Request(

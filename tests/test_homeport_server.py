@@ -80,16 +80,16 @@ class TestBodies(unittest.TestCase):
         self.assertEqual(json.loads(_call(path="/api/view")[2]), {"word": "Ready"})
         self.assertEqual(json.loads(_call(path="/api/snapshot")[2]), {"state": "IDLE"})
 
-    def test_root_without_index_serves_placeholder_with_token_meta(self):
+    def test_root_without_index_serves_placeholder_without_the_token(self):
         status, headers, body = _call(path="/", assets={})
         self.assertEqual(status, 200)
         self.assertEqual(headers["Content-Type"], "text/html; charset=utf-8")
-        self.assertIn(b'<meta name="homeport-token" content="tok-123">', body)
+        self.assertNotIn(b"tok-123", body)
 
-    def test_root_with_index_injects_token_meta_after_head(self):
-        assets = {"index.html": (b"<!DOCTYPE html><html><head><title>x</title></head></html>", "text/html; charset=utf-8")}
-        body = _call(path="/", assets=assets)[2]
-        self.assertIn(b'<head><meta name="homeport-token" content="tok-123"><title>x</title>', body)
+    def test_root_serves_index_unchanged(self):
+        page = b"<!DOCTYPE html><html><head><title>x</title></head></html>"
+        body = _call(path="/", assets={"index.html": (page, "text/html; charset=utf-8")})[2]
+        self.assertEqual(body, page)
 
 
 class TestAssets(unittest.TestCase):

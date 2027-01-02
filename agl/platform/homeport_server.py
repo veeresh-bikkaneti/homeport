@@ -5,7 +5,6 @@ serve() binds 127.0.0.1 and scans a few ports. make_handler() wires route() into
 """
 
 import hmac
-import html
 import json
 import os
 import secrets
@@ -15,7 +14,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from agl.platform import port_probe
+from agl.platform import page_codes, port_probe
 
 HOST = "127.0.0.1"
 MAX_BODY = 4096  # the run endpoint reads at most this many bytes; a bigger body is 413
@@ -83,13 +82,9 @@ def _safe(name) -> bool:
     return ".." not in name and "\\" not in name and not name.startswith("/")
 
 
-def _page(assets, token) -> bytes:
-    """index.html (or the placeholder) with the per-run token in a meta tag, right after <head>."""
-    body = assets["index.html"][0] if "index.html" in assets else PLACEHOLDER
-    meta = f'<meta name="homeport-token" content="{html.escape(token, quote=True)}">'.encode("utf-8")
-    if b"<head>" in body:
-        return body.replace(b"<head>", b"<head>" + meta, 1)
-    return meta + body
+def _page(assets) -> bytes:
+    """index.html (or the placeholder). It carries no token: any local program can ask for it."""
+    return assets["index.html"][0] if "index.html" in assets else PLACEHOLDER
 
 
 def _json(value) -> bytes:
@@ -106,7 +101,7 @@ def _own_origin(h, host):
 
 def _get(path, host, headers, handlers, assets, token):
     if path in ("/", "/index.html"):
-        return 200, "text/html; charset=utf-8", _page(assets, token)
+        return 200, "text/html; charset=utf-8", _page(assets)
     if path == "/healthz":
         return 200, JSON_TYPE, _json({"status": "ok", "app": "homeport"})
     if path in API_PATHS:
@@ -158,6 +153,30 @@ def _post(path, host, headers, body, handlers, token):
     if not isinstance(data, dict) or not isinstance(data.get("line"), str):
         return 400, TEXT_TYPE, b"Bad request."
     return 200, JSON_TYPE, _json(handlers["run"](data["line"], data.get("confirm") is True))
+
+
+def _pair(method, path, host, headers, body, handlers, token):
+    """/api/code mints a single-use code for a caller that already holds the run token (a launcher);
+    /api/token trades a live code for the token. Both are JSON POSTs from this page's own origin."""
+    codes = handlers.get("codes")  # the server's own live codes; none means no pairing
+    if codes is None:
+        return 404, TEXT_TYPE, b"Not found."
+    if method != "POST":
+        return 405, TEXT_TYPE, b"Method not allowed."
+    h = {k.lower(): v for k, v in headers.items()}
+    if not _own_json_post(h, host) or (path == "/api/code" and not _token_ok(h, token)):
+        return 403, TEXT_TYPE, b"Forbidden."
+    if _size(h) > MAX_BODY:
+        return 413, TEXT_TYPE, b"Too large."
+    if path == "/api/code":
+        return 200, JSON_TYPE, _json({"code": codes.mint()})
+    try:
+        data = json.loads(body.decode("utf-8")) if body else None
+    except ValueError:
+        data = None
+    if not isinstance(data, dict) or not codes.take(data.get("code")):
+        return 403, TEXT_TYPE, b"That link was already used or is too old. Open Homeport again."
+    return 200, JSON_TYPE, _json({"token": token})
 
 
 def _reply(status, ctype, payload, extra=None, head=False):
@@ -233,6 +252,8 @@ def route(method, path, host, headers, body, *, handlers, assets, token, loopbac
     if not loopback_host(host):
         return _reply(403, TEXT_TYPE, b"Forbidden: Homeport answers only on localhost.")
     clean = path.split("?", 1)[0]
+    if clean in ("/api/code", "/api/token"):
+        return _reply(*_pair(method, clean, host, headers, body, handlers, token))
     if clean.startswith("/api/chat"):
         return _reply(*_chat(method, clean, host, headers, body, handlers, token))
     if clean.startswith(("/api/exact", "/api/error/")):
@@ -299,6 +320,7 @@ def _hang_up(connection):
 
 def make_handler(*, handlers, assets, token, loopback_host):
     """A BaseHTTPRequestHandler subclass that sends every request through route()."""
+    handlers = {**handlers, "codes": page_codes.Codes()}
 
     class Handler(BaseHTTPRequestHandler):
         timeout = REQUEST_TIMEOUT  # a client that stalls frees its thread instead of holding it

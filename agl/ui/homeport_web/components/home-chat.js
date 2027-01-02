@@ -26,9 +26,9 @@ let switchSeen;           // the last switched model the page was shown (undefin
 let factCount = 0;        // notes on the fridge now, for the model line
 const declined = new Set();  // facts answered No on this page, so they are not offered again
 
+// The run token shell/session.js collected for this tab.
 function token() {
-  const meta = document.querySelector('meta[name="homeport-token"]');
-  return meta ? meta.getAttribute("content") || "" : "";
+  return globalThis.sessionStorage?.getItem("homeport-token") || "";
 }
 
 // `signal` is only ever passed by send(): a reply can be stopped, but a saved note or a page load never shares that switch.

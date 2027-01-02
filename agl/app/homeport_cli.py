@@ -90,6 +90,8 @@ def run(args, ports, host, *, out, wait, sleep, typed, ask, render):
     """Pick the path: stop, --once, --deck, or the page server (the default)."""
     if args.command == "stop":
         return serve_app.stop_running(host, out, sleep=sleep, ask=ask)
+    if args.command == "open":
+        return serve_app.open_page(host, out)
     if args.once:
         return print_once(ports, out)
     if args.deck:

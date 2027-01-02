@@ -12,7 +12,7 @@ Most of the time you do nothing. After step 2 of setup, `python run.py` starts H
 Homeport is running at http://127.0.0.1:11436. Type stop there, or run python homeport.py stop, to end it.
 ```
 
-The browser opens once per Homeport start. Run `run.py` again and it reuses the healthy Homeport and opens no second tab. A leftover state file from a crashed or silent Homeport gets deleted, and a fresh one starts.
+Each launch opens the page with a fresh one-time link. Run `run.py` again and it reuses the healthy Homeport and opens a new tab. The link signs in one tab: it works once, for about 2 minutes, and typing the bare address shows how to open Homeport again. A leftover state file from a crashed or silent Homeport gets deleted, and a fresh one starts.
 
 Two flags change this:
 
@@ -26,6 +26,7 @@ You can also drive it yourself:
 | `python homeport.py` | Serves the page and the pass-through in this window until Ctrl+C. |
 | `python homeport.py --once` | Prints the verdict and the readings, then exits. |
 | `python homeport.py --deck` | Draws the terminal deck and refreshes it until Ctrl+C. |
+| `python homeport.py open` | Opens the running page in your browser with a fresh one-time link. |
 | `python homeport.py stop` | Ends the Homeport that is running. |
 | `python homeport.py --project <folder>` | Adds that project's checkpoint tile, `reindex`, and a memory index save on stop. |
 

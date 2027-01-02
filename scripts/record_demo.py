@@ -237,7 +237,8 @@ def _stop_late(say):
 def record(model, say):
     """Start (or borrow) Homeport, film the scene, and stop only a Homeport this run started."""
     ours = not _running()
-    url = life_app.ensure(life, open_browser=lambda _url: None, sleep=time.sleep, out=say)
+    links = []  # the one-time link Homeport would open; the recorder's own browser uses it
+    url = life_app.ensure(life, open_browser=links.append, sleep=time.sleep, out=say)
     if url is None:
         if ours:
             _stop_late(say)
@@ -251,7 +252,7 @@ def record(model, say):
         ollama.preload(model, "5m", OLLAMA)
         WORK.mkdir(parents=True, exist_ok=True)
         chat = f"http://127.0.0.1:{port}/v1/chat/completions"
-        raw = _film(url, lambda: ollama.chat_json(chat, chat_body(model), timeout=CHAT_TIMEOUT_S), say)
+        raw = _film(links[-1] if links else url, lambda: ollama.chat_json(chat, chat_body(model), timeout=CHAT_TIMEOUT_S), say)
         return _publish(raw, say)
     except StillRunning:
         say(TEST_RUNNING)

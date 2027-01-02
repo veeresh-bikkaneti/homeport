@@ -65,6 +65,9 @@ class FakeLife:
         self.calls.append(("merge_state", dict(updates)))
         self.state = dict(self.state or {}, **updates)
 
+    def page_url(self, saved):
+        return f"http://127.0.0.1:{saved['page_port']}"
+
     def open_browser(self, url):
         self.opened.append(url)
 

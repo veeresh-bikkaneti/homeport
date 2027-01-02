@@ -43,7 +43,7 @@ def _late_line(life):
 
 
 def ensure(life, *, owned_pid=None, project=None, open_browser, sleep, out):
-    """Reuse a healthy Homeport or start one. Prints one line, opens the browser once, returns the page URL
+    """Reuse a healthy Homeport or start one. Prints one line, opens the browser with a fresh one-time link, returns the page URL
     (None when a new Homeport never came up). `owned_pid` is the `ollama serve` pid run.py started, if any."""
     state, stale = life.read_state(), None
     if state is not None and not _usable(life, state):
@@ -67,9 +67,7 @@ def ensure(life, *, owned_pid=None, project=None, open_browser, sleep, out):
         life.merge_state({"owns_ollama": True, "ollama_pid": owned_pid})
     url = f"http://{HOST}:{state['page_port']}"
     out(ADDRESS_LINE.format(url=url))
-    if not state.get("opened"):
-        life.merge_state({"opened": True})
-        open_browser(url)
+    open_browser(life.page_url(state))  # every launch: the sign-in lives in one tab, so a closed tab needs a new link
     return url
 
 

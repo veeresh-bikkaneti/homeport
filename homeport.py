@@ -80,7 +80,8 @@ def _parser():
     ap.add_argument("--commands", metavar="FILE", default=None, help="with --deck: run each line of FILE as a deck command, in order")
     ap.add_argument("--plain", action="store_true", help="no colour, ASCII only (NO_COLOR also sets this)")
     ap.add_argument("--drawer", type=int, choices=range(6), default=0, metavar="N", help="deck drawer 0-5 (default 0)")
-    ap.add_argument("command", nargs="?", choices=["stop"], help="stop: end the Homeport that is running")
+    ap.add_argument("command", nargs="?", choices=["open", "stop"],
+                    help="open: show the running page in your browser; stop: end the Homeport that is running")
     ap.add_argument("--background", action="store_true", help="print nothing (run.py and start at login use this)")
     ap.add_argument("--ollama-pid", type=int, default=None, help="the pid of the Ollama run.py started, so Homeport may restart it")
     ap.add_argument("--project", default=None, help="a project folder: its memory index is saved when Homeport stops")

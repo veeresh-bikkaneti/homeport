@@ -28,7 +28,8 @@ PREFIX_REASON = ('Nothing was changed. Every line of TargetContent starts with a
                  "viewer adds those; they are not in the file. Send the same edit without them.")
 
 AUTONOMOUS_ENV = "AGL_AUTONOMOUS"
-WARNING = "Autonomous mode: the agent runs shell commands without asking."
+WARNING = ("Autonomous mode: the agent runs shell commands without asking. They can read and change anything your "
+           "account can, outside the project folder too.")
 _shown = False
 
 
@@ -126,7 +127,8 @@ def would_empty(roots):
 
     def check(args):
         args = args or {}
-        target = None if args.get("CodeContent") or text_misnamed(args) else _target(args, roots)
+        blank = not str(args.get("CodeContent") or "").strip()
+        target = _target(args, roots) if blank and not text_misnamed(args) else None
         return bool(target) and os.path.isfile(target) and os.path.getsize(target) > 0
 
     return check

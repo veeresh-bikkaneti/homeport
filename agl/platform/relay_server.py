@@ -74,6 +74,8 @@ class Relay(BaseHTTPRequestHandler):
             return
         try:
             self._pass_on(method, size)
+        except RecursionError:  # JSON nested past the parser's stack; nothing was sent yet
+            self.send_error(400, "The request is nested too deeply")
         finally:
             self.slots.release()
 

@@ -13,6 +13,8 @@ from agl.app import agent_policy
 
 FOLDER = "agent-state"  # agl/app/uninstall.py AGENT_STATE_NAMES must match
 SDK_MODULE = "google." + "antigravity"
+# A model stuck calling tools would otherwise run for ever. Counted over the whole session.
+MAX_TOOL_CALLS = 200
 
 
 def state_kwargs(data_dir):
@@ -46,6 +48,9 @@ def with_state(config_cls, data_dir_fn):
             extra = {}
         for key, value in extra.items():
             kwargs.setdefault(key, value)
+        if kwargs.get("policies"):  # a config that may use tools
+            types = importlib.import_module(SDK_MODULE + ".types")
+            kwargs.setdefault("budget_config", types.BudgetConfig(max_tool_calls=MAX_TOOL_CALLS))
         if kwargs.get("workspaces") and kwargs.get("policies"):
             rules = agent_policy.confinement(_sdk_policy(), kwargs["workspaces"])
             kwargs["policies"] = [*kwargs["policies"], *rules]

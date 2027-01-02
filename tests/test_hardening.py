@@ -39,5 +39,12 @@ class DeepBodyTest(unittest.TestCase):
             client.sendall(head + body)
             self.assertIn(b" 400 ", client.recv(200).split(b"\r\n", 1)[0])
 
+class HostHeaderTest(unittest.TestCase):
+    def test_only_a_plain_loopback_host_with_an_optional_port_passes(self):
+        for good in ("localhost", "127.0.0.1:11436", "[::1]:11435", "::1", " LocalHost:80 "):
+            self.assertTrue(relay_trim.loopback_host(good), good)
+        for bad in ("localhost:1@example.test", "[::1]example.test", "127.0.0.1:abc", "localhost.example.test", ""):
+            self.assertFalse(relay_trim.loopback_host(bad), bad)
+
 if __name__ == "__main__":
     unittest.main()

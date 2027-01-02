@@ -381,14 +381,16 @@ def trim(body, window, *, reserve=RESERVE):
 LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "::1")
 
 
+_HOST_HEADER = re.compile(r"(\[::1\]|[a-z0-9.]+)(?::[0-9]{1,5})?")
+
+
 def loopback_host(value):
     """True when a Host header names this machine. Any other name may be a DNS-rebinding page in a browser."""
     host = (value or "").strip().lower()
-    if host.startswith("["):
-        host = host[1:].split("]", 1)[0]  # [::1]:11435
-    elif host.count(":") == 1:
-        host = host.split(":", 1)[0]  # localhost:11435
-    return host in LOOPBACK_HOSTS
+    if host in LOOPBACK_HOSTS:
+        return True
+    found = _HOST_HEADER.fullmatch(host)  # the whole value: nothing may trail the name or the port
+    return bool(found) and found.group(1).strip("[]") in LOOPBACK_HOSTS
 
 
 # What a coding app may ask through the relay. Anything else stays on Ollama's own port. Where each path is

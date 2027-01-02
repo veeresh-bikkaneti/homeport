@@ -118,7 +118,7 @@ class PersonaStore:
             fields = core.validate_persona(
                 persona["name"] if name is None else name,
                 persona.get("system_prompt", "") if system_prompt is None else system_prompt,
-                persona.get("model", "") if model is None else model)
+                persona.get("model", "") if model is None else model, keeping=persona["name"])
             persona.update(fields)
             self._write(self._folder(persona_id) / "persona.json", persona)
             return persona

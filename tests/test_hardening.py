@@ -64,5 +64,12 @@ class ToolCallCeilingTest(unittest.TestCase):
         self.assertEqual(agent_state.MAX_TOOL_CALLS, seen["budget_config"].max_tool_calls)
 
 
+class ReservedLabelEditTest(unittest.TestCase):
+    def test_look_alikes_are_refused_and_an_older_persona_can_still_be_edited(self):
+        for name in ("Home\u200bport", "\uff33ystem"):
+            with self.assertRaises(ValueError):
+                home_chat.validate_persona(name)
+        self.assertEqual("x", home_chat.validate_persona("System", "x", keeping="System")["system_prompt"])
+
 if __name__ == "__main__":
     unittest.main()

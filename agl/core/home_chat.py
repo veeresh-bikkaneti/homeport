@@ -3,6 +3,7 @@
 A chat persona gets no tools and no file access: build_chat_request never adds a tools key.
 """
 import re
+import unicodedata
 
 from agl.core import chat_memory, note_guard
 
@@ -97,13 +98,19 @@ def persona_id(name, existing=()):
     return f"{base}-{n}"
 
 
-def validate_persona(name, system_prompt="", model=""):
+def _label(name):
+    """The name as a reader sees it: width and case folded, invisible characters dropped."""
+    seen = unicodedata.normalize("NFKC", name)
+    return "".join(c for c in seen if not unicodedata.category(c).startswith("C")).strip().casefold()
+
+
+def validate_persona(name, system_prompt="", model="", keeping=None):
     """The cleaned persona fields. A blank name is refused."""
     cleaned = {"name": _text(name, "name").strip(), "system_prompt": _text(system_prompt, "instructions"),
                "model": _text(model, "model").strip()}
     if not cleaned["name"]:
         raise ValueError("a persona needs a name")
-    if cleaned["name"].casefold() in APP_LABELS:
+    if cleaned["name"] != keeping and _label(cleaned["name"]) in APP_LABELS:
         raise ValueError(f"{cleaned['name']} is a name Homeport uses itself; pick another")
     for key, limit in (("name", MAX_NAME), ("system_prompt", MAX_SYSTEM_PROMPT), ("model", MAX_MODEL)):
         if len(cleaned[key]) > limit:

@@ -10,6 +10,8 @@ and an attempt that changed one doesn't count toward LIMIT. CEILING bounds the t
 import hashlib
 import os
 
+from agl.app.agent_state import MAX_TOOL_CALLS
+
 # Ollama's 500, and the harness's "model output error: invalid tool call error (...)". Both leave a dead agent.
 PARSE_ERRORS = ("error parsing tool call", "invalid tool call error")
 LIMIT = 4  # retries in a row that changed no file
@@ -17,6 +19,10 @@ CEILING = 5  # retries in all, however much each one did
 SKIP_DIRS = frozenset({".agl", ".git", ".venv", "node_modules", "__pycache__"})
 MAX_FILES, MAX_BYTES, MAX_NAMED = 2000, 1_000_000, 20
 NOTE = "An earlier attempt may have changed some files. Read the files before you edit them."
+
+
+LIMIT_LINE = (f"Stopped: this chat reached its limit of {MAX_TOOL_CALLS} tool calls, so the model may have been "
+              "going round in circles. Files it already changed stay changed. Your next message starts a fresh chat.")
 
 
 def notice(attempt, limit):
@@ -118,6 +124,7 @@ class LiveAgent:
         self._new_agent = new_agent
         self._context = None
         self._agent = None
+        self.reply = None
 
     async def __aenter__(self):
         self._context = self._new_agent()
@@ -135,10 +142,19 @@ class LiveAgent:
         await self.__aenter__()
 
     async def chat(self, prompt):
-        return await self._agent.chat(prompt)
+        self.reply = await self._agent.chat(prompt)
+        return self.reply
+
+    async def renew_if_spent(self):
+        """True after swapping out an agent whose tool calls ran out: it would only answer with nothing."""
+        reply, self.reply = self.reply, None
+        if getattr(getattr(reply, "stop_reason", None), "name", None) != "MAX_TOOL_CALLS_EXCEEDED":
+            return False
+        await self.renew()
+        return True
 
 
-async def send(agent, prompt, turn, *, environ, say, default_on=False, progress=None, first=None):
+async def send(agent, prompt, turn, *, environ, say, default_on=False, progress=None, first=None, tell=print):
     """Run `turn(agent, message)`, one full send and read. After the parse error the agent is renewed;
     with the switch on, the task `prompt` is also sent again. `first` replaces it for the first send only,
     for a follow-up that would mean nothing to a fresh agent."""
@@ -146,7 +162,10 @@ async def send(agent, prompt, turn, *, environ, say, default_on=False, progress=
     attempts = _Attempts(progress)
     while True:
         try:
-            return await turn(agent, message)
+            result = await turn(agent, message)
+            if hasattr(agent, "renew_if_spent") and await agent.renew_if_spent():
+                tell(LIMIT_LINE)
+            return result
         except Exception as exc:
             if not (hasattr(agent, "renew") and any(known in str(exc).lower() for known in PARSE_ERRORS)):
                 raise

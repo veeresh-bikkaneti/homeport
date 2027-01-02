@@ -6,6 +6,7 @@ Standard library plus agl.core only. The shell owns the terminal; this module wr
 from __future__ import annotations
 
 import os
+import sys
 import re
 from dataclasses import dataclass
 from typing import Any
@@ -97,7 +98,7 @@ async def _ask(new_agent: Any, prompt: str, out: Any = None, notes: Any = None) 
             where.write(f"\n\033[2m  {recover.notice(attempt, limit)}\033[0m\n")
 
     async with recover.LiveAgent(new_agent) as agent:
-        reply = await recover.send(agent, prompt, turn, environ=os.environ, say=say)
+        reply = await recover.send(agent, prompt, turn, environ=os.environ, say=say, tell=lambda line: (out or notes or sys.stdout).write(f"\n  {line}\n"))
     if out is not None:
         out.write("\n")
     return reply

@@ -5,6 +5,7 @@ All system collaborators (process, stage, paths) are injected through `ports`.
 """
 import os
 import sys
+import tempfile
 import shutil
 
 from agl.app import app_choice, scripted_input
@@ -220,6 +221,34 @@ def _ensure_dependencies(venv_python, project_dir, *, ports, out, healthy):
     out(f"  {_check_mark(ports)} Dependencies successfully installed.")
 
 
+# How a child process ends on Ctrl+C: our own code, SIGINT on macOS/Linux, STATUS_CONTROL_C_EXIT on Windows.
+_CTRL_C_CODES = (130, -2, 0xC000013A)
+
+
+def create_venv(venv_dir, *, ports, out):
+    """Run `python -m venv`. Its output goes to a file, so a Ctrl+C traceback from that child never shows."""
+    existed = os.path.exists(venv_dir)
+    with tempfile.TemporaryFile() as log:
+        try:
+            ports.process.check_call([sys.executable, "-m", "venv", venv_dir], stdout=log, stderr=log)
+            return
+        except KeyboardInterrupt:
+            pass
+        except Exception as exc:
+            if getattr(exc, "returncode", None) not in _CTRL_C_CODES:
+                log.seek(0)
+                for line in _tail_lines(log.read().decode("utf-8", "replace")):
+                    out(f"     {line}")
+                raise
+    if not existed:
+        shutil.rmtree(venv_dir, ignore_errors=True)
+    left = (f"Delete the folder {venv_dir} first, then run" if os.path.exists(venv_dir)
+            else "The half-made venv was removed. Run")
+    launcher = ".\\run.bat" if ports.IS_WIN else "./run.sh"
+    out(f"\n  Stopped with Ctrl+C while creating the virtual environment. {left} {launcher} to start again.")
+    sys.exit(130)
+
+
 def ensure_in_venv(*, args, ports, out=print):
     """run.bat starts the venv's Python directly, so a failed first install is caught here, before any model step."""
     if (args.agent or ports.environ_get(app_choice.CHOICE_KEY)) not in (None, "", "shell"):
@@ -253,7 +282,7 @@ def bootstrap_venv(*, ports, out=print, args=None, input_fn=input):
     if not os.path.exists(venv_dir) or not os.path.exists(venv_python):
         healthy = False
         out(f"  Creating virtual environment at: {venv_dir}")
-        ports.process.check_call([sys.executable, "-m", "venv", venv_dir])
+        create_venv(venv_dir, ports=ports, out=out)
 
     # Copy .env.example to .env if missing
     env_file = os.path.join(project_dir, ".env")

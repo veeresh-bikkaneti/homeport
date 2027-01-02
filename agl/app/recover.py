@@ -10,7 +10,7 @@ and an attempt that changed one doesn't count toward LIMIT. CEILING bounds the t
 import hashlib
 import os
 
-from agl.app.agent_state import MAX_TOOL_CALLS
+from agl.core.limits import MAX_TOOL_CALLS
 
 # Ollama's 500, and the harness's "model output error: invalid tool call error (...)". Both leave a dead agent.
 PARSE_ERRORS = ("error parsing tool call", "invalid tool call error")

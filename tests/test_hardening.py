@@ -25,5 +25,19 @@ class ReservedLabelTest(unittest.TestCase):
                 home_chat.validate_persona(name)
         self.assertEqual("Homer", home_chat.validate_persona("Homer")["name"])
 
+class DeepBodyTest(unittest.TestCase):
+    def test_the_relay_answers_400_to_a_body_nested_too_deeply(self):
+        server, port = relay_server.serve(
+            0, "http://127.0.0.1:9", 4096, trim=lambda body, window: (body, []), patch_show=relay_trim.patch_show,
+            chat_paths=relay_trim.CHAT_PATHS, loopback_host=relay_trim.loopback_host, log=lambda line: None)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        body = b"[" * 100000 + b"]" * 100000
+        head = (f"POST /api/chat HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\n"
+                f"Content-Length: {len(body)}\r\n\r\n").encode("ascii")
+        with socket.create_connection(("127.0.0.1", port), timeout=30) as client:
+            client.sendall(head + body)
+            self.assertIn(b" 400 ", client.recv(200).split(b"\r\n", 1)[0])
+
 if __name__ == "__main__":
     unittest.main()

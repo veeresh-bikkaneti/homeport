@@ -4,7 +4,7 @@ import socket
 import tempfile
 import unittest
 
-from agl.app import agent_policy
+from agl.app import agent_policy, agent_state
 from agl.core import home_chat, relay_trim
 from agl.platform import relay_server
 
@@ -49,6 +49,20 @@ class HostHeaderTest(unittest.TestCase):
 class AutonomousWarningTest(unittest.TestCase):
     def test_the_warning_says_commands_are_not_held_to_the_project_folder(self):
         self.assertIn("outside the project folder", agent_policy.WARNING)
+
+class ToolCallCeilingTest(unittest.TestCase):
+    def test_every_sdk_config_gets_a_ceiling_on_tool_calls(self):
+        seen = {}
+
+        class Config:
+            def __init__(self, **kwargs):
+                seen.update(kwargs)
+
+        Config.__module__ = agent_state.SDK_MODULE + ".stand_in"
+        with tempfile.TemporaryDirectory() as root:
+            agent_state.with_state(Config, lambda: root)()
+        self.assertEqual(agent_state.MAX_TOOL_CALLS, seen["budget_config"].max_tool_calls)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -4,11 +4,13 @@ agl.app must NOT import agl.platform or subprocess!
 All system collaborators (process, stage, paths) are injected through `ports`.
 """
 import os
+import platform
 import sys
 import tempfile
 import shutil
 
 from agl.app import app_choice, scripted_input
+from agl.core import deps_lock
 from agl.core import flags
 from agl.core.flags import HEADER_FLAG
 from agl.core.paths import is_under
@@ -208,10 +210,12 @@ def _ensure_dependencies(venv_python, project_dir, *, ports, out, healthy):
         return
     out("  Installing dependencies from requirements.txt (first run only)...")
     out("  pip will download google-antigravity, python-dotenv and what they need.")
-    req_file = os.path.join(project_dir, "requirements.txt")
+    args, note = deps_lock.install_args(project_dir, sys.version_info, sys.platform, platform.machine())
+    if note:
+        out(note)
     pip_rc, pip_out = _run_captured(
         ports.process,
-        [venv_python, "-m", "pip", "install", "-r", req_file, "--no-cache-dir"],
+        [venv_python, "-m", "pip", "install", *args, "--no-cache-dir"],
     )
     if pip_rc != 0:
         _fail_dependencies(out, f"pip exited {pip_rc}", pip_out, ports=ports)

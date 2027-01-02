@@ -709,7 +709,7 @@ python -m venv venv
 
 ### Step 4: install dependencies
 ```bash
-pip install -r requirements.txt
+python scripts/install_deps.py   # hashed requirements.lock where it covers this computer
 ```
 
 ### Step 5: configure your environment (optional)

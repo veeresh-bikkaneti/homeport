@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from agl.core import flags, relay_trim, requests
 from agl.platform import http, port_probe
+from agl.platform.request_deadline import RequestDeadline
 
 HOST = "127.0.0.1"   # loopback only: the relay is never reachable from another machine
 TIMEOUT = 600        # a long answer from a big model can take minutes
@@ -43,7 +44,7 @@ class Tail:
         self.data = (self.data + chunk)[-self.limit:]
 
 
-class Relay(BaseHTTPRequestHandler):
+class Relay(RequestDeadline, BaseHTTPRequestHandler):
     """One request. serve() binds upstream, window and the decisions on a subclass."""
     timeout = TIMEOUT  # a client that stalls gives its slot back in the end
     slots = threading.BoundedSemaphore(MAX_ACTIVE)
@@ -104,6 +105,7 @@ class Relay(BaseHTTPRequestHandler):
 
     def _pass_on(self, method, size):
         data = self.rfile.read(size) if size else None
+        self.body_received()
         path = self.path.split("?", 1)[0]
         meta = requests.meta_for(path, data, self.headers.get("User-Agent"), time.monotonic())
         if data and path in self.chat_paths:

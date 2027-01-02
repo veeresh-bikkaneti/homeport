@@ -8,13 +8,13 @@ import hmac
 import json
 import os
 import secrets
-import socket
 import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from agl.platform import page_codes, port_probe
+from agl.platform.request_deadline import RequestDeadline
 
 HOST = "127.0.0.1"
 MAX_BODY = 4096  # the run endpoint reads at most this many bytes; a bigger body is 413
@@ -35,7 +35,6 @@ JSON_TYPE = "application/json"
 STREAM_TYPE = "application/x-ndjson; charset=utf-8"
 TEXT_TYPE = "text/plain; charset=utf-8"
 REQUEST_TIMEOUT = 30  # seconds a connection may sit silent (the relay allows 600 for slow model replies)
-REQUEST_DEADLINE = 30  # seconds to deliver a whole request; a trickle of bytes resets the timeout above
 SAFE_ERROR_BODY = b"Something went wrong."
 METHODS = ("GET", "HEAD", "POST", "PUT", "DELETE", "PATCH", "OPTIONS")
 PLACEHOLDER = (b"<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Homeport</title></head>"
@@ -311,34 +310,16 @@ def write_stream(wfile, frames):
         frames.close()
 
 
-def _hang_up(connection):
-    try:
-        connection.shutdown(socket.SHUT_RDWR)
-    except OSError:
-        pass  # already gone
-
-
 def make_handler(*, handlers, assets, token, loopback_host):
     """A BaseHTTPRequestHandler subclass that sends every request through route()."""
     handlers = {**handlers, "codes": page_codes.Codes()}
 
-    class Handler(BaseHTTPRequestHandler):
+    class Handler(RequestDeadline, BaseHTTPRequestHandler):
         timeout = REQUEST_TIMEOUT  # a client that stalls frees its thread instead of holding it
 
-        request_deadline = REQUEST_DEADLINE
-        _late = None  # the deadline timer of the request being read
 
         def log_message(self, *args):  # quiet: nothing is logged per request
             pass
-
-        def handle_one_request(self):
-            self._late = threading.Timer(self.request_deadline, _hang_up, (self.connection,))
-            self._late.daemon = True
-            self._late.start()
-            try:
-                super().handle_one_request()
-            finally:
-                self._late.cancel()
 
         def _dispatch(self):
             try:
@@ -346,8 +327,7 @@ def make_handler(*, handlers, assets, token, loopback_host):
             except ValueError:
                 length = 0
             body = self.rfile.read(length) if length > 0 else None
-            if self._late:  # the request is in: a long stream back must not be cut
-                self._late.cancel()
+            self.body_received()
             try:
                 status, reply_headers, payload = route(
                     self.command, self.path, self.headers.get("Host"), dict(self.headers.items()), body,

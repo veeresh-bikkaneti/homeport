@@ -4,6 +4,10 @@ All the notable changes to Homeport live here, newest first. The format follows 
 
 ## [Unreleased]
 
+- Hardening: the coding agent stops after 200 tool calls in a session, and refuses a blank write over a file that has text.
+- Hardening: a new or renamed persona can't be called "Homeport" or "System".
+- Hardening: the page server gives a whole request 30 seconds to arrive, the Host header is checked in full, and the pass-through answers 400 to absurdly nested JSON.
+- The autonomous-mode warning now says its commands aren't held to the project folder.
 - The coding agent can no longer empty a file by naming the text argument wrong. The write is refused, and the model is told which argument to use.
 - An edit whose target text still carries the viewer's line numbers is refused with the reason.
 - A new install no longer starts on `qwen2.5:14b` because the `.env` template named it. Setup now ranks the installed models. A `.env` you already have is left as it is.

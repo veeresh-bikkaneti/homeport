@@ -26,7 +26,7 @@ source venv/bin/activate
 # Upgrade pip and install requirements
 echo "[2/3] Installing dependencies from requirements.txt..."
 pip install --upgrade pip --quiet
-pip install -r requirements.txt
+python scripts/install_deps.py
 
 # Setup environment variables file
 if [ ! -f ".env" ]; then

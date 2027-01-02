@@ -21,6 +21,7 @@ import * as log from "../components/log.js";
 import { say, ask, post, postRecord } from "../ui/actions.js";
 import { $ } from "../ui/dom.js";
 import { playIsland } from "../scene/island-view.js";
+import { OPEN_HELP, pair } from "./session.js";
 
 // Actions stay disabled until the command endpoint exists. It does now.
 const COMMANDS_READY = true;
@@ -58,11 +59,6 @@ let state = "connecting";
 let lastView = null;
 let picked = null; // the request the user opened, by its id (view.screens.monitor.requests[].id)
 const STATIC_SLOTS = new Set(["menu"]); // built once in index.html and never cleared by showConnecting
-
-function readToken() {
-  const meta = document.querySelector('meta[name="homeport-token"]');
-  token = meta ? meta.getAttribute("content") || "" : "";
-}
 
 function slotEl(name) {
   return document.querySelector(`[data-slot="${name}"]`);
@@ -191,8 +187,9 @@ async function poll() {
   let view = null;
   try {
     view = await getJson("/api/view");
-  } catch {
+  } catch (error) {
     if (state === "live") setPage("stale");
+    if (error.message === "HTTP 403") $("notice").textContent = OPEN_HELP; // the server restarted: this sign-in is old
   }
   if (view) {
     show(view);
@@ -299,8 +296,16 @@ document.addEventListener("submit", (event) => {
 });
 
 window.addEventListener("hashchange", showScreen);
-readToken();
-showConnecting();
-showScreen();
-loadSnapshot();
-follow();
+async function start() {
+  showScreen();
+  token = await pair();
+  showConnecting();
+  if (!token) {
+    $("notice").textContent = OPEN_HELP;
+    return;
+  }
+  loadSnapshot();
+  follow();
+}
+
+start();

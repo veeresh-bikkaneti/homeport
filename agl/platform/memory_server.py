@@ -16,6 +16,7 @@ from typing import Callable
 from urllib.parse import parse_qs, urlparse
 
 from agl.core.relay_trim import loopback_host
+from agl.platform.request_deadline import RequestDeadline
 
 MAX_QUERY_CHARS = 500
 MAX_BODY = 4096  # the server reads at most this much of any request body
@@ -139,7 +140,7 @@ def _page_csp(url, status, site):
 def make_handler(site):
     """A BaseHTTPRequestHandler subclass that sends every request through route()."""
 
-    class Handler(BaseHTTPRequestHandler):
+    class Handler(RequestDeadline, BaseHTTPRequestHandler):
         def log_message(self, fmt, *args):
             sys.stderr.write("[serve] " + fmt % args + "\n")
 
@@ -149,6 +150,8 @@ def make_handler(site):
             except ValueError:
                 length = 0
             body = self.rfile.read(length) if length > 0 else None
+            if not self.body_received():
+                return
             status, reply_headers, payload = route(
                 self.command, self.path, self.headers.get("Host"), dict(self.headers.items()), body,
                 site=site, loopback_host=loopback_host)

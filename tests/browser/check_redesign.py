@@ -103,6 +103,13 @@ class Homeport:
             time.sleep(0.2)
         raise RuntimeError("Homeport did not start: " + "".join(self.lines)[-300:])
 
+    def link(self):
+        """A fresh one-time link, as a launcher would open it."""
+        sys.path.insert(0, str(WORKTREE))
+        from agl.platform import homeport_life
+        state = homeport_life.read_state(homeport_life.state_path(env=self.env))
+        return homeport_life.page_url(state)
+
     def alive(self):
         return self.proc is not None and self.proc.poll() is None
 
@@ -135,7 +142,7 @@ class Run:
     def open_page(self):
         page = self.context.new_page()
         page.set_default_timeout(6000)
-        page.goto(self.hp.url)
+        page.goto(self.hp.link())
         page.wait_for_load_state("load")
         return page
 
@@ -349,7 +356,7 @@ def chat_off_problems(r):
     try:
         off.start()
         page = r.context.new_page()
-        page.goto(off.url)
+        page.goto(off.link())
         click(page, "Chat")
         for step in ("python homeport.py stop", "python homeport.py --home-chat", "AGL_HOME_CHAT=1"):
             try:
@@ -371,7 +378,7 @@ def chat_unreached_problems(r):
     for name, fault in (("aborted", lambda route: route.abort()), ("500", lambda route: route.fulfill(status=500))):
         page = r.context.new_page()
         page.route(url, fault)
-        page.goto(r.hp.url)
+        page.goto(r.hp.link())
         click(page, "Chat")
         said = page.locator("[data-screen=chat]").get_by_text(text).locator("visible=true")
         try:
@@ -534,7 +541,7 @@ def check_06_old_format_folder(r):
         page = r.context.new_page()
         page.set_default_timeout(6000)
         try:
-            page.goto(hp.url)
+            page.goto(hp.link())
             page.wait_for_load_state("load")
             need(page.get_by_role("button", name=re.compile("Old Helper")).first,
                  "persona 'Old Helper' from the copied old-format folder")
@@ -571,7 +578,7 @@ def check_07_waves(r):
     page = r.context.new_page()
     try:
         page.set_default_timeout(6000)
-        page.goto(fresh.url)
+        page.goto(fresh.link())
         page.wait_for_load_state("load")
         ensure_persona(page)
         page.wait_for_timeout(1500)

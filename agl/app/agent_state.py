@@ -10,11 +10,10 @@ import os
 import tempfile
 
 from agl.app import agent_policy
+from agl.core.limits import MAX_TOOL_CALLS
 
 FOLDER = "agent-state"  # agl/app/uninstall.py AGENT_STATE_NAMES must match
 SDK_MODULE = "google." + "antigravity"
-# A model stuck calling tools would otherwise run for ever. Counted over the whole session.
-MAX_TOOL_CALLS = 200
 
 
 def state_kwargs(data_dir):

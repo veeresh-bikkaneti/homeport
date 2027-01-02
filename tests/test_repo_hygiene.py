@@ -250,7 +250,9 @@ class PrePushHookRuns(unittest.TestCase):
         sh = shutil.which("sh")
         if not sh or not (shutil.which("python") or shutil.which("python3")):
             self.skipTest("no sh or python on PATH")
-        with tempfile.TemporaryDirectory() as d:
+        # Under an editor's workspace, its git watcher can hold the new repo's folder for a moment (WinError 32).
+        # Every process this test starts has exited by then, so a folder it cannot remove is left behind.
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
             root = Path(d)
             (root / ".githooks").mkdir()
             (root / "scripts").mkdir()

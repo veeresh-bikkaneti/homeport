@@ -321,7 +321,7 @@ async def _send_once(agent, task, message, model, *, workspace, out):
     """Send `message` and return the reply, keeping the work done if a bad tool call forces a fresh agent."""
     async def ask(text):
         return await recover.send(agent, task, lambda live, t: _stream_reply(live, t, model, out=out),
-                                  environ=os.environ, default_on=True, first=text,
+                                  environ=os.environ, default_on=True, first=text, tell=lambda line: out(f"\n  {line}"),
                                   progress=(lambda: recover.snapshot(workspace)) if workspace else None,
                                   say=lambda n, limit: out(f"\n  {recover.notice(n, limit)}"))
 

@@ -237,13 +237,13 @@ class Ensure(unittest.TestCase):
         self.assertIn("http://127.0.0.1:11436", lines[0])
         self.assertEqual(opened, ["http://127.0.0.1:11436"])
 
-    def test_a_second_run_reuses_a_healthy_homeport_and_opens_no_second_tab(self):
+    def test_a_second_run_reuses_a_healthy_homeport_and_opens_it_again(self):
         life, opened = FakeLife(state=None), []
         _ensure(life, opened=opened)
         spawns = [c for c in life.calls if c[0] == "spawn"]
         url, lines, _ = _ensure(life, opened=opened)
         self.assertEqual([c for c in life.calls if c[0] == "spawn"], spawns)  # no second copy
-        self.assertEqual(len(opened), 1)
+        self.assertEqual(len(opened), 2)  # the sign-in lives in one tab, so each launch opens a fresh link
         self.assertEqual(len(lines), 1)
         self.assertIn(url, lines[0])
 
@@ -281,13 +281,13 @@ class Ensure(unittest.TestCase):
         self.assertEqual(opened, [])
         self.assertEqual(lines[-1], app_life.LATE_LINE)
 
-    def test_the_browser_opens_once_even_when_homeport_started_at_login(self):
+    def test_every_launch_opens_the_page_even_when_homeport_started_at_login(self):
         life = FakeLife(state={"pid": 1, "page_port": 11440, "token": "t"})
         _, _, opened = _ensure(life)
         self.assertEqual(opened, ["http://127.0.0.1:11440"])
-        self.assertEqual(life.calls, [("merge_state", {"opened": True})])
+        self.assertEqual(life.calls, [])
         _, _, again = _ensure(life, opened=[])
-        self.assertEqual(again, [])
+        self.assertEqual(again, opened)
 
     def test_an_ollama_run_py_started_is_handed_to_a_new_homeport_or_recorded_in_the_old_one(self):
         life = FakeLife(state=None)

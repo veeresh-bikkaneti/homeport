@@ -157,6 +157,17 @@ def running_url(host):
     return None
 
 
+def open_page(host, out):
+    """`python homeport.py open`: a fresh one-time link to the Homeport that is running."""
+    url = running_url(host)
+    if not url:
+        out("Homeport isn't running. Start it with run.bat, or python homeport.py.")
+        return 1
+    host.life.open_browser(host.life.page_url(host.life.read_state()))
+    out(f"Opening Homeport at {url} in your browser.")
+    return 0
+
+
 def record_state(host, port, pass_port, token, ollama_pid):
     """Write homeport-state.json: who we are, where we listen, the token, and the Ollama we may restart (the one
     run.py just told us about, else the one an earlier state file recorded). False when the disk refuses."""
@@ -308,6 +319,7 @@ def serve(args, ports, host, out, wait_fn):
     relay_srv, live.port = host.start_relay(ports, tracker, out)
     wrote = record_state(host, port, live.port, token, args.ollama_pid)
     out(address_line(host, port, live.port))
+    out("To open the page, run: python homeport.py open")
     if chat_on:
         out(f"Home Chat is on at http://{host.server.HOST}:{port}/ (this PC only).")
     with contextlib.suppress(KeyboardInterrupt):

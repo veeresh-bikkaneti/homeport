@@ -46,10 +46,11 @@ def with_state(config_cls, data_dir_fn):
             extra = state_kwargs(data_dir_fn())
         except (OSError, TypeError):
             extra = {}
-        types = importlib.import_module(SDK_MODULE + ".types")
-        extra["budget_config"] = types.BudgetConfig(max_tool_calls=MAX_TOOL_CALLS)
         for key, value in extra.items():
             kwargs.setdefault(key, value)
+        if kwargs.get("policies"):  # a config that may use tools
+            types = importlib.import_module(SDK_MODULE + ".types")
+            kwargs.setdefault("budget_config", types.BudgetConfig(max_tool_calls=MAX_TOOL_CALLS))
         if kwargs.get("workspaces") and kwargs.get("policies"):
             rules = agent_policy.confinement(_sdk_policy(), kwargs["workspaces"])
             kwargs["policies"] = [*kwargs["policies"], *rules]

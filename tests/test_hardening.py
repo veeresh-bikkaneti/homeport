@@ -60,7 +60,7 @@ class ToolCallCeilingTest(unittest.TestCase):
 
         Config.__module__ = agent_state.SDK_MODULE + ".stand_in"
         with tempfile.TemporaryDirectory() as root:
-            agent_state.with_state(Config, lambda: root)()
+            agent_state.with_state(Config, lambda: root)(policies=["any"])
         self.assertEqual(agent_state.MAX_TOOL_CALLS, seen["budget_config"].max_tool_calls)
 
 

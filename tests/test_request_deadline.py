@@ -1,13 +1,16 @@
 """A trickled request is closed on the pass-through and the memory server; a long reply is not cut."""
 
+import contextlib
+import io
 import socket
 import threading
 import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest import mock
 
 from agl.core import relay_trim
-from agl.platform import memory_server, relay_server
+from agl.platform import homeport_server, memory_server, relay_server
 
 HEAD = b"GET /api/ps HTTP/1.1\r\nHost: 127.0.0.1\r\n"
 
@@ -72,3 +75,50 @@ class TestRequestDeadline(unittest.TestCase):
         server = memory_server.bind("127.0.0.1", 0, None)
         server.RequestHandlerClass.request_deadline = 0.5
         self.assertEqual(answer(started(self, server), HEAD), b"")
+
+
+POST = b"POST /api/chat HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+CUT_REQUESTS = (POST, POST + b"Content-Length: 50\r\n\r\n{")  # cut in the headers, then in the body
+
+
+class TestCutRequestIsDropped(unittest.TestCase):
+    """The cut request is not handled, and nothing is printed."""
+
+    def check(self, port, dispatched):
+        with contextlib.redirect_stderr(io.StringIO()) as errors:
+            for sent in CUT_REQUESTS:
+                with self.subTest(sent=sent):
+                    self.assertEqual(answer(port, sent), b"")
+            time.sleep(0.5)  # let the handler threads finish
+        self.assertEqual(dispatched, [])
+        self.assertEqual(errors.getvalue(), "")
+
+    def routed(self, module):
+        seen = []
+        patcher = mock.patch.object(module, "route", lambda *a, **k: seen.append(a) or (200, {}, b"ok"))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return seen
+
+    def serve(self, server):
+        server.RequestHandlerClass.request_deadline = 0.5
+        return started(self, server)
+
+    def test_the_relay(self):
+        seen = []
+
+        class Upstream(SlowReply):
+            def do_POST(self):
+                seen.append(self.path)
+
+        upstream = started(self, ThreadingHTTPServer(("127.0.0.1", 0), Upstream))
+        self.check(relay(self, upstream), seen)
+
+    def test_the_memory_server(self):
+        seen = self.routed(memory_server)
+        self.check(self.serve(memory_server.bind("127.0.0.1", 0, None)), seen)
+
+    def test_the_homeport_server(self):
+        seen = self.routed(homeport_server)
+        handler = homeport_server.make_handler(handlers={}, assets={}, token="t", loopback_host=relay_trim.loopback_host)
+        self.check(self.serve(ThreadingHTTPServer(("127.0.0.1", 0), handler)), seen)

@@ -105,7 +105,8 @@ class Relay(RequestDeadline, BaseHTTPRequestHandler):
 
     def _pass_on(self, method, size):
         data = self.rfile.read(size) if size else None
-        self.body_received()
+        if not self.body_received():
+            return
         path = self.path.split("?", 1)[0]
         meta = requests.meta_for(path, data, self.headers.get("User-Agent"), time.monotonic())
         if data and path in self.chat_paths:

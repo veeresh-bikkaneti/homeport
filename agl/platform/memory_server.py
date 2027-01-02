@@ -150,7 +150,8 @@ def make_handler(site):
             except ValueError:
                 length = 0
             body = self.rfile.read(length) if length > 0 else None
-            self.body_received()
+            if not self.body_received():
+                return
             status, reply_headers, payload = route(
                 self.command, self.path, self.headers.get("Host"), dict(self.headers.items()), body,
                 site=site, loopback_host=loopback_host)

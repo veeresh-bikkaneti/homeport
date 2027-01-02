@@ -77,6 +77,9 @@ RESERVED_NAMES = frozenset({"con", "prn", "aux", "nul"}
                            | {f"com{i}" for i in range(1, 10)} | {f"lpt{i}" for i in range(1, 10)})
 
 
+APP_LABELS = frozenset({"homeport", "system"})  # a persona with these would read as the app talking
+
+
 def is_reserved_name(name):
     """True for a Windows device name (CON, com1, ...) in any letter case, or with an extension (CON.txt)."""
     return str(name).lower().split(".", 1)[0] in RESERVED_NAMES
@@ -100,6 +103,8 @@ def validate_persona(name, system_prompt="", model=""):
                "model": _text(model, "model").strip()}
     if not cleaned["name"]:
         raise ValueError("a persona needs a name")
+    if cleaned["name"].casefold() in APP_LABELS:
+        raise ValueError(f"{cleaned['name']} is a name Homeport uses itself; pick another")
     for key, limit in (("name", MAX_NAME), ("system_prompt", MAX_SYSTEM_PROMPT), ("model", MAX_MODEL)):
         if len(cleaned[key]) > limit:
             raise ValueError(f"{key.replace('_', ' ')} is too long (the limit is {limit} characters)")

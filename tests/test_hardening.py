@@ -18,5 +18,12 @@ class BlankWriteTest(unittest.TestCase):
             self.assertTrue(agent_policy.would_empty([root])({"TargetFile": path, "CodeContent": " \n\n"}))
             self.assertFalse(agent_policy.would_empty([root])({"TargetFile": path, "CodeContent": "x = 2\n"}))
 
+class ReservedLabelTest(unittest.TestCase):
+    def test_a_persona_cannot_take_the_app_own_labels(self):
+        for name in ("Homeport", " system ", "SYSTEM"):
+            with self.assertRaises(ValueError):
+                home_chat.validate_persona(name)
+        self.assertEqual("Homer", home_chat.validate_persona("Homer")["name"])
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,15 +1,16 @@
 """The tool-call limit is visible: one plain line, then a fresh agent that answers."""
 
 import asyncio
-import types
 import unittest
+
+from google.antigravity.types import StopReason
 
 from agl.app import recover
 
 
 class Reply:
     def __init__(self, text, reason):
-        self.text, self.stop_reason = text, types.SimpleNamespace(name=reason)
+        self.text, self.stop_reason = text, reason
 
 
 class Scripted:
@@ -27,8 +28,8 @@ class Scripted:
 
     async def chat(self, prompt):
         if self.number == 1:
-            return Reply("", "MAX_TOOL_CALLS_EXCEEDED")
-        return Reply("hello", "UNSPECIFIED")
+            return Reply("", StopReason.MAX_TOOL_CALLS_EXCEEDED)
+        return Reply("hello", StopReason.UNSPECIFIED)
 
 
 async def turn(agent, message):

@@ -363,6 +363,15 @@ def login_state(env=None, is_windows=None):
     return {"available": True, "on": (folder / LOGIN_FILE).is_file(), "reason": None}
 
 
+def login_entry(env=None, is_windows=None):
+    """The path of our Startup entry when it exists, else None."""
+    env = os.environ if env is None else env
+    is_windows = os.name == "nt" if is_windows is None else is_windows
+    if not login_state(env, is_windows)["on"]:
+        return None
+    return str(_startup_dir(env, is_windows)[0] / LOGIN_FILE)
+
+
 def login_set(on, env=None, is_windows=None, python=None):
     """Write or remove our one .cmd, then report login_state(). Nothing else in the folder is touched."""
     env = os.environ if env is None else env

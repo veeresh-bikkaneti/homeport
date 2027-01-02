@@ -229,8 +229,11 @@ class _Extras:
         tags = system.ollama_tags() if self.legacy else ()
         self.plan = extras.plan(record, home=_home(home), project_dir=str(project_dir), tags=tags, data_dir=data_dir)
         self.clear_repo = not system.has_local_work(project_dir)
+        self.login = getattr(system, "startup_entry", lambda: None)()
 
     def preview(self, out, project_dir):
+        if self.login:
+            out(f"  Start at login entry: {self.login}")
         for line in extras.preview_lines(self.plan):
             out(line)
         if self.clear_repo:

@@ -6,7 +6,7 @@ import unittest
 
 from agl.app import agent_policy, agent_state
 from agl.core import home_chat, relay_trim
-from agl.platform import relay_server
+from agl.platform import homeport_server, relay_server
 
 
 class BlankWriteTest(unittest.TestCase):
@@ -70,6 +70,21 @@ class ReservedLabelEditTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 home_chat.validate_persona(name)
         self.assertEqual("x", home_chat.validate_persona("System", "x", keeping="System")["system_prompt"])
+
+class HeaderDeadlineTest(unittest.TestCase):
+    def test_a_client_that_trickles_its_headers_is_cut_off(self):
+        handler = homeport_server.make_handler(handlers={}, assets={}, token="t", loopback_host=relay_trim.loopback_host)
+        handler.request_deadline = 0.5
+        server, _ = homeport_server.serve(0, scan=0, handler=handler)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        with socket.create_connection(("127.0.0.1", server.server_address[1]), timeout=10) as client:
+            client.sendall(b"GET /healthz HTTP/1.1\r\nHost: 127.0.0.1\r\n")
+            client.settimeout(5)
+            try:
+                self.assertEqual(b"", client.recv(100))
+            except ConnectionError:
+                pass  # reset: also closed
 
 if __name__ == "__main__":
     unittest.main()

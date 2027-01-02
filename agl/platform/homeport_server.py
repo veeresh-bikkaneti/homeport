@@ -304,6 +304,7 @@ def make_handler(*, handlers, assets, token, loopback_host):
         timeout = REQUEST_TIMEOUT  # a client that stalls frees its thread instead of holding it
 
         request_deadline = REQUEST_DEADLINE
+        _late = None  # the deadline timer of the request being read
 
         def log_message(self, *args):  # quiet: nothing is logged per request
             pass
@@ -323,7 +324,8 @@ def make_handler(*, handlers, assets, token, loopback_host):
             except ValueError:
                 length = 0
             body = self.rfile.read(length) if length > 0 else None
-            self._late.cancel()  # the request is in: a long stream back must not be cut
+            if self._late:  # the request is in: a long stream back must not be cut
+                self._late.cancel()
             try:
                 status, reply_headers, payload = route(
                     self.command, self.path, self.headers.get("Host"), dict(self.headers.items()), body,

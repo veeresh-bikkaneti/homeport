@@ -46,5 +46,9 @@ class HostHeaderTest(unittest.TestCase):
         for bad in ("localhost:1@example.test", "[::1]example.test", "127.0.0.1:abc", "localhost.example.test", ""):
             self.assertFalse(relay_trim.loopback_host(bad), bad)
 
+class AutonomousWarningTest(unittest.TestCase):
+    def test_the_warning_says_commands_are_not_held_to_the_project_folder(self):
+        self.assertIn("outside the project folder", agent_policy.WARNING)
+
 if __name__ == "__main__":
     unittest.main()

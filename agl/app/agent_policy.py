@@ -28,7 +28,8 @@ PREFIX_REASON = ('Nothing was changed. Every line of TargetContent starts with a
                  "viewer adds those; they are not in the file. Send the same edit without them.")
 
 AUTONOMOUS_ENV = "AGL_AUTONOMOUS"
-WARNING = "Autonomous mode: the agent runs shell commands without asking."
+WARNING = ("Autonomous mode: the agent runs shell commands without asking. They can read and change anything your "
+           "account can, outside the project folder too.")
 _shown = False
 
 

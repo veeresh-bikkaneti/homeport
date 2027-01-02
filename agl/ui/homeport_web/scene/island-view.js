@@ -14111,18 +14111,18 @@ function yu(e) {
 	}
 	function m() {
 		l = !0;
-		let e = vu() || d();
+		let e = vu() || d() || document.hidden;
 		c && !e && c.update(s.getDelta()), t.render(n, i), e ? l = !1 : requestAnimationFrame(() => {
 			l = !1, m();
 		});
 	}
 	function h() {
-		u && !l && !vu() && !d() && m();
+		!u || l || vu() || d() || document.hidden || m();
 	}
 	function g() {
 		n.background = r(), l || t.render(n, i);
 	}
-	new MutationObserver(h).observe(document.documentElement, {
+	document.addEventListener("visibilitychange", h), new MutationObserver(h).observe(document.documentElement, {
 		attributes: !0,
 		attributeFilter: ["data-motion"]
 	}), new MutationObserver(g).observe(document.documentElement, {

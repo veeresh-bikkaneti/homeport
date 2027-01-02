@@ -2,7 +2,7 @@
    so light and dark follow the rest of the page. Hairline rules, square corners, amber only for live state. */
 .home-chat { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .home-chat h2 { margin: 0; }
-.home-chat button, .home-chat input { font: inherit; color: inherit; }
+:where(.home-chat) button, :where(.home-chat) input { font: inherit; color: inherit; }
 .home-chat button:focus-visible, .home-chat input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .home-chat [hidden] { display: none !important; }
 .home-chat .act { margin-top: 0; min-height: 44px; }
@@ -25,10 +25,11 @@
 .home-chat input::placeholder { color: var(--muted); }
 
 /* Chat and fridge side by side, one column on a narrow screen */
-.chat-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); border: 1px solid var(--line); min-width: 0; }
-@media (max-width: 760px) { .chat-grid { grid-template-columns: minmax(0, 1fr); } .chat-fridge { border-left: 0; border-top: 1px solid var(--line); } }
+.chat-grid { display: grid; grid-template-columns: minmax(0, 1fr); border: 1px solid var(--line); min-width: 0; }
+.chat-grid.drawer-open { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+@media (max-width: 760px) { .chat-grid, .chat-grid.drawer-open { grid-template-columns: minmax(0, 1fr); } .chat-fridge { border-left: 0; border-top: 1px solid var(--line); } }
 .chat-main { display: flex; flex-direction: column; min-width: 0; }
-.chat-log { height: 22rem; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.chat-log { height: clamp(7rem, 100vh - 36rem, 22rem); overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
 .chat-row { display: flex; flex-direction: column; gap: 4px; }
 .chat-row.me { align-items: flex-end; }
 .chat-row.them { align-items: flex-start; }
@@ -55,7 +56,7 @@
 .chat-confirm-text strong { color: var(--red); }
 .home-chat .chat-danger { background: var(--red); border-color: var(--red); color: var(--bg); }
 .home-chat .chat-danger:hover:not(:disabled) { background: var(--red); color: var(--bg); filter: brightness(1.1); }
-.home-chat .chat-danger-ghost { border-color: var(--red); color: var(--red); }
+.home-chat .chat-danger-ghost { background: var(--card); border-color: var(--red); color: var(--red); }
 .chat-compose { border-top: 2px solid var(--ink); padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
 .chat-send { display: flex; gap: 8px; }
 .chat-send .chat-msg { flex: 1; }
@@ -75,6 +76,7 @@
 
 /* The fridge */
 .chat-fridge { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; background: var(--chip); border-left: 1px solid var(--line); min-width: 0; }
+@media (max-width: 760px) { .chat-cards { display: flex; overflow-x: auto; } .chat-card { flex: 0 0 220px; } .chat-log { height: 4.5rem; } .home-chat h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 .chat-fridge-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .chat-notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-height: 17rem; overflow-y: auto; padding: 4px; }
 .chat-notes > p { grid-column: 1 / -1; margin: 0; }
@@ -87,7 +89,26 @@
 .chat-forget { align-self: flex-end; min-height: 44px; padding: 0 4px; border: 0; background: none; text-decoration: underline; cursor: pointer; }
 .chat-fact-row { display: flex; gap: 8px; }
 .chat-fact-row input { flex: 1; }
-.chat-meter { height: 12px; border: 1px solid var(--line); background: var(--grid); }
-.chat-meter-fill { height: 100%; width: 0; background: var(--teal); }
+.chat-meter { display: block; width: 100%; height: 12px; accent-color: var(--teal); }
+.chat-fridge-btn { margin-left: auto; }
 .chat-budget, .chat-status { margin: 0; font-size: .85rem; }
 .chat-status { min-height: 1.4rem; }
+
+/* The chat tabs: New chat, one tab per open chat with its Archive button, then the archived list */
+.chat-tabbar { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.chat-tabbar > .act { margin-top: 0; }
+.chat-tabs { flex: 1 1 240px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.chat-tab { display: flex; align-items: stretch; min-width: 0; border: 1px solid var(--line); background: var(--bg); }
+.chat-tab-title { min-height: 44px; padding: 0 12px; border: 0; background: none; text-align: left; cursor: pointer;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 16rem; }
+.chat-tab-title[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.chat-archive { min-height: 44px; padding: 0 10px; border: 0; border-left: 1px solid var(--line); background: none; cursor: pointer;
+  font-family: var(--mono); font-size: .75rem; color: var(--muted); }
+.chat-archived-toggle { min-height: 44px; padding: 0 8px; border: 0; background: none; text-decoration: underline; cursor: pointer; }
+.chat-archived { flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px 0 0; }
+.chat-archived-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+.chat-archived-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.chat-empty { margin: auto 0; text-align: center; }
+.chat-switch { margin: 0; align-self: center; padding: 6px 12px; border: 1px dashed var(--ink); background: var(--chip); font-size: .85rem; }
+.chat-switch strong { font-weight: 600; }
+.chat-unreached { flex: none; }

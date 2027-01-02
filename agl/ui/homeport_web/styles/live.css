@@ -1,21 +1,20 @@
-/* live.css: the always-visible live pane and its waves. Colors come from tokens.css. */
-.pane{display:flex;flex-direction:column;gap:14px;min-width:0;padding:16px;border-top:2px solid var(--rule)}
+/* live.css: the Right now pane, always in view on wide screens. Colors come from tokens.css. */
+.pane{display:flex;flex-direction:column;gap:12px;min-width:0;padding:16px}
 .pane-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.pause{min-height:36px;padding:4px 10px;background:transparent;border:1px solid var(--ink);font-family:var(--mono);font-size:.85rem}
-.pause[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.pane-head h2{margin:0;font:700 1.15rem var(--sans);color:var(--ink);text-transform:none;letter-spacing:0}
+.pause{min-height:44px;min-width:44px;padding:6px 14px;background:var(--card);border:1px solid var(--teal);border-radius:10px;color:var(--teal);font:600 .95rem var(--sans)}
+.pause[aria-pressed="true"]{background:var(--teal);color:var(--card)}
 .wave{min-width:0}
 .wave-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .wave-name{font-weight:500}
-.wave-value{font-weight:600}
-.wave-plot{display:block;width:100%;height:44px;color:var(--live);overflow:hidden}
-.wave-line{stroke:currentColor;stroke-width:1.5;vector-effect:non-scaling-stroke}
-.reading{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;min-width:0}
-.reading-label{color:var(--muted)}
-.reading-value{font-family:var(--mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right}
+.wave-value{font-weight:700}
+.wave-plot{display:block;width:100%;height:44px;color:var(--teal);overflow:hidden}
+.wave[data-wave="gpu_load"] .wave-plot{color:var(--live)}
+.wave-line{stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
 .reading-reason{grid-column:1 / -1;margin:0;font-size:.85rem;color:var(--muted)}
 .reading-reason[hidden]{display:none}
 .fit,.keep,.at{margin:0;font-size:.9rem;color:var(--muted)}
-.fit[hidden],.keep[hidden],.note[hidden]{display:none}
-.note{border-left:3px solid var(--live);padding:6px 10px;min-width:0}
-.note-title{margin:0 0 4px;font-size:.95rem}
-.note-text{margin:0;font-size:.9rem}
+.keep{margin-top:6px}
+.pane .act{margin-top:6px}
+.reading-label,.reading-value{display:block}
+.reading-value{font-size:1.2rem;font-weight:700}

@@ -11,7 +11,10 @@ from pathlib import Path
 from agl.platform import userdata
 
 FILE_NAME = "homeport-requests.jsonl"
-KEYS = ("t", "agent", "endpoint", "model", "prompt", "reused", "answer", "read_s", "write_s", "status")
+BASE_KEYS = ("t", "agent", "endpoint", "model", "prompt", "reused", "answer", "read_s", "write_s", "status")
+# Counts, times and settings. Written only when a value is present, and only as a number: a missing one is left out.
+FACT_KEYS = ("first_word_s", "load_s", "temperature", "top_p", "max_tokens", "num_ctx", "notes_tokens", "chat_tokens")
+KEYS = BASE_KEYS + FACT_KEYS
 _LOCK = threading.Lock()
 
 
@@ -37,8 +40,15 @@ def _path(path=None):
     return Path(userdata.data_dir()) / FILE_NAME
 
 
+def _number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
 def _schema(row):
-    clean = {key: row.get(key) for key in KEYS}
+    clean = {key: row.get(key) for key in BASE_KEYS}
+    for key in FACT_KEYS:  # a fact is written only when it is a number; otherwise the key is left out
+        if _number(row.get(key)):
+            clean[key] = row[key]
     if row.get("id"):  # finds the request text held in memory; rows without one carry no key for it
         clean["id"] = row["id"]
     return clean

@@ -41,6 +41,9 @@ const json = (data, status = 200) => ({ ok: status < 400, status, headers: { get
 
 const scenario = process.argv[2];
 const chats = scenario === "no_open_chat" ? [] : [{ id: 1, title: "Old", archived: false }];
+if (scenario === "slow_tab" || scenario === "slow_archive") chats.push({ id: 2, title: "Other", archived: false });
+let holdTab = false;
+let answerTab = null;
 const streams = [];     // one per message that left the page: its body, and the handles to answer it
 let made = 0;           // how many times the page asked for a new chat
 let holdNewChat = false;
@@ -71,15 +74,33 @@ function stream(body, signal) {
 }
 
 const detail = () => {
-  const open = chats.at(-1);
-  return json({ persona: { id: "p" }, chat_id: open ? open.id : null,
-    history: open && open.id === 1 ? [{ role: "user", content: "old history" }] : [], facts: ["tea"] });
+  const open = chats.filter((c) => !c.archived).at(-1);
+  return json({ persona: { id: "p" }, chat_id: open ? open.id : null, chats: chats.map((c) => ({ ...c })),
+    history: history(open && open.id), facts: ["tea"], answering: { model: "a:7b" } });
 };
+const history = (id) => (id === 1 ? [{ role: "user", content: "old history" }] : []);
 
 globalThis.fetch = async (path, options) => {
   const body = options.body ? JSON.parse(options.body) : null;
   if (path === "/api/chat/stream") return stream(body, options.signal);
-  if (path === "/api/chat/personas") return json({ personas: [{ id: "p", name: "Pat" }] });
+  const people = [{ id: "p", name: "Pat" }];
+  if (scenario === "switch_persona") people.push({ id: "q", name: "Quinn" });
+  if (path === "/api/chat/personas") return json({ personas: people });
+  if (path === "/api/chat/personas/q") {
+    return json({ persona: { id: "q" }, chat_id: 5, chats: [{ id: 5, title: "Quinn's chat", archived: false }], history: [], facts: [] });
+  }
+  const one = path.match(/^\/api\/chat\/personas\/p\/chats\/(\d+)$/);
+  if (one) {
+    const id = Number(one[1]);
+    if (body) {
+      chats.find((c) => c.id === id).archived = body.action === "archive";
+      return json({ ok: true });
+    }
+    const now = json({ history: history(id) });
+    if (!holdTab) return now;
+    holdTab = false;
+    return new Promise((resolve) => { answerTab = () => resolve(now); });
+  }
   if (path === "/api/chat/personas/p/chats") {
     made += 1;
     const make = () => {
@@ -94,12 +115,13 @@ globalThis.fetch = async (path, options) => {
     if (body) return json({ error: "that fact moved" }, 400);  // Forget is refused, so the page reads the persona again
     const now = detail();     // what the server saw when it was asked, however late the answer lands
     if (!holdDetail) return now;
+    holdDetail = false;       // only the read a scenario is watching is held; later ones answer at once
     return new Promise((resolve) => { answerDetail = () => resolve(now); });
   }
   throw new Error("unexpected request " + path);
 };
 
-const { mount } = await import("./components/home-chat.js");
+const { mount, update } = await import("./components/home-chat.js");
 const root = new Node("div");
 if (scenario === "first_load") holdDetail = true;
 mount(root);
@@ -115,7 +137,59 @@ const status = () => root.querySelector(".chat-status").textContent;
 const sendOff = () => button("Send").disabled;
 const finish = async (s) => { s.frame({ type: "done" }); s.end(); await drain(); };
 
+const switched = async (model) => {
+  update({ screens: { chat: { switched_model: model ? { value: model } : { not_reported: "none" } } } });
+  await drain();
+};
+const switchLines = () => root.querySelectorAll(".chat-switch").map((n) => n.textContent);
+const answer = async (s, model) => { s.frame({ type: "done", chat_id: 1, answering: { model } }); s.end(); await drain(); };
+const tabTitles = () => root.querySelectorAll(".chat-tab-title").map((n) => n.textContent);
+const labelled = async (label) => { root.all().find((n) => n.attrs["aria-label"] === label).on.click(); await drain(); };
+
 const scenarios = {
+  async switch_persona() {
+    await enter("first");
+    await labelled("Quinn");
+    await finish(streams[0]);  // Pat's reply ends while Quinn is on screen
+    return { tabs: tabTitles() };
+  },
+  async switch_during_reply() {
+    await switched("");  // the first view only sets the baseline
+    await enter("first");
+    await switched("b:7b");
+    await answer(streams[0], "a:7b");  // the reply already on its way was written by the old model
+    const afterOld = switchLines();
+    await enter("second");
+    await answer(streams[1], "b:7b");
+    return { afterOld, afterNew: switchLines() };
+  },
+  async new_chat_tab() {
+    await click("New chat");
+    return { tabs: tabTitles(), screen: root.querySelector(".chat-log").textContent };
+  },
+  async slow_tab() {
+    holdTab = true;
+    await click("Old");
+    const off = sendOff();
+    await enter("for the old tab");
+    await click("New chat");
+    const early = { off, sentEarly: sent(), asked: made };
+    answerTab();
+    await drain();
+    await enter(box.value);
+    return { ...early, sent: sent() };
+  },
+  async slow_archive() {
+    holdDetail = true;
+    await labelled("Archive: Other");
+    const off = sendOff();
+    await enter("after archiving");
+    const early = { off, sentEarly: sent(), asked: made };
+    answerDetail();
+    await drain();
+    await enter(box.value);
+    return { ...early, sent: sent() };
+  },
   async during_reply() {
     await enter("old question");
     await click("New chat");
@@ -149,7 +223,7 @@ const scenarios = {
   },
   async stale_reload() {
     holdDetail = true;
-    await click("Forget");  // refused, so a reload is now on its way with the old chat in it
+    await click("Take down");  // refused, so a reload is now on its way with the old chat in it
     await click("New chat");
     answerDetail();
     await drain();

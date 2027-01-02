@@ -164,30 +164,65 @@ def _sha256(path):
         return None
 
 
-def mark_demo_page(workspace_dir):
+DEMO_NAME = re.compile(r"index(\.demo(-\d+)?)?\.html")  # the only names the mark may hold: it feeds a delete
+
+
+def _unchanged_demo(folder):
+    """The name of the marked demo page in `folder` while it is byte for byte what the demo wrote, else None."""
+    try:
+        with open(os.path.join(folder, ".agl", DEMO_MARK), encoding="utf-8") as f:
+            digest, _, name = f.read().strip().partition(" ")
+    except OSError:
+        return None
+    name = name or DEMO_PAGE  # a mark from before the name was recorded
+    return name if digest and DEMO_NAME.fullmatch(name) and _sha256(os.path.join(folder, name)) == digest else None
+
+
+def demo_page_name(workspace_dir):
+    """Where the setup demo writes: index.html, or a new name when that file is the user's."""
+    folder, ours = str(workspace_dir), _unchanged_demo(str(workspace_dir))
+    for name in (DEMO_PAGE, "index.demo.html", *(f"index.demo-{n}.html" for n in range(2, 1000))):
+        if name == ours or not os.path.exists(os.path.join(folder, name)):
+            return name
+    return f"index.demo-{os.getpid()}.html"
+
+
+def page_bytes(workspace_dir):
+    """The user's index.html as it is now, or None: kept so a demo that wanders onto it can be undone."""
+    try:
+        with open(os.path.join(str(workspace_dir), DEMO_PAGE), "rb") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def put_page_back(workspace_dir, data):
+    """Restore index.html if the demo changed or removed it. True when it had to."""
+    if data is None or page_bytes(workspace_dir) == data:
+        return False
+    with open(os.path.join(str(workspace_dir), DEMO_PAGE), "wb") as f:
+        f.write(data)
+    return True
+
+
+def mark_demo_page(workspace_dir, name=DEMO_PAGE):
     """Note the hash of the demo page the setup demo just wrote. Uninstall removes that page only while it still
     has this hash, so a page the user changed stays. Never raises."""
-    digest = _sha256(os.path.join(str(workspace_dir), DEMO_PAGE))
+    digest = _sha256(os.path.join(str(workspace_dir), name))
     if not digest:
         return
     folder = os.path.join(str(workspace_dir), ".agl")
     try:
         os.makedirs(folder, exist_ok=True)
         with open(os.path.join(folder, DEMO_MARK), "w", encoding="utf-8") as f:
-            f.write(digest)
+            f.write(f"{digest} {name}")
     except OSError:
         pass
 
 
 def demo_page_unchanged(root):
-    """True when <root>/workspace/index.html is the page the setup demo wrote, byte for byte."""
-    folder = os.path.join(str(root), "workspace")
-    try:
-        with open(os.path.join(folder, ".agl", DEMO_MARK), encoding="utf-8") as f:
-            mark = f.read().strip()
-    except OSError:
-        return False
-    return bool(mark) and _sha256(os.path.join(folder, DEMO_PAGE)) == mark
+    """The name of the setup demo's page in <root>/workspace while it is unchanged, else None."""
+    return _unchanged_demo(os.path.join(str(root), "workspace"))
 
 
 def _only_index(agl_dir):
@@ -207,15 +242,16 @@ def workspace_has_work(root):
         return False
     demo = demo_page_unchanged(root)
     return any(name != ".gitkeep" and not (name == ".agl" and _only_index(os.path.join(folder, name)))
-               and not (name == DEMO_PAGE and demo) for name in names)
+               and name != demo for name in names)
 
 
 def _clear_homeport_files(root):
     """In a workspace that stays: remove Homeport's index, the unchanged demo page and its mark."""
     folder = os.path.join(root, "workspace")
     doomed = [os.path.join(root, *INDEX_PARTS), os.path.join(folder, ".agl", DEMO_MARK)]
-    if demo_page_unchanged(root):
-        doomed.insert(0, os.path.join(folder, DEMO_PAGE))
+    demo = demo_page_unchanged(root)
+    if demo:
+        doomed.insert(0, os.path.join(folder, demo))
     for path in doomed:
         try:
             remove_tree(path)

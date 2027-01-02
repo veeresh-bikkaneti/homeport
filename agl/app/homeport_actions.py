@@ -126,7 +126,9 @@ ACTIONS = {"unload": _unload, "switch": _switch, "keep": _keep, "test": _test, "
 
 
 def _decide_and_act(name, arg, confirm, ports):
-    facts = ports.facts()
+    # Only switch and test read a model's fit, which costs an /api/show per installed model. The rest don't wait.
+    read = ports.facts if name in commands.NEEDS_FIT else getattr(ports, "quick_facts", ports.facts)
+    facts = read()
     decision = commands.decide(name, arg, facts)
     if "msg" in decision:
         if "switched" in decision:

@@ -69,7 +69,8 @@ class HomeChatThinkingTests(unittest.TestCase):
             store=store, model_call=model_call,
         )
         self.assertEqual(status, 200)
-        self.assertEqual(body, {"reply": "42", "thinking": "We compute 17+25=42."})
+        self.assertEqual((body["reply"], body["thinking"]), ("42", "We compute 17+25=42."))
+        self.assertLessEqual(set(body), {"reply", "thinking", "answering", "carried", "chat_id", "request_id"})
         self.assertEqual(store.saved[0][2], "42")
         # Second turn: history sent back must NOT contain thinking text
         chat_app.chat(store, model_call, "p1", "thanks")

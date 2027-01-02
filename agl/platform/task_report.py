@@ -34,7 +34,11 @@ def snapshot(workspace_dir):
 def set_aside(path):
     """Move a leftover demo file to <path>.prev so the SDK can create it fresh (it refuses to create over a file)."""
     if os.path.isfile(path):
-        os.replace(path, path + ".prev")
+        copy, n = path + ".prev", 1
+        while os.path.exists(copy):  # an older copy may be the only one of someone's file
+            n += 1
+            copy = f"{path}.prev{n}"
+        os.replace(path, copy)
 
 
 def demo_page_ok(path):

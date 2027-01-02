@@ -74,7 +74,7 @@ export function playIsland(canvas) {
 
   function draw() {
     running = true;
-    const off = motionOff() || hidden();
+    const off = motionOff() || hidden() || document.hidden;
     if (mixer && !off) mixer.update(clock.getDelta());
     renderer.render(scene, camera);
     if (off) {
@@ -90,12 +90,13 @@ export function playIsland(canvas) {
   // A later motion-on toggle (the settings snapshot can flip data-motion at any time)
   // restarts the parked loop. The scene owns this, so the shell never re-mounts it.
   function resume() {
-    if (loaded && !running && !motionOff() && !hidden()) draw();
+    if (loaded && !running && !motionOff() && !hidden() && !document.hidden) draw();
   }
   function repaint() {
     scene.background = sky();
     if (!running) renderer.render(scene, camera);
   }
+  document.addEventListener("visibilitychange", resume);
   new MutationObserver(resume).observe(document.documentElement, {
     attributes: true,
     attributeFilter: ["data-motion"],

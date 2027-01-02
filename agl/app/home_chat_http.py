@@ -61,11 +61,12 @@ def bound_handler(store, model_call, log=None, model_stream=None, window_of=None
 
 
 def _chat_response(store, model_call, data, window_of):
-    chat_id = data.get("chat_id")
+    info = {}
     chunks = list(chat_app.stream_chat(store, model_call, data.get("persona_id", ""), data.get("message", ""),
-                                       window_of, chat_id))
+                                       window_of, data.get("chat_id"), info=info))
+    chat_id = info.get("chat_id")
     thinking = next((getattr(c, "thinking", "") for c in chunks if getattr(c, "thinking", "")), "")
-    payload = {"reply": "".join(str(c) for c in chunks)}  # the page reads one reply; no chunk list goes back
+    payload = {"reply": "".join(str(c) for c in chunks), **info}  # one reply; no chunk list goes back
     if thinking:
         payload["thinking"] = thinking
     used = next((c for c in chunks if getattr(c, "prompt_tokens", None)), None)
@@ -91,6 +92,39 @@ def _new_chat(method, path, data, store):
     return None
 
 
+def _chat_id(text):
+    """A chat id from the path. Ids are whole numbers; anything else is a chat that is not there."""
+    try:
+        return int(text)
+    except ValueError:
+        raise core.NoSuchChat(text) from None
+
+
+def _detail(store, pid):
+    """One persona's page: its newest open chat, its chat list, its notes, who answers, and what goes out."""
+    chat_id = store.active_chat(pid)  # the newest open chat is the one on screen after a reload
+    raw = store.history(pid, chat_id)
+    history = core.clean_history(raw)
+    persona, facts = store.get(pid), store.facts(pid)
+    answering = chat_app.answering_of(store.answering(persona))
+    return 200, _noticed({"persona": persona, "chat_id": chat_id, "history": history, "facts": facts,
+                          "chats": store.list_chats(pid), "answering": answering,
+                          "carry": core.carry_lines(persona, raw, facts), "limits": core.limits(facts)},
+                         len(history))
+
+
+def _one_chat(method, pid, cid, data, store):
+    """GET one chat with its messages, or POST {"action": "archive" | "restore"} to hide it or bring it back."""
+    if method == "GET":
+        return 200, {"chat": store.chat(pid, cid), "history": core.clean_history(store.history(pid, cid))}
+    if method == "POST":
+        action = data.get("action")
+        if action not in ("archive", "restore"):
+            raise ValueError("say what to do with the chat: archive or restore")
+        return 200, {"chat": store.set_archived(pid, cid, action == "archive")}
+    return 404, {"error": "not found"}
+
+
 def _route(method, path, data, store, model_call, window_of):
     if path == "/api/chat/personas" and method == "GET":
         return 200, {"personas": store.list()}
@@ -103,24 +137,29 @@ def _route(method, path, data, store, model_call, window_of):
         store.hard_reset(data.get("persona_id", ""), confirm=data.get("confirm") is True)
         return 200, {"reset": data.get("persona_id", "")}
     parts = path.strip("/").split("/")
+    if len(parts) == 6 and parts[:3] == ["api", "chat", "personas"] and parts[4] == "chats":
+        return _one_chat(method, parts[3], _chat_id(parts[5]), data, store)
     if len(parts) == 4 and parts[:2] == ["api", "chat"] and parts[2] == "personas":
-        pid = parts[3]
-        if method == "GET":
-            chat_id = store.active_chat(pid)  # the newest open chat is the one on screen after a reload
-            history = core.clean_history(store.history(pid, chat_id))
-            return 200, _noticed({"persona": store.get(pid), "chat_id": chat_id, "history": history,
-                                  "facts": store.facts(pid)}, len(history))
-        if method == "POST" and data.get("action") == "delete":
-            store.delete(pid)
-            return 200, {"deleted": pid}
-        if method == "POST" and data.get("action") == "remember":
-            return 200, {"facts": chat_app.remember(store, pid, data.get("fact"))}
-        if method == "POST" and data.get("action") == "forget":
-            store.get(pid)  # an unknown persona is a 404 whatever else is missing
-            if not isinstance(data.get("fact"), str):
-                raise ValueError("say which fact to forget (send its text with its place in the list)")
-            return 200, {"facts": chat_app.forget(store, pid, data.get("index"), data.get("fact"))}
-        if method == "POST":
-            return 200, {"persona": store.update(pid, name=data.get("name"),
-                                                 system_prompt=data.get("system_prompt"), model=data.get("model"))}
+        return _persona(method, parts[3], data, store)
+    return 404, {"error": "not found"}
+
+
+def _persona(method, pid, data, store):
+    """One persona: its page (GET), or a POST that deletes, remembers, forgets, or changes it."""
+    if method == "GET":
+        return _detail(store, pid)
+    action = data.get("action")
+    if action == "delete":
+        store.delete(pid)
+        return 200, {"deleted": pid}
+    if action == "remember":
+        return 200, {"facts": chat_app.remember(store, pid, data.get("fact"))}
+    if action == "forget":
+        store.get(pid)  # an unknown persona is a 404 whatever else is missing
+        if not isinstance(data.get("fact"), str):
+            raise ValueError("say which fact to forget (send its text with its place in the list)")
+        return 200, {"facts": chat_app.forget(store, pid, data.get("index"), data.get("fact"))}
+    if method == "POST":
+        return 200, {"persona": store.update(pid, name=data.get("name"),
+                                             system_prompt=data.get("system_prompt"), model=data.get("model"))}
     return 404, {"error": "not found"}

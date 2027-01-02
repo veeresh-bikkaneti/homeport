@@ -81,9 +81,11 @@ def action_ports(ports, host, live, control=None):
     def mark_loaded(name):
         control.loaded = name
 
+    def facts(fits=True):
+        return dict(homeport_facts.facts(ports, host, live, host.state(), fits), project=control.project)
+
     return types.SimpleNamespace(
-        facts=lambda: dict(homeport_facts.facts(ports, host, live, host.state()),
-                           project=control.project),
+        facts=facts, quick_facts=functools.partial(facts, fits=False),
         unload=functools.partial(host.ollama.unload, base_url=base),
         preload=functools.partial(host.ollama.preload, base_url=base),
         keep=lambda: homeport_settings.merge(ports.store.load())["keep"],
@@ -95,5 +97,5 @@ def action_ports(ports, host, live, control=None):
         mark_loaded=mark_loaded, pull=lambda tag: host.life.start_pull(tag), read_log=lambda: homeport_facts.read_log(host),
         reindex=lambda: host.life.index_memory(control.project, timeout=host.life.REINDEX_TIMEOUT_S),
         rewire=lambda name: rewire(host, ports, live, name),
-        choices=lambda: homeport_commands.choices(homeport_facts.facts(ports, host, live)["installed"],
+        choices=lambda: homeport_commands.choices(homeport_facts.facts(ports, host, live, fits=False)["installed"],
                                                   homeport_facts.rewirable(host)))

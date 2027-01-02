@@ -3,6 +3,7 @@
 Pure functions on plain dicts. Rows arrive oldest first (the order Tracker.recent and load give).
 """
 import json
+import math
 
 KEYS = ("t", "agent", "endpoint", "model", "prompt", "reused", "answer", "read_s", "write_s", "status")
 
@@ -147,6 +148,41 @@ def _openai(final):
             "answer": _count(usage.get("completion_tokens")), "read_s": None, "write_s": None}
 
 
+SETTING_KEYS = ("temperature", "top_p", "max_tokens", "num_ctx")  # the four settings the Monitor shows
+OPTIONAL_FACTS = ("first_word_s", "load_s", "notes_tokens", "chat_tokens")  # row facts: written only when present
+
+
+def _number_or_none(value):
+    """The value when it is a real, finite number (not a bool, not text), else None."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        return None
+    return value
+
+
+def settings_for(raw):
+    """The four settings the request sends, numbers only: {} when the body is not JSON or sets none.
+    Read from the bytes the relay forwards, so a setting the relay adds is seen too. Text is never kept."""
+    try:
+        body = json.loads(raw.decode("utf-8")) if raw else None
+    except ValueError:
+        return {}
+    if not isinstance(body, dict):
+        return {}
+    options = body.get("options") if isinstance(body.get("options"), dict) else {}
+    candidates = {
+        "temperature": (body.get("temperature"), options.get("temperature")),
+        "top_p": (body.get("top_p"), options.get("top_p")),
+        "max_tokens": (body.get("max_tokens"), body.get("max_completion_tokens"), options.get("num_predict")),
+        "num_ctx": (options.get("num_ctx"),),
+    }
+    out = {}
+    for key in SETTING_KEYS:
+        number = next((n for n in map(_number_or_none, candidates[key]) if n is not None), None)
+        if number is not None:
+            out[key] = number
+    return out
+
+
 def _status(meta):
     if meta.get("cut"):
         return "Cut"
@@ -170,5 +206,13 @@ def row_for(meta, final=None):
     status = _status(meta)
     if status == "Done" and final.get("error"):  # a 200 stream can still end in an error line
         status = "Error"
-    return {"t": None, "agent": meta.get("agent") or "other", "endpoint": meta.get("path"),
-            "model": meta.get("model"), **counts, "status": status, "id": meta.get("id")}
+    facts = {"first_word_s": _span(meta.get("start"), meta.get("first")),
+             "load_s": _secs(final.get("load_duration")) if native else None,
+             "notes_tokens": _number_or_none(meta.get("notes_tokens")),
+             "chat_tokens": _number_or_none(meta.get("chat_tokens"))}
+    facts.update({key: _number_or_none(value) for key, value in (meta.get("settings") or {}).items()
+                  if key in SETTING_KEYS})
+    row = {"t": None, "agent": meta.get("agent") or "other", "endpoint": meta.get("path"),
+           "model": meta.get("model"), **counts, "status": status, "id": meta.get("id")}
+    row.update({key: value for key, value in facts.items() if value is not None})  # left out, not zeroed, when unknown
+    return row

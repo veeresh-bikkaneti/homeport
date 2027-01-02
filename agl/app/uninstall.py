@@ -204,7 +204,7 @@ def _preview(out, project_dir, data_dir, targets, home, later=(), owns_data=Fals
     elif data_dir and _data_mode(project_dir, str(data_dir)) == "files":
         out(f"  Kept: the data folder {data_dir} (a custom HOMEPORT_HOME: only its known files go, "
             "and its personas and cache folders stay)")
-    out(f"  Kept, always: your files in {os.path.join(str(project_dir), 'workspace')} (the setup demo's index.html goes"
+    out(f"  Kept, always: your files in {os.path.join(str(project_dir), 'workspace')} (the setup demo's own page goes"
         " if you have not changed it; a workspace with none of your files goes with the repo folder)")
 
 
@@ -229,8 +229,11 @@ class _Extras:
         tags = system.ollama_tags() if self.legacy else ()
         self.plan = extras.plan(record, home=_home(home), project_dir=str(project_dir), tags=tags, data_dir=data_dir)
         self.clear_repo = not system.has_local_work(project_dir)
+        self.login = getattr(system, "startup_entry", lambda: None)()
 
     def preview(self, out, project_dir):
+        if self.login:
+            out(f"  Start at login entry: {self.login}")
         for line in extras.preview_lines(self.plan):
             out(line)
         if self.clear_repo:

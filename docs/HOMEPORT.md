@@ -95,7 +95,7 @@ on a phone) switches screens, and each screen has its own address, so Back and r
 
 | Screen | What's there today |
 |---|---|
-| Chat (opens first) | The command bar, Start at login, and Home Chat. |
+| Chat (opens first) | The command bar and Home Chat. |
 | Monitor | Health checks and your recent requests, newest first. |
 | Agents | Each coding app, whether it goes through Homeport, and a button to connect it. |
 | Models | Your installed models, whether each fits, and a button to switch. |
@@ -104,6 +104,12 @@ on a phone) switches screens, and each screen has its own address, so Back and r
 The status line stays on every screen. So does the live pane (on the right, or underneath on a narrow window), with the island on top. It
 shows speed, context, the graphics card, processor and memory. A reading your PC can't give says "Not reported" and
 why. Pause freezes the little waves. Switch model and Unload sit next to the status line.
+
+![Home Chat with the Switch model panel open](images/homeport-switch-model.png)
+
+![The Monitor screen](images/homeport-monitor.png)
+
+The pictures use sample data from a test model. **Switch model** opens a panel over whatever screen you are on, so the chat stays put. **Pause** works from the live pane or the Monitor, and the speed line shows one point for each finished request.
 
 ## What each panel means
 
@@ -116,7 +122,8 @@ why. Pause freezes the little waves. Switch model and Unload sit next to the sta
 | Memory budget | How much of the model sits on the graphics card, and how full the window is. |
 | Timeline | One bar per request, oldest on the left. It survives a restart. |
 | Inspector | Tabs named Request, Agents, Log, and Models. Request shows the numbers of the bar you picked. |
-| Command bar | One input with completion, plus the Start at login toggle. |
+| Command bar | One input with completion. |
+| Start at login | A switch at the bottom of the menu, off until you turn it on. |
 
 A reading Homeport couldn't take says "not reported". It never fills the gap with a guess.
 
@@ -285,6 +292,6 @@ Live check (2026-12-20, `hf.co/mradermacher/nanbeige4.1-3b-gguf:q4_k_m`, `num_pr
 
 ## Start at login
 
-Turn on Start at login in the command bar and Homeport writes one small `.cmd` file into your per-user Startup folder. Turn it off and that file is removed. No admin rights, no scheduled task. It works on Windows only for now, and elsewhere the toggle says why it isn't available.
+Turn on Start at login at the bottom of the menu and Homeport writes one small `.cmd` file into your per-user Startup folder. Turn it off and that file is removed. No admin rights, no scheduled task. It works on Windows only for now, and elsewhere the toggle says why it isn't available.
 
 The folder is `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`, as listed in Microsoft's [known folder reference](https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid) [High 1 primary].

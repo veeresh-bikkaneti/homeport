@@ -21,6 +21,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 import memory  # noqa: E402
 import run  # noqa: E402
+from agl.core import paths
 import agl.app.agent  # noqa: E402
 import agl.app.probe  # noqa: E402
 import agl.app.server  # noqa: E402
@@ -795,11 +796,11 @@ class RunAgent(unittest.TestCase):
         mods, agent_cls = fake_sdk(writes_file, chat_raises, content)
         self.agent_cls = agent_cls
         feed = iter(inputs)
-        ports = run.build_ports()
-        ports.open_page = opener or (lambda path: None)  # tests never open a real browser
         with tempfile.TemporaryDirectory() as d, mock.patch.dict(sys.modules, mods), \
                 mock.patch.object(run, "PROJECT_DIR", d), \
                 mock.patch("builtins.input", side_effect=lambda _="": next(feed)):
+            ports = run.build_ports()  # after the patch, so the demo writes in the temp folder, not the repo's
+            ports.open_page = opener or (lambda path: None)  # tests never open a real browser
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
                 asyncio.run(agl.app.agent.run_agent("m", config.LLM_BASE_URL, ports=ports, out=banner.out))
@@ -856,6 +857,7 @@ class RunAgent(unittest.TestCase):
             ws = Path(d, "workspace")
             ws.mkdir(exist_ok=True)
             (ws / "index.html").write_text("old run", encoding="utf-8")
+            paths.mark_demo_page(str(ws))  # the last run's own page; a page of yours is left alone
             with contextlib.redirect_stdout(io.StringIO()):
                 asyncio.run(agl.app.agent.run_agent("m", config.LLM_BASE_URL, ports=run.build_ports(),
                                                     out=banner.out))

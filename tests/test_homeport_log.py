@@ -33,10 +33,23 @@ class Append(unittest.TestCase):
         self._dir.cleanup()
 
     def test_only_schema_keys_are_written(self):
-        homeport_log.append(row(NOW, secret_text="do not store", extra=1), path=self.path, now=NOW)
+        facts = dict(first_word_s=0.8, load_s=0.1, temperature=0.2, top_p=0.9, max_tokens=300, num_ctx=8192,
+                     notes_tokens=120, chat_tokens=1080)
+        homeport_log.append(row(NOW, secret_text="do not store", extra=1, **facts), path=self.path, now=NOW)
         stored = json.loads(self.path.read_text(encoding="utf-8").strip())
         self.assertEqual(set(stored), set(homeport_log.KEYS))
         self.assertNotIn("secret_text", stored)
+
+    def test_new_facts_are_written_only_when_present_and_only_as_numbers(self):
+        homeport_log.append(row(NOW), path=self.path, now=NOW)
+        homeport_log.append(row(NOW, first_word_s=0.8, temperature="hot", top_p=True, max_tokens=None), path=self.path, now=NOW)
+        bare, numbers = [json.loads(line) for line in self.path.read_text(encoding="utf-8").splitlines()]
+        for key in ("first_word_s", "temperature", "top_p", "max_tokens", "num_ctx", "load_s"):
+            self.assertNotIn(key, bare)
+        self.assertEqual(numbers["first_word_s"], 0.8)
+        self.assertNotIn("temperature", numbers)
+        self.assertNotIn("top_p", numbers)
+        self.assertNotIn("max_tokens", numbers)
 
     def test_a_missing_time_gets_now(self):
         homeport_log.append({"status": "Cut"}, path=self.path, now=NOW)

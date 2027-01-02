@@ -225,6 +225,34 @@ class NewChatPageTests(unittest.TestCase):
         self.assertEqual(seen["asked"], 0)
         self.assertEqual(seen["sent"], [{"message": "too soon", "chat_id": 1}])
 
+    def test_a_switch_while_a_reply_is_writing_names_only_the_new_model(self):
+        seen = self.run_page("switch_during_reply")
+        self.assertEqual(len(seen["afterOld"]), 1, seen["afterOld"])
+        self.assertIn("Now using b:7b.", seen["afterOld"][0])
+        self.assertEqual(seen["afterNew"], seen["afterOld"])
+
+    def test_a_reply_that_ends_after_the_persona_changed_leaves_the_tabs_alone(self):
+        self.assertEqual(self.run_page("switch_persona")["tabs"], ["Quinn's chat"])
+
+    def test_a_new_chat_gets_its_tab_and_an_empty_page(self):
+        seen = self.run_page("new_chat_tab")
+        self.assertEqual(seen["tabs"], ["Old", "New chat"])
+        self.assertIn("What are you working on?", seen["screen"])
+
+    def test_send_is_off_while_a_tab_is_still_opening(self):
+        seen = self.run_page("slow_tab")
+        self.assertTrue(seen["off"])
+        self.assertEqual(seen["sentEarly"], [])
+        self.assertEqual(seen["asked"], 0)
+        self.assertEqual(seen["sent"], [{"message": "for the old tab", "chat_id": 1}])
+
+    def test_send_is_off_until_the_chat_left_after_archiving_is_on_screen(self):
+        seen = self.run_page("slow_archive")
+        self.assertTrue(seen["off"])
+        self.assertEqual(seen["sentEarly"], [])
+        self.assertEqual(seen["asked"], 0)
+        self.assertEqual(seen["sent"], [{"message": "after archiving", "chat_id": 1}])
+
     def test_a_persona_with_no_open_chat_gets_one_before_the_first_message(self):
         seen = self.run_page("no_open_chat")
         self.assertEqual(seen["asked"], 1)

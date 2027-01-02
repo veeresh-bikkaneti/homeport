@@ -83,7 +83,7 @@ class RouteTests(unittest.TestCase):
         status, payload = home_chat_http.handle(
             "POST", "/api/chat", json.dumps({"persona_id": self.pid, "message": "hi"}).encode(),
             store=self.store, model_call=model_call)
-        self.assertEqual((status, payload), (200, {"reply": "ok"}))
+        self.assertEqual((status, payload["reply"]), (200, "ok"))  # the reply also names the chat and who answered
 
     def test_long_history_is_reported_on_reply_and_on_reload(self):
         page = f"/api/chat/personas/{self.pid}"

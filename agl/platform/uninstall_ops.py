@@ -15,6 +15,7 @@ TIMEOUT = 600
 OLLAMA_WINGET_ID = "Ollama.Ollama"
 after_exit = cleaner.after_exit
 stop_server = homeport_life.stop_running
+startup_entry = homeport_life.login_entry
 
 
 def remove_startup():

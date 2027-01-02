@@ -81,7 +81,7 @@ class TestFridgeUi(unittest.TestCase):
 
     def test_every_control_has_a_name_a_screen_reader_can_read(self):
         js = _js()
-        for label in ('"Message"', '"New fact"', '"Forget this note"', "New persona name",
+        for label in ('"Message"', '"New note"', "New persona name",
                       "Instructions for this persona", "Preferred model (optional)"):
             self.assertIn(label, js)
         self.assertIn('log.setAttribute("role", "log");', js)
@@ -195,6 +195,78 @@ class TestFridgeCss(unittest.TestCase):
         names = {name for cls in classes for name in cls.split() if name.startswith("chat-")}
         missing = sorted(n for n in names if f".{n}" not in _css() and n not in ("chat-name", "chat-sys", "chat-model", "chat-msg", "chat-fact-input"))
         self.assertEqual(missing, [])
+
+
+class TestChatTabs(unittest.TestCase):
+    def test_each_open_chat_has_a_tab_and_an_archive_button_named_for_its_title(self):
+        tabs = _body("renderTabs")
+        self.assertIn('"Archive: " + chat.title', tabs)
+        self.assertIn('aria-pressed', tabs)
+        self.assertIn('"Archived (" + ', _js())
+        self.assertIn('"Bring back: " + chat.title', _js())
+
+    def test_new_chat_is_drawn_before_the_tabs_and_is_the_only_one(self):
+        mount = _js().split("export function mount(root) {", 1)[1]
+        self.assertEqual(mount.count('"New chat"'), 1)
+        self.assertLess(mount.index('"New chat"'), mount.index("const tabs"))
+
+    def test_send_passes_the_chat_it_was_typed_into_and_adopts_the_one_the_server_used(self):
+        send = _body("send")
+        self.assertIn("chat_id: chatId, message: text", send)
+        self.assertIn("chatId = data.chat_id", send)
+
+    def test_switching_and_archiving_are_refused_while_a_reply_or_a_new_chat_is_on_its_way(self):
+        for name in ("openChat", "setArchived"):
+            self.assertIn("if (!current || busy || loading || starting) return;", _body(name), name)
+
+    def test_a_chat_that_is_read_or_changed_is_checked_against_what_is_still_on_screen(self):
+        for name in ("openChat", "setArchived"):
+            self.assertIn("if (seen !== epoch) return;", _body(name), name)  # select() moves `epoch`
+
+    def test_the_empty_chat_says_what_to_type_and_a_sent_line_removes_it(self):
+        self.assertIn("What are you working on?", _js())
+        self.assertIn('refs.log.querySelector(".chat-empty")', _js())
+
+
+class TestFridgeDrawer(unittest.TestCase):
+    def test_the_fridge_starts_closed_and_its_button_names_the_count(self):
+        mount = _js().split("export function mount(root) {", 1)[1]
+        self.assertIn("fridge.hidden = true;", mount)
+        self.assertIn('"What I know about you (" + ', _js())
+        self.assertIn('"Close the fridge"', _js())
+        self.assertIn("aria-expanded", _js())
+
+    def test_each_note_has_a_take_down_button_named_for_it_and_a_new_note_field_that_adds_on_enter(self):
+        js = _js()
+        self.assertIn('"Take down: " + String(text)', js)
+        self.assertIn('fact.setAttribute("aria-label", "New note");', js)
+        self.assertIn("onEnter(fact, rememberFact);", js)
+        self.assertNotIn('"Forget this note"', js)
+
+    def test_the_budget_is_a_progress_element_and_no_script_sets_a_style(self):
+        js = _js()
+        self.assertNotIn(".style", js)
+        self.assertIn('el("progress", "chat-meter")', js)
+
+    def test_the_drawer_has_a_rule_for_its_open_state_in_the_grid(self):
+        self.assertIn("drawer-open", _js())
+        self.assertIn(".chat-grid.drawer-open", _css())
+
+
+class TestPersonaButtonAndReset(unittest.TestCase):
+    def test_a_persona_button_is_named_by_the_persona_alone(self):
+        self.assertIn('card.setAttribute("aria-label", p.name);', _body("renderCards"))
+
+    def test_the_model_line_names_the_new_model_and_what_it_received(self):
+        js = _js()
+        self.assertIn("Now using ", js)
+        self.assertIn("It has this chat (", js)
+        update = js.split("export function update(view) {", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("switched_model", update)
+        self.assertIn('.value', update)
+
+    def test_hard_reset_still_confirms_and_names_the_history_and_the_notes(self):
+        self.assertIn("chat history and fridge notes", _body("askReset"))
 
 
 if __name__ == "__main__":

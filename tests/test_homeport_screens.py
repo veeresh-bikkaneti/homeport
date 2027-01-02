@@ -5,8 +5,8 @@ import unittest
 from datetime import datetime, timezone
 from unittest import mock
 
-from agl.app import homeport_serve
-from agl.core import homeport_screens, homeport_view
+from agl.app import homeport_actions, homeport_serve
+from agl.core import homeport_commands, homeport_screens, homeport_view, switched_model
 
 OLD_KEYS = {"state", "word", "verdict", "lines", "stations", "budget", "needs", "events", "requests", "tiles",
             "commands", "choices", "models", "log", "refresh_s"}
@@ -50,8 +50,16 @@ class ScreenTests(unittest.TestCase):
 
     def test_agents_say_whether_they_go_through_and_when_they_last_asked(self):
         rows = homeport_screens.agent_list([{"name": "aider", "wired": False}], [{"from": "aider", "at": "10:00:00"}])
-        self.assertEqual(rows[0]["connect_cmd"], "rewire")
+        self.assertEqual(rows[0]["connect_cmd"], "rewire aider")
         self.assertEqual(rows[0]["last_request"], {"value": "10:00:00"})
+
+    def test_the_connect_button_asks_to_wire_that_agent(self):
+        rows = homeport_screens.agent_list([{"name": n, "wired": False} for n in homeport_commands.REWIRABLE], [])
+        facts = {"state": "IDLE", "pass_port": 11437, "loaded": "qwen2.5:7b"}
+        for row in rows:
+            answer = homeport_commands.decide(*homeport_commands.parse(row["connect_cmd"]), facts)
+            self.assertEqual((answer.get("run"), answer.get("arg")), ("rewire", row["name"]), answer)
+            self.assertIn("ask", answer)
 
     def test_health_never_calls_an_unread_temperature_fine(self):
         checks = {c["id"]: c["level"] for c in homeport_screens.health("UNLOADED", None, None, None)}
@@ -133,6 +141,19 @@ class ViewKeysTests(unittest.TestCase):
                 mock.patch.object(homeport_serve.homeport_facts, "extras", return_value={}):
             handlers = homeport_serve.page_handlers(None, host, live, control, None)
             self.assertEqual(handlers["snapshot"]()["sysload"], sample)
+
+    def test_a_switch_made_on_the_page_reaches_the_page_snapshot(self):
+        # Switch wrote one record and the page read another, so "Now using <model>" never appeared.
+        facts = {"loaded": "qwen:7b", "installed": [{"name": "qwen:7b", "fit": "gpu"}]}
+        host = types.SimpleNamespace(server=types.SimpleNamespace(cached=lambda read: read), sysload=lambda: {})
+        live, control = types.SimpleNamespace(port=None), types.SimpleNamespace(project=None)
+        self.addCleanup(switched_model.note, None)
+        homeport_actions.run("switch qwen:7b", True, ports=types.SimpleNamespace(facts=lambda: facts))
+        with mock.patch.object(homeport_serve, "snapshot", return_value={}), \
+                mock.patch.object(homeport_serve.homeport_facts, "extras", return_value={}):
+            handlers = homeport_serve.page_handlers(None, host, live, control, None)
+            view = homeport_view.build(handlers["snapshot"]())
+        self.assertEqual(view["screens"]["chat"]["switched_model"], {"value": "qwen:7b"})
 
 
 if __name__ == "__main__":

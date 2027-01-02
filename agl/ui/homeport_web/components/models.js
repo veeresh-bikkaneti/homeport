@@ -1,6 +1,6 @@
-// Models screen: what is installed, whether it fits, and a button to switch.
+// Models: the switch panel and the cards for each installed model, with whether it fits the card.
 // Layer: components. Imports only ../ui/dom.js.
-import { el, button, redraw } from "../ui/dom.js";
+import { el, modelCard, redraw } from "../ui/dom.js";
 
 const state = { key: "" };
 let box = null;
@@ -8,8 +8,12 @@ let box = null;
 export function mount(root) {
   root.textContent = "";
   state.key = "";
-  box = el("div", "cards");
-  root.append(el("h2", "", "Models on this PC"), box);
+  const panel = el("section", "card");
+  panel.append(el("h2", "", "Switch model"),
+    el("p", "muted", "Pick a model. The next request goes to it, and this chat and its notes go with it."));
+  box = el("div", "model-list");
+  panel.append(box);
+  root.append(panel);
 }
 
 export function update(view) {
@@ -18,12 +22,6 @@ export function update(view) {
   redraw(state, list, () => {
     box.textContent = "";
     if (!list.length) box.append(el("p", "muted", "No models are installed yet."));
-    for (const model of list) {
-      const card = el("div", "card");
-      card.append(el("b", "", model.name), el("p", "muted", model.fit_text.value || model.fit_text.not_reported));
-      if (model.loaded) card.append(el("p", "", "Loaded now."));
-      else if (model.can_switch) card.append(button("Switch to this", model.cmd));
-      box.append(card);
-    }
+    box.append(...list.map(modelCard));
   });
 }

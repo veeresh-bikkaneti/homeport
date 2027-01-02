@@ -24,23 +24,27 @@
 <div class="app">
   <nav class="side" aria-label="Screens">
     <h1><img src="brand/homeport-mark.svg" alt="" width="28" height="28"> Homeport</h1>
-    <ul class="menu">
-      <li><a href="#chat" data-screen-link="chat">Chat</a></li>
-      <li><a href="#monitor" data-screen-link="monitor">Monitor</a></li>
-      <li><a href="#agents" data-screen-link="agents">Agents</a></li>
-      <li><a href="#models" data-screen-link="models">Models</a></li>
-      <li><a href="#log" data-screen-link="log">Log</a></li>
-    </ul>
+    <div data-slot="menu">
+      <ul class="menu">
+        <li><a href="#chat" data-screen-link="chat">Chat</a></li>
+        <li><a href="#monitor" data-screen-link="monitor">Monitor</a></li>
+        <li><a href="#agents" data-screen-link="agents">Agents</a></li>
+        <li><a href="#models" data-screen-link="models">Models</a></li>
+        <li><a href="#log" data-screen-link="log">Log</a></li>
+      </ul>
+    </div>
+    <div data-slot="login" class="side-foot"></div>
   </nav>
   <div class="main">
     <header class="top">
       <div data-slot="status"></div>
+      <div data-slot="command-bar"></div>
       <p class="muted" id="clock"></p>
     </header>
     <p class="notice" id="notice" aria-live="polite"></p>
+    <div data-slot="switch-panel"></div>
     <main id="deck" aria-label="Homeport web page">
       <section class="screen" data-screen="chat" aria-label="Chat">
-        <div data-slot="command-bar"></div>
         <div data-slot="home-chat"></div>
       </section>
       <section class="screen" data-screen="monitor" aria-label="Monitor">
@@ -53,6 +57,7 @@
         <div data-slot="models"></div>
       </section>
       <section class="screen" data-screen="log" aria-label="Log">
+        <div data-slot="log"></div>
         <div data-slot="story"></div>
         <div data-slot="path"></div>
         <div class="grid2">

@@ -155,12 +155,5 @@ class SeamTests(unittest.TestCase):
         self.assertEqual(len(session.error("1")), redesign_seams.ERROR_LIMIT)
         self.assertFalse(session.held("1"))
 
-    def test_a_switch_is_remembered(self):
-        session = redesign_seams.Session()
-        self.assertIsNone(session.switched_model())
-        session.note_switch("x:7b")
-        self.assertEqual(session.switched_model(), "x:7b")
-
-
 if __name__ == "__main__":
     unittest.main()

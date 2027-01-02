@@ -38,27 +38,8 @@ export function mount(root) {
   const run = el("button", "act", "Run");
   run.setAttribute("type", "submit");
   form.append(input, list, run);
-  const login = el("label", "login");
-  const box = el("input");
-  box.setAttribute("type", "checkbox");
-  box.setAttribute("id", "login-toggle");
-  const label = el("span", "login-label");
-  const note = el("span", "login-note");
-  login.append(box, label, note);
-  root.append(form, login);
-  refs = { list, box, label, note };
-}
-
-// The start-at-login toggle. The words come from view.login. Click sends "login on" or "login off" through
-// the shell (data-cmd); when the engine says it is not available the box is disabled and carries no command.
-function showLogin(login) {
-  const { box, label, note } = refs;
-  label.textContent = login.label || "";
-  box.checked = Boolean(login.on);
-  box.disabled = !login.available;
-  if (login.available) box.setAttribute("data-cmd", login.on ? "login off" : "login on");
-  else box.removeAttribute("data-cmd");
-  note.textContent = login.available ? "" : `Not available yet. ${login.reason || ""}`;
+  root.append(form);
+  refs = { list };
 }
 
 export function update(view) {
@@ -71,5 +52,4 @@ export function update(view) {
     option.setAttribute("value", name);
     refs.list.append(option);
   }
-  if (view.login) showLogin(view.login);
 }
